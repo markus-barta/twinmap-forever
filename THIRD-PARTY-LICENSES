@@ -945,7 +945,9 @@ by cjber (an addon for World of Warcraft: Forever)
 Used in: the app, which ships its walking grid of the two continents as it is
 (app/resources/nav, brought in by app/scripts/import-nav.js from Nav/*.lua,
 Data/RoadCells.lua and Data/RoadEdges.lua), and reads it with the format and the
-step rules of its Routing/PathGrid.lua
+step rules of its Routing/PathGrid.lua; finds long ways from cluster to cluster
+as its Routing/Path.lua does; and keeps a cut of the grid of its version 1.48.1
+for the tests (app/src/main/nav0-format4.fixture.json)
 ================================================================================
 
 Shortest Path Forever is licensed under the GNU General Public License, version

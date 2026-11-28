@@ -14,17 +14,23 @@ if (!from || !fs.existsSync(path.join(from, 'Nav', 'Nav0.lua'))) {
 const FIELDS = ['graph', 'grid', 'height', 'floor', 'terrain'];
 const version = /^## Version:\s*(\S+)/m.exec(fs.readFileSync(path.join(from, 'ShortestPathForever.toc'), 'utf8'))?.[1] ?? 'unknown';
 
-// The strings of one map in a Data file: `[map] = { [cluster] = "..." }`, clusters counted from 1.
-function perCluster(file, map) {
+// The strings of one map in a table of a Data file: `ns.<table> = { [map] = { [cluster] = "..." } }`, clusters counted
+// from 1 there. A file can hold more than one table. The same reading as perCluster in src/main/walk.ts.
+function perCluster(file, table, map) {
   const out = {};
-  let at = null;
+  let inTable = false, at = null;
   for (const line of fs.readFileSync(path.join(from, 'Data', file), 'latin1').split('\n')) {
+    const name = /^ns\.(\w+) = \{/.exec(line);
+    if (name) (inTable = name[1] === table), (at = null);
+    if (!inTable) continue;
     const head = /^\t\[(\d+)\] = \{/.exec(line), row = /^\t\t\[(\d+)\] = "([^"]*)"/.exec(line);
     if (head) at = Number(head[1]);
     else if (row && at === map) out[Number(row[1]) - 1] = row[2];
   }
   return out;
 }
+// Roads told as runs of a share of road on each cell (from 1.4x), with the trails of single places to stand.
+const coverage = /coverage symbol/.test(fs.readFileSync(path.join(from, 'Data', 'RoadCells.lua'), 'latin1').slice(0, 2000));
 
 const to = path.join(__dirname, '..', 'resources', 'nav');
 fs.mkdirSync(to, { recursive: true });
@@ -35,6 +41,7 @@ for (const map of [0, 1]) {
   for (const file of fs.readdirSync(path.join(from, 'Nav')).filter((f) => f.startsWith(`Nav${map}_`)).sort()) {
     const text = fs.readFileSync(path.join(from, 'Nav', file), 'latin1');
     for (const m of text.matchAll(/data\.packed\.(\w+)\[(\d+)\] = \{([^}]*)\}/g)) {
+      if (m[1] === 'ceiling') continue; // format 4: what is over a place, for Shortest Path's line of sight; the app does not use it
       if (!packed[m[1]]) throw new Error(`a field this script does not know: ${m[1]}`);
       packed[m[1]][Number(m[2]) - 1] = [...m[3].matchAll(/"([^"]*)"/g)].map((b) => b[1]); // clusters from 0, as in the format
     }
@@ -42,12 +49,15 @@ for (const map of [0, 1]) {
   const nav = {
     map,
     from: `Shortest Path Forever ${version}`,
-    // The lines of the bake: the build of the game it was made from, and what made it.
-    source: head.split('\n').slice(0, 3).map((line) => line.replace(/^-- /, '').trim()),
+    // The lines of the bake: the build of the game it was made from, and what made it (from 1.4x after some Lua on the first line).
+    source: head.split('\n').filter((line) => /-- (Generated|Source|Generator)/.test(line)).slice(0, 3).map((line) => line.replace(/^.*?-- /, '').trim()),
     cx0: num('cx0'), cy0: num('cy0'), nx: num('nx'), ny: num('ny'), cells: num('cells'), swim: num('swim'), zstep: num('zstep'), format: num('format'), steep: /\bsteep = true/.test(head),
+    ...(/\bgraphFormat = /.test(head) && { graphFormat: num('graphFormat') }),
+    ...(/\bfloorFormat = /.test(head) && { floorFormat: num('floorFormat') }),
     packed,
-    roads: perCluster('RoadCells.lua', map),
-    roadEdges: perCluster('RoadEdges.lua', map),
+    roads: perCluster('RoadCells.lua', 'RoadCells', map),
+    roadEdges: perCluster('RoadEdges.lua', 'RoadEdges', map),
+    ...(coverage && { roadFormat: 'coverage', roadNodes: perCluster('RoadEdges.lua', 'RoadNodeCoverage', map) }),
   };
   const file = path.join(to, `nav${map}.json`);
   fs.writeFileSync(file, JSON.stringify(nav));

@@ -8,8 +8,8 @@
 export type NavField = 'graph' | 'grid' | 'height' | 'floor' | 'terrain'
 const FIELDS: NavField[] = ['graph', 'grid', 'height', 'floor', 'terrain']
 
-/** The format of the grid this app reads: any other is a file for a newer or an older reader. */
-export const NAV_FORMAT = 3
+/** The formats of the grid this app reads: any other is a file for a newer or an older reader. */
+export const NAV_FORMATS = [3, 4]
 
 export interface NavData {
   /** The game's number of the continent: 0 Eastern Kingdoms, 1 Kalimdor. */
@@ -28,12 +28,21 @@ export interface NavData {
   swim: number
   zstep: number
   format: number
+  /** Format 4: how the graph is kept (1, entrances indexed by varints) and how the floors name their landings (1, the usual one left out). */
+  graphFormat?: number
+  floorFormat?: number
   steep: boolean
   /** By field, then by cluster. */
   packed: Record<NavField, Record<string, string[]>>
   /** By cluster: the cells that are road, and how much of each edge between entrances is. */
   roads: Record<string, string>
   roadEdges: Record<string, string>
+  /**
+   * How roads are told. Missing: runs of cells off the road and on it, by turns. 'coverage': runs of cells with
+   * the same share of road on them (0 to 63), and roadNodes, by cluster, the trails of single places to stand.
+   */
+  roadFormat?: 'coverage'
+  roadNodes?: Record<string, string>
 }
 
 const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -49,8 +58,9 @@ export function navFrom(text: string): NavData | null {
   }
   if (typeof read !== 'object' || !read) return null
   const nav = read as Partial<NavData>
-  if (![nav.map, nav.cx0, nav.cy0, nav.nx, nav.ny, nav.cells, nav.swim, nav.zstep].every(number) || nav.format !== NAV_FORMAT) return null
+  if (![nav.map, nav.cx0, nav.cy0, nav.nx, nav.ny, nav.cells, nav.swim, nav.zstep].every(number) || !NAV_FORMATS.includes(nav.format!)) return null
   if (typeof nav.from !== 'string' || !Array.isArray(nav.source) || typeof nav.steep !== 'boolean' || !strings(nav.roads) || !strings(nav.roadEdges)) return null
+  if (nav.roadNodes !== undefined && !strings(nav.roadNodes)) return null
   const packed = nav.packed as Record<string, unknown> | undefined
   if (typeof packed !== 'object' || !packed) return null
   for (const field of FIELDS) {

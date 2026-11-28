@@ -2,6 +2,9 @@
 // long search more than the reading of the strip can wait. The grid is the one in the player's
 // own Shortest Path Forever, so it is always that of the version installed; where the addon is
 // not there, or its files are of a format this app does not read, the copy shipped with the app.
+// The floor a character stands on is followed on a grid of format 3 only: on the floors of format 4,
+// laid closer, the tracker keeps to the wrong one of two in the mines (M24-F9, 74% right against 98%
+// in Fargodeep Mine), so with a Shortest Path of format 4 installed it follows the shipped copy.
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
@@ -12,21 +15,23 @@ import { BLOCK_YARDS, BLOCKS } from '../shared/world'
 import { readAddonNav, shortestPathFolder, walker, type Tracker, type Walker, type Yards } from './walk'
 
 const { gameFolder, shipped } = workerData as { gameFolder: string | null; shipped: string }
-const finders = new Map<number, Walker | null>()
+const finders = new Map<string, Walker | null>()
 // One character, followed on each continent: the floor it stands on is known from where it stood before.
 const trackers = new Map<number, Tracker>()
 
-function finder(continent: number): Walker | null {
-  if (!finders.has(continent)) {
+function finder(continent: number, floors = false): Walker | null {
+  const key = `${continent}${floors ? ' floors' : ''}`
+  if (!finders.has(key)) {
     let nav = gameFolder ? readAddonNav(shortestPathFolder(gameFolder), continent) : null
+    if (floors && nav && nav.format >= 4) nav = null
     try {
       nav ??= navFrom(readFileSync(join(shipped, `nav${continent}.json`), 'utf8'))
     } catch {
       // no file: no ways on foot, and the rest of the app goes on
     }
-    finders.set(continent, nav && walker(nav))
+    finders.set(key, nav && walker(nav))
   }
-  return finders.get(continent) ?? null
+  return finders.get(key) ?? null
 }
 
 // Map units to yards of the world: the other way of unitsOfWorld (shared/geo.ts).
@@ -38,7 +43,7 @@ parentPort?.on('message', ({ id, ask }: { id: number; ask: WalkAsk | FarAsk | Tr
   if ('at' in ask) {
     let floors: Floors = null
     try {
-      const find = finder(ask.continent)
+      const find = finder(ask.continent, true)
       if (find && !trackers.has(ask.continent)) trackers.set(ask.continent, find.track())
       const told = trackers.get(ask.continent)?.(yardsOf(ask.at), ask.indoors)
       floors = told ? { over: told.over, under: told.under, z: told.z } : null

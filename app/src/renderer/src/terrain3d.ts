@@ -722,7 +722,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     }
   }
 
-  /** Turns the camera round the point looked at, in this many milliseconds, keeping its distance. Rotation is off while it is straight down (2D). */
+  /** Turns the camera round the point looked at, in this many milliseconds, keeping its distance. The controls are off while it turns; after, the right button tilts it again, even from straight down (in 2D the view is hidden and takes no mouse). */
   turn(polar: number, azimuth: number, ms = 450): Promise<void> {
     const p0 = this.controls.getPolarAngle(),
       a0 = this.controls.getAzimuthalAngle(),
@@ -738,7 +738,6 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
         if (t < 1) return
         this.turning = null
         this.controls.enabled = true
-        this.controls.enableRotate = polar > 0.01
         done()
       }
     })

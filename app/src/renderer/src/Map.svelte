@@ -1099,7 +1099,8 @@
   let pins3d: Pins3d | undefined
   // Where a point of the map is on screen, on the view on show: a label stays on its point in 3D too.
   const spotOf = (ll: L.LatLng): L.Point => (threeD && pins3d ? pins3d.spot(ll) : map!.latLngToContainerPoint(ll))
-  let tilted = 0.9 // how far the 3D view was tilted when it was left; it comes back turned as the 2D map is
+  const TILT = 0.9 // how far the 3D view is tilted when it first opens
+  let tilted = TILT // how far the 3D view was tilted when it was left (TILT if it was left straight down); it comes back turned as the 2D map is
   // The compass, under the 2D map and the 3D view alike: lying flat and turned as the 2D map is, or as the 3D view
   // looks (terrain3d.ts turns it there). three.js comes with it, after the map is up.
   let compass = $state<Compass | undefined>()
@@ -1313,7 +1314,7 @@
       await terrain.turn(tilted, azimuth)
     } else if (terrain) {
       const left = terrain.looking()
-      tilted = left.polar
+      tilted = left.polar > 0.01 ? left.polar : TILT
       await terrain.turn(0, left.azimuth)
       back2d()
     }

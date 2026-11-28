@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { navFrom } from '../shared/nav-data'
+import { navFrom, NAV_FORMATS } from '../shared/nav-data'
 import { readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
 
 const shipped = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav0.json'), 'utf8'))!
@@ -66,10 +66,26 @@ test('a line is thinned to its turns', () => {
 const INSTALLED = process.env.TWINMAP_GAME ? shortestPathFolder(process.env.TWINMAP_GAME) : ''
 test.skipIf(!INSTALLED || !existsSync(INSTALLED))('the grid in the folder of Shortest Path Forever reads as the shipped one does', () => {
   const own = readAddonNav(INSTALLED, 0)!
-  expect(own.format).toBe(shipped.format)
+  expect(NAV_FORMATS).toContain(own.format)
   expect(Object.keys(own.packed.grid).length).toBeGreaterThan(700)
   const there = walker(shipped)(elwynn(42.1, 65.9), elwynn(48.2, 42.9))!.yards
   expect(Math.abs(walker(own)(elwynn(42.1, 65.9), elwynn(48.2, 42.9))!.yards - there)).toBeLessThan(there * 0.2)
+})
+
+// Format 4, as Shortest Path Forever 1.48.1 bakes it: the 16 clusters round Goldshire and Northshire Abbey, cut from its grid.
+const format4 = navFrom(readFileSync(join(__dirname, 'nav0-format4.fixture.json'), 'utf8'))!
+
+test('a grid of format 4 is read: the way from Goldshire to the abbey is the one Shortest Path walks', () => {
+  expect(format4.format).toBe(4)
+  const find = walker(format4)
+  // Shortest Path 1.48.1 walks it in 633 yards (WalkPath, design/route-planner.md, M24-F1).
+  const walk = find(GOLDSHIRE, NORTHSHIRE, find.stands(GOLDSHIRE).find((s) => !s.floor)?.z, find.stands(NORTHSHIRE).find((s) => !s.floor)?.z)!
+  expect(walk.yards).toBeGreaterThan(633 * 0.95)
+  expect(walk.yards).toBeLessThan(633 * 1.05)
+  // Across the cut, three clusters apart: the graph of format 4 gives the way.
+  const west: Yards = [-9600, -200], east: Yards = [-8800, 700], across = find(west, east)!
+  expect(across.yards).toBeGreaterThan(crow(west, east))
+  expect(across.yards).toBeLessThan(crow(west, east) * 1.6)
 })
 
 test('a folder with no Shortest Path Forever in it gives no grid', () => {

@@ -50,30 +50,43 @@ export function readAddonNav(folder: string, map: number): NavData | null {
     const packed: Record<NavField, Record<string, string[]>> = { graph: {}, grid: {}, height: {}, floor: {}, terrain: {} }
     for (const file of readdirSync(join(folder, 'Nav')).filter((f) => f.startsWith(`Nav${map}_`)).sort()) {
       for (const m of readFileSync(join(folder, 'Nav', file), 'latin1').matchAll(/data\.packed\.(\w+)\[(\d+)\] = \{([^}]*)\}/g)) {
+        if (m[1] === 'ceiling') continue // format 4: what is over a place, for Shortest Path's line of sight; no search here needs it
         const field = packed[m[1] as NavField]
         if (!field) return null // a field this reader does not know: a newer format
         field[Number(m[2]) - 1] = Array.from(m[3]!.matchAll(/"([^"]*)"/g), (b) => b[1]!)
       }
     }
-    const perCluster = (file: string): Record<string, string> => {
-      const out: Record<string, string> = {}
-      let at: number | null = null
-      for (const line of readFileSync(join(folder, 'Data', file), 'latin1').split('\n')) {
-        const top = /^\t\[(\d+)\] = \{/.exec(line), row = /^\t\t\[(\d+)\] = "([^"]*)"/.exec(line)
-        if (top) at = Number(top[1])
-        else if (row && at === map) out[Number(row[1]) - 1] = row[2]!
-      }
-      return out
-    }
+    const data = (file: string): string => join(folder, 'Data', file)
     const version = /^## Version:\s*(\S+)/m.exec(readFileSync(join(folder, 'ShortestPathForever.toc'), 'utf8'))?.[1] ?? 'unknown'
     return navFrom(JSON.stringify({
-      map, from: `Shortest Path Forever ${version}, as installed`, source: head.split('\n').slice(0, 3).map((line) => line.replace(/^-- /, '').trim()),
+      map, from: `Shortest Path Forever ${version}, as installed`, source: head.split('\n').filter((line) => /-- (Generated|Source|Generator)/.test(line)).slice(0, 3).map((line) => line.replace(/^.*?-- /, '').trim()),
       cx0: num('cx0'), cy0: num('cy0'), nx: num('nx'), ny: num('ny'), cells: num('cells'), swim: num('swim'), zstep: num('zstep'), format: num('format'), steep: /\bsteep = true/.test(head),
-      packed, roads: perCluster('RoadCells.lua'), roadEdges: perCluster('RoadEdges.lua'),
+      ...(/\bgraphFormat = /.test(head) && { graphFormat: num('graphFormat') }),
+      ...(/\bfloorFormat = /.test(head) && { floorFormat: num('floorFormat') }),
+      packed, roads: perCluster(data('RoadCells.lua'), 'RoadCells', map), roadEdges: perCluster(data('RoadEdges.lua'), 'RoadEdges', map),
+      ...(/coverage symbol/.test(readFileSync(data('RoadCells.lua'), 'latin1').slice(0, 2000)) && { roadFormat: 'coverage', roadNodes: perCluster(data('RoadEdges.lua'), 'RoadNodeCoverage', map) }),
     }))
   } catch {
     return null
   }
+}
+
+/**
+ * The strings of one map in a table of a Data file of Shortest Path Forever: `ns.<table> = { [map] = { [cluster] = "..." } }`,
+ * clusters counted from 1 there and from 0 here. A file can hold more than one table. The same reading as scripts/import-nav.js.
+ */
+export function perCluster(file: string, table: string, map: number): Record<string, string> {
+  const out: Record<string, string> = {}
+  let inTable = false, at: number | null = null
+  for (const line of readFileSync(file, 'latin1').split('\n')) {
+    const name = /^ns\.(\w+) = \{/.exec(line)
+    if (name) (inTable = name[1] === table), (at = null)
+    if (!inTable) continue
+    const top = /^\t\[(\d+)\] = \{/.exec(line), row = /^\t\t\[(\d+)\] = "([^"]*)"/.exec(line)
+    if (top) at = Number(top[1])
+    else if (row && at === map) out[Number(row[1]) - 1] = row[2]!
+  }
+  return out
 }
 
 export interface Walk {
@@ -89,8 +102,10 @@ export interface Walk {
 interface Cluster {
   /** By node: 0 nothing, 1 ground, 2 water, 3 steep ground. */
   val: Uint8Array
-  /** By cell: the data's step flags (1 closes +x, 2 closes +y, 4 opens +x+y, 8 opens -x-y). */
+  /** By cell: the data's step flags (1 closes +x, 2 closes +y, 4 opens +x+y, 8 opens -x-y). Format 3. */
   flags: Uint8Array
+  /** By cell: the steps out on the base surface to the cells round it, a bit for each in the order of DX and DY. Format 4, null before. */
+  moves: Uint8Array | null
   /** By node: its height, in yards. */
   z: Float32Array
   /** By node from cells * cells on: the cell a floor is over. */
@@ -108,7 +123,7 @@ interface Cluster {
   links: Int16Array
   /** By node, and one more: where its steps begin in links, counted in steps. Null for a cluster with no floors, which has none. */
   linkAt: Int32Array | null
-  /** By cell: 1 on a road. */
+  /** By node: how much of it is road, from 0 (none) to 63 (all of it). */
   road: Uint8Array
 }
 interface Link { dx: number; dy: number; layer: number; cost: number }
@@ -171,7 +186,7 @@ export type Tracker = (at: Yards, indoors?: boolean) => { z: number; over: numbe
 
 /** Clusters are unpacked as searches cross them, and kept. */
 export function walker(nav: NavData): Walker {
-  const C = nav.cells, N = C * C, GX = nav.nx * C, GY = nav.ny * C, cell = BLOCK_YARDS / C
+  const FORMAT = nav.format, C = nav.cells, N = C * C, GX = nav.nx * C, GY = nav.ny * C, cell = BLOCK_YARDS / C
   const clusters = new Map<number, Cluster | null>()
   // Steps both ways take from a floor into the next cluster are written on that floor only: the way back is kept here, by the node it leaves from.
   const across = new Map<number, number[]>()
@@ -223,19 +238,40 @@ export function walker(nav: NavData): Walker {
     const floors = text('floor', k)
     const floorCount = floors ? countFloors(floors) : 0
     const val = new Uint8Array(N + floorCount), flags = new Uint8Array(N), z = new Float32Array(N + floorCount)
-    const cellOf = new Int32Array(N + floorCount), first = new Int32Array(N).fill(-1), road = new Uint8Array(N)
-    // A symbol under 48 is a cell (what it is, and its step flags); one from 48 on repeats the cell before it.
+    const cellOf = new Int32Array(N + floorCount), first = new Int32Array(N).fill(-1), road = new Uint8Array(N + floorCount)
+    const moves = FORMAT >= 4 ? new Uint8Array(N) : null
     let n = 0, v = 0, f = 0
-    for (let i = 0; i < grid.length && n < N; i++) {
-      const s = sym(grid, i)
-      if (s < 48) {
-        v = s >> 4
-        f = s & 15
-        // In a map with steep ground a ground cell's flag 8 says it is steep, not that its -x-y diagonal is open.
-        if (nav.steep && v === 1 && f >= 8) (v = 3), (f -= 8)
-        val[n] = v
-        flags[n++] = f
-      } else for (let r = 48; r <= s && n < N; r++) (val[n] = v), (flags[n++] = f)
+    if (moves) {
+      // Format 4: a palette of cells (what each is times 256, plus its steps out), then a symbol for each
+      // cell: under 47 an entry of the palette, 47 a cell written out in the two symbols after it, from 48 on
+      // the cell before repeated.
+      const count = sym(grid, 0), palette: number[] = []
+      for (let e = 0; e < count; e++) palette.push(num(grid, 1 + e * 2, 2))
+      for (let i = 1 + count * 2; i < grid.length && n < N; ) {
+        const s = sym(grid, i++)
+        if (s >= 48) for (let r = 48; r <= s && n < N; r++) (val[n] = v), (moves[n++] = f)
+        else {
+          const code = s === 47 ? num(grid, i, 2) : palette[s]!
+          if (s === 47) i += 2
+          v = code >> 8
+          f = code & 255
+          val[n] = v
+          moves[n++] = f
+        }
+      }
+    } else {
+      // A symbol under 48 is a cell (what it is, and its step flags); one from 48 on repeats the cell before it.
+      for (let i = 0; i < grid.length && n < N; i++) {
+        const s = sym(grid, i)
+        if (s < 48) {
+          v = s >> 4
+          f = s & 15
+          // In a map with steep ground a ground cell's flag 8 says it is steep, not that its -x-y diagonal is open.
+          if (nav.steep && v === 1 && f >= 8) (v = 3), (f -= 8)
+          val[n] = v
+          flags[n++] = f
+        } else for (let r = 48; r <= s && n < N; r++) (val[n] = v), (flags[n++] = f)
+      }
     }
     // Heights of the cells that can be walked, each against its -y neighbour (else its -x one, else the cell before).
     const q = new Int32Array(N)
@@ -258,19 +294,33 @@ export function walker(nav: NavData): Walker {
       last = q[a] = h
       z[a] = h * nav.zstep
     }
-    // The cells that are road: runs, the first of cells that are not, two symbols a run.
     const runs = nav.roads[k]
-    if (runs) {
+    if (runs && nav.roadFormat === 'coverage') {
+      // Runs of cells with the same share of road, three symbols a run: its length, then the share.
+      for (let p = 0, at = 0; p + 2 < runs.length; p += 3) {
+        const run = num(runs, p, 2)
+        road.fill(sym(runs, p + 2), at, at + run)
+        at += run
+      }
+    } else if (runs) {
+      // The cells that are road: runs, the first of cells that are not, two symbols a run.
       let at = 0, on = false
       for (let p = 0; p + 1 < runs.length; p += 2) {
         const run = num(runs, p, 2)
-        if (on) road.fill(1, at, at + run)
+        if (on) road.fill(63, at, at + run)
         at += run
         on = !on
       }
     }
-    const c: Cluster = { val, flags, z, cell: cellOf, first, links: NO_LINKS, linkAt: null, road }
-    if (floors) unpackFloors(k, c, floors)
+    const c: Cluster = { val, flags, moves, z, cell: cellOf, first, links: NO_LINKS, linkAt: null, road }
+    if (floors) (moves ? unpackFloors4 : unpackFloors)(k, c, floors)
+    // A floor is as much road as its cell, but where a trail says otherwise for that one place to stand.
+    for (let node = N; node < val.length; node++) road[node] = road[cellOf[node]!]!
+    const trails = nav.roadNodes?.[k]
+    for (let p = 0; trails && p + 3 < trails.length; p += 4) {
+      const node = num(trails, p, 3)
+      if (node < road.length) road[node] = sym(trails, p + 3)
+    }
     return c
   }
 
@@ -302,20 +352,7 @@ export function walker(nav: NavData): Walker {
       pos = at + 5 + bitsOf(masks[node - N]!)
       node++
     }
-    // The steps as they are read, five numbers each (the node they leave, then the four kept); put in the order of their nodes at the end.
-    let read = new Int32Array(4096), used = 0
-    const add = (at: number, dx: number, dy: number, layer: number, cost: number): void => {
-      if (used + 5 > read.length) {
-        const more = new Int32Array(read.length * 2)
-        more.set(read)
-        read = more
-      }
-      read[used++] = at
-      read[used++] = dx
-      read[used++] = dy
-      read[used++] = layer
-      read[used++] = cost
-    }
+    const { add, into } = stepList()
     const link = (from: number, dx: number, dy: number, layer: number, cost: number, both: boolean): void => {
       add(from, dx, dy, layer, cost)
       if (!both) return
@@ -341,20 +378,7 @@ export function walker(nav: NavData): Walker {
     const drops = num(s, pos, 3)
     pos += 3
     for (let i = 0; i < drops; i++, pos += 8) link(num(s, pos, 3), sym(s, pos + 3) - 8, sym(s, pos + 4) - 8, sym(s, pos + 5), num(s, pos + 6, 2), false)
-    // Each node's steps together, in the order they were read.
-    const nodes = c.val.length, linkAt = new Int32Array(nodes + 1), links = new Int16Array((used / 5) * 4)
-    for (let i = 0; i < used; i += 5) linkAt[read[i]! + 1]!++
-    for (let at = 0; at < nodes; at++) linkAt[at + 1]! += linkAt[at]!
-    const next = linkAt.slice(0, nodes)
-    for (let i = 0; i < used; i += 5) {
-      const o = next[read[i]!]!++ * 4
-      links[o] = read[i + 1]!
-      links[o + 1] = read[i + 2]!
-      links[o + 2] = read[i + 3]!
-      links[o + 3] = read[i + 4]!
-    }
-    c.links = links
-    c.linkAt = linkAt
+    into(c)
   }
 
   const clusterAt = (gx: number, gy: number): number => Math.floor(gx / C) * nav.ny + Math.floor(gy / C)
@@ -363,9 +387,10 @@ export function walker(nav: NavData): Walker {
   const value = (gx: number, gy: number): number => (inside(gx, gy) ? (cluster(clusterAt(gx, gy))?.val[local(gx, gy)] ?? 0) : 0)
   const flagsAt = (gx: number, gy: number): number => cluster(clusterAt(gx, gy))?.flags[local(gx, gy)] ?? 0
   // A step the game lets a character take: no steeper than 50 degrees up, and with steep ground at either end downhill only.
+  // Format 4's steps are the ones the navmesh walks, which holds the client's slope already: there only steep ground is judged.
   const climbable = (a: Cluster, from: number, b: Cluster, to: number, yards: number): boolean => {
     const rise = b.z[to]! - a.z[from]!
-    return rise <= CLIMB * yards && ((a.val[from] !== 3 && b.val[to] !== 3) || rise <= 0)
+    return (FORMAT >= 4 || rise <= CLIMB * yards) && ((a.val[from] !== 3 && b.val[to] !== 3) || rise <= 0)
   }
   const base = (gx: number, gy: number): [Cluster | null, number] => [cluster(clusterAt(gx, gy)), local(gx, gy)]
   const legalBetween = (ax: number, ay: number, bx: number, by: number): boolean => {
@@ -397,6 +422,119 @@ export function walker(nav: NavData): Walker {
     return (up ? (f & 4) !== 0 : (f & 8) !== 0) && legalBetween(gx, gy, gx + dx, gy + dy)
   }
 
+  // The steps of a cluster as they are read, five numbers each (the node they leave, then dx, dy,
+  // layer, cost); into() puts them in the order of their nodes, each node's together.
+  function stepList(): { add: (at: number, dx: number, dy: number, layer: number, cost: number) => void; into: (c: Cluster) => void } {
+    let read = new Int32Array(4096), used = 0
+    const add = (at: number, dx: number, dy: number, layer: number, cost: number): void => {
+      if (used + 5 > read.length) {
+        const more = new Int32Array(read.length * 2)
+        more.set(read)
+        read = more
+      }
+      read[used++] = at
+      read[used++] = dx
+      read[used++] = dy
+      read[used++] = layer
+      read[used++] = cost
+    }
+    const into = (c: Cluster): void => {
+      const nodes = c.val.length, linkAt = new Int32Array(nodes + 1), links = new Int16Array((used / 5) * 4)
+      for (let i = 0; i < used; i += 5) linkAt[read[i]! + 1]!++
+      for (let at = 0; at < nodes; at++) linkAt[at + 1]! += linkAt[at]!
+      const next = linkAt.slice(0, nodes)
+      for (let i = 0; i < used; i += 5) {
+        const o = next[read[i]!]!++ * 4
+        links[o] = read[i + 1]!
+        links[o + 1] = read[i + 2]!
+        links[o + 2] = read[i + 3]!
+        links[o + 3] = read[i + 4]!
+      }
+      c.links = links
+      c.linkAt = linkAt
+    }
+    return { add, into }
+  }
+  // Format 4's floors (PathGrid.lua's decodeFloors and decodeLinks): every step is one way, as the
+  // navmesh walks it, so nothing is mirrored. The floors, each its cell (a delta), what it is, its
+  // height and its steps out; then the base cells with steps onto floors, each its cell (a delta) and
+  // its steps. A step lands on the layers its landing set names; with floorFormat 1 the usual one is
+  // left out (from a base cell onto a cell with one floor: that floor; from a floor onto a cell with
+  // none: its base surface), but where the stream of overrides says otherwise. Then the drops.
+  function unpackFloors4(_k: number, c: Cluster, s: string): void {
+    let node = N, pos = 3, lc = 0
+    const masks = new Int32Array(c.val.length)
+    for (let i = num(s, 0, 3); i > 0; i--) {
+      const [d, at] = delta(s, pos)
+      lc += d
+      if (c.first[lc]! < 0) c.first[lc] = node
+      c.val[node] = sym(s, at)
+      c.z[node] = num(s, at + 1, 2) - 2048
+      c.cell[node] = lc
+      masks[node] = num(s, at + 3, 2)
+      pos = at + 5
+      node++
+    }
+    const bases: number[] = []
+    let base = 0, count = num(s, pos, 3)
+    for (pos += 3; count > 0; count--) {
+      const [d, at] = delta(s, pos)
+      base += d
+      bases.push(base)
+      masks[base] = num(s, at, 2)
+      pos = at + 2
+    }
+    const { add, into } = stepList()
+    const implicit = nav.floorFormat === 1
+    let override = pos + 3, overrideEnd = pos, ordinal = 0, nextOverride = 0
+    const advance = (): void => {
+      if (override >= overrideEnd) return void (nextOverride = Infinity)
+      const [d, at] = delta(s, override)
+      override = at
+      nextOverride += d
+    }
+    if (implicit) {
+      overrideEnd = override + num(s, pos, 3)
+      pos = overrideEnd
+      advance()
+    }
+    // A landing set: a symbol of six bits (layers 0 to 5), or 0 and then a count (2) and a layer for each.
+    const landing = (from: number, dx: number, dy: number, p: number): number => {
+      const layers = sym(s, p++)
+      if (layers === 0) {
+        const count = num(s, p, 2)
+        p += 2
+        for (let i = 0; i < count; i++) add(from, dx, dy, sym(s, p++), 0)
+      } else for (let layer = 0, bits = layers; bits > 0; layer++, bits >>= 1) if (bits & 1) add(from, dx, dy, layer, 0)
+      return p
+    }
+    const stepsOut = (from: number): void => {
+      const cell = from < N ? from : c.cell[from]!, x = Math.floor(cell / C), y = cell % C
+      for (let d = 0, bits = masks[from]!; d < 8; d++, bits >>= 1) {
+        if (!(bits & 1)) continue
+        const tx = x + DX[d]!, ty = y + DY[d]!
+        let layer = -1
+        if (implicit && tx >= 0 && ty >= 0 && tx < C && ty < C) {
+          const target = tx * C + ty, first = c.first[target]!
+          if (from < N) {
+            if (first >= 0 && c.cell[first + 1] !== target) layer = 1
+          } else if (first < 0) layer = 0
+        }
+        if (layer < 0) pos = landing(from, DX[d]!, DY[d]!, pos)
+        else if (++ordinal === nextOverride) {
+          override = landing(from, DX[d]!, DY[d]!, override)
+          advance()
+        } else add(from, DX[d]!, DY[d]!, layer, 0)
+      }
+    }
+    for (let from = N; from < node; from++) stepsOut(from)
+    for (const base of bases) stepsOut(base)
+    const drops = num(s, pos, 3)
+    pos += 3
+    for (let i = 0; i < drops; i++, pos += 8) add(num(s, pos, 3), sym(s, pos + 3) - 8, sym(s, pos + 4) - 8, sym(s, pos + 5), num(s, pos + 6, 2))
+    into(c)
+  }
+
   // The clusters round one, unpacked, and their steps into it mirrored.
   function mirrorInto(k: number): void {
     if (mirrored.has(k)) return
@@ -423,7 +561,17 @@ export function walker(nav: NavData): Walker {
   // links, and in from the floors of the next cluster. drop: yards of a drop, 0 for a step.
   function steps(here: number, visit: Visit): void {
     const [gx, gy, c, node] = placeOf(here), k = Math.floor(here / KEY), lx = gx % C, ly = gy % C
-    if (node < N) {
+    if (node < N && c.moves) {
+      // Format 4: the steps out the data names, on the base surface, into the next cluster too (Shortest
+      // Path searches one cluster at a time and crosses on its graph, whose steps across are these).
+      for (let d = 0, bits = c.moves[node]!; bits; d++, bits >>= 1) {
+        if (!(bits & 1)) continue
+        const tx = gx + DX[d]!, ty = gy + DY[d]!
+        if (!inside(tx, ty)) continue
+        const tk = clusterAt(tx, ty), into = tk === k ? c : cluster(tk), target = local(tx, ty)
+        if (into && into.val[target] !== 0 && climbable(c, node, into, target, cell)) visit(tk * KEY + target, tx, ty, into, target, 0)
+      }
+    } else if (node < N) {
       for (const [dx, dy] of DIRS) {
         const tx = gx + dx, ty = gy + dy
         if (!inside(tx, ty) || !(dx !== 0 && dy !== 0 ? diagonalLegal(gx, gy, dx, dy) : stepLegal(gx, gy, dx, dy))) continue
@@ -515,7 +663,7 @@ export function walker(nav: NavData): Walker {
       const relax = (next: number, tx: number, ty: number, into: Cluster, target: number, drop: number): void => {
         if (done.has(next) || (within && !within.has(Math.floor(next / KEY)))) return
         // Yards walked: half as much again off the road, the map's own price in water, a drop at its own.
-        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (c.road[local(gx, gy)] === 1 && into.road[local(tx, ty)] === 1 ? 1 : OFFROAD) * (into.val[target] === 2 ? nav.swim : 1)
+        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (OFFROAD - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1)
         if (walked + step >= (cost.get(next) ?? Infinity)) return
         cost.set(next, walked + step)
         came.set(next, here)
@@ -537,15 +685,23 @@ export function walker(nav: NavData): Walker {
     try {
       const s = text('graph', k)
       if (s) {
-        const kx = Math.floor(k / nav.ny), ky = k % nav.ny, meta: [number, number, number][] = []
-        let pos = 2
-        for (let i = num(s, 0, 2); i > 0; i--, pos += 7) meta.push([num(s, pos, 3), sym(s, pos + 3), sym(s, pos + 6)])
-        out = meta.map(([lc, layer, degree]) => {
-          const edges: number[] = []
-          for (let e = 0; e < degree; e++, pos += 7) {
-            const off = sym(s, pos), tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1
-            if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + num(s, pos + 1, 2), num(s, pos + 3, 2))
+        const kx = Math.floor(k / nav.ny), ky = k % nav.ny, meta: [number, number, number[]][] = []
+        const into = (off: number, gate: number, yards: number, edges: number[]): void => {
+          const tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1
+          if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + gate, yards)
+        }
+        if (nav.graphFormat === 1) for (const gate of indexedGates(s, k)) meta.push(gate)
+        else {
+          let pos = 2
+          const heads: [number, number, number][] = []
+          for (let i = num(s, 0, 2); i > 0; i--, pos += 7) heads.push([num(s, pos, 3), sym(s, pos + 3), sym(s, pos + 6)])
+          for (const [lc, layer, degree] of heads) {
+            const edges: number[] = []
+            for (let e = 0; e < degree; e++, pos += 7) into(sym(s, pos), num(s, pos + 1, 2), num(s, pos + 3, 2), edges)
+            meta.push([lc, layer, edges])
           }
+        }
+        out = meta.map(([lc, layer, edges]) => {
           // Its place only when asked: the search on the graph crosses many clusters whose cells it never needs.
           let place: number | undefined
           return {
@@ -565,6 +721,88 @@ export function walker(nav: NavData): Walker {
     }
     graphs.set(k, out)
     return out
+  }
+  // Format 4's graph (graphFormat 1, PathGrid.lua's indexGraph and indexedEdges): bytes and not
+  // symbols. The count of gates, then twelve lengths, then twelve streams of varints: by gate the place
+  // on the cluster's rim, the layer, the component, the steps and the steps past the plain ones; by step
+  // the cluster it goes to (a byte, 3 * (dx + 1) + dy + 1, 4 for this one), the gate there and the yards
+  // and the yards in water past the straight line, each against the step before it; and the extra
+  // bytes of those three for each gate. Gives each gate's cell, layer and steps (gate, yards: the yards in water too).
+  function indexedGates(s: string, k: number): [number, number, number[]][] {
+    const byte = (i: number): number => s.charCodeAt(i)
+    const varint = (at: number): [number, number] => {
+      let value = byte(at)
+      if (value < 128) return [value, at + 1]
+      let total = value - 128, scale = 128
+      do {
+        value = byte(++at)
+        total += (value % 128) * scale
+        scale *= 128
+      } while (value >= 128)
+      return [total, at + 1]
+    }
+    const signed = (at: number): [number, number] => {
+      const [v, next] = varint(at), half = Math.floor(v / 2)
+      return [v % 2 === 0 ? half : -half - 1, next]
+    }
+    // A place on the rim: the first row, the last row, the first column, the last column, then any other cell.
+    const rim = (place: number): number =>
+      place < C ? place : place < 2 * C ? (C - 1) * C + place - C : place < 3 * C - 2 ? (place - 2 * C + 1) * C : place < 4 * C - 4 ? (place - 3 * C + 3) * C + C - 1 : place - (4 * C - 4)
+    let [n, pos] = varint(0)
+    const p: number[] = []
+    for (let i = 0, size = 0; i < 12; i++) {
+      p.push(size)
+      const [length, next] = varint(pos)
+      size += length
+      pos = next
+    }
+    for (let i = 0; i < 12; i++) p[i]! += pos
+    ;[, p[2]] = varint(p[2]!) // the component most gates have: not needed here
+    const rows: { lc: number; layer: number; degree: number; base: number; offsets: number; targets: number; walking: number; swimming: number }[] = []
+    for (let i = 0; i < n; i++) {
+      let place, layer, degree, suffix
+      ;[place, p[0]] = varint(p[0]!)
+      ;[layer, p[1]] = varint(p[1]!)
+      ;[, p[2]] = varint(p[2]!)
+      ;[degree, p[3]] = varint(p[3]!)
+      ;[suffix, p[4]] = varint(p[4]!)
+      const row = { lc: rim(place), layer, degree, base: degree - suffix, offsets: p[5]!, targets: p[6]!, walking: p[7]!, swimming: p[8]! }
+      p[5]! += degree
+      for (let j = 6; j <= 8; j++) {
+        const [extra, next] = varint(p[j + 3]!)
+        p[j + 3] = next
+        p[j]! += degree + extra
+      }
+      rows.push(row)
+    }
+    const kx = Math.floor(k / nav.ny), ky = k % nav.ny
+    return rows.map((row, ordinal) => {
+      const edges: number[] = [], x = Math.floor(row.lc / C), y = row.lc % C
+      let { targets, walking, swimming } = row, local = ordinal, previous = new Map<number, number>()
+      for (let e = 0; e < row.degree; e++) {
+        if (e === row.base) (local = ordinal), (previous = new Map())
+        const off = byte(row.offsets + e)
+        let target, walk, swim
+        ;[target, targets] = signed(targets)
+        ;[walk, walking] = signed(walking)
+        ;[swim, swimming] = signed(swimming)
+        let distance: number
+        if (off === 4) {
+          target += local
+          local = target
+          const dest = rows[target]?.lc ?? row.lc, ax = Math.abs(Math.floor(dest / C) - x), ay = Math.abs((dest % C) - y)
+          distance = Math.max(ax, ay) + (Math.SQRT2 - 1) * Math.min(ax, ay)
+        } else {
+          target += previous.get(off) ?? 0
+          previous.set(off, target)
+          distance = Math.floor(off / 3) !== 1 && off % 3 !== 1 ? Math.SQRT2 : 1
+        }
+        walk += Math.floor(distance * cell + 0.5)
+        const tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1
+        if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + target, walk + swim)
+      }
+      return [row.lc, row.layer, edges]
+    })
   }
   const gateOf = (id: number): Gate | undefined => gates(Math.floor(id / GATE))?.[id % GATE]
   // A way between clusters apart, as Shortest Path finds it: from the start to the gates of its
