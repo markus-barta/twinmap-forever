@@ -47,6 +47,17 @@ test('where nothing can be walked there is no way', () => {
   expect(find(elwynn(42.1, 65.9), [0, 30000])).toBeNull() // far out at sea
 })
 
+test('across a continent the way goes gate to gate on the graph, as long as the one Shortest Path walks', () => {
+  const find = walker(shipped), ironforge: Yards = [-4821.78, -1155.44]
+  const walk = find(GOLDSHIRE, ironforge)!
+  expect(walk.points[0]).toEqual(GOLDSHIRE)
+  expect(walk.points.at(-1)).toEqual(ironforge)
+  // Shortest Path 1.48.1 walks it in 10,313 yards (WalkPath, design/route-planner.md, M24-F1); the plain search gave up on it.
+  expect(walk.yards).toBeGreaterThan(10313 * 0.95)
+  expect(walk.yards).toBeLessThan(10313 * 1.05)
+  expect(walk.heights).toHaveLength(walk.points.length)
+})
+
 test('a line is thinned to its turns', () => {
   expect(thin([[0, 0], [1, 0.1], [2, 0], [3, 5], [4, 10]], 0.5)).toEqual([[0, 0], [2, 0], [4, 10]])
 })

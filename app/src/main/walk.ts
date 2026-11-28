@@ -8,10 +8,10 @@
 // bridges of a city, the rooms of a building, a cave): the format is told in the head of Shortest
 // Path Forever's Nav/Nav0.lua, and the decoding here follows its Routing/PathGrid.lua.
 //
-// ponytail: one plain search over the cells, which gives up past LIMIT of them; Shortest Path's
-// own goes cluster by cluster on a graph baked with the grid. The height of the two ends is not
-// known here, so the way starts and ends on whichever surface of their cells is cheapest. Add
-// the graph when ways across more than a zone or two are seen to fail.
+// A way between clusters two or more apart goes as Shortest Path's does (Routing/Path.lua): on
+// the graph baked with the grid, gate to gate, then cell by cell within the clusters of each hop.
+// Nearer, one plain search over the cells, which gives up past LIMIT of them. Where the height of
+// an end is not known, the way starts and ends on whichever surface of its cell is cheapest.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
@@ -112,10 +112,45 @@ interface Cluster {
   road: Uint8Array
 }
 interface Link { dx: number; dy: number; layer: number; cost: number }
+/** A gate of the graph: its place to stand (a node of the continent, -1 for none), its cell on the continent, and its steps: the gate each lands on and the yards, two numbers each. */
+interface Gate { readonly place: number; gx: number; gy: number; edges: number[] }
 
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1]
 const KEY = 65536 // a node of the continent: its cluster times this, plus its number there
+const GATE = 4096 // a gate of the graph: its cluster times this, plus its number there
+const START = -1, GOAL = -2 // the two ends of a search on the graph
 const NO_LINKS = new Int16Array(0)
+
+/** A binary heap of [priority, item], least priority first. */
+function heapOf(): { heap: [number, number][]; push: (e: [number, number]) => void; pop: () => [number, number] } {
+  const heap: [number, number][] = []
+  const push = (e: [number, number]): void => {
+    let i = heap.push(e) - 1
+    while (i > 0) {
+      const p = (i - 1) >> 1
+      if (heap[p]![0] <= heap[i]![0]) break
+      ;[heap[p], heap[i]] = [heap[i]!, heap[p]!]
+      i = p
+    }
+  }
+  const pop = (): [number, number] => {
+    const top = heap[0]!, last = heap.pop()!
+    if (heap.length) {
+      heap[0] = last
+      for (let i = 0; ; ) {
+        let s = i
+        const l = 2 * i + 1, r = l + 1
+        if (l < heap.length && heap[l]![0] < heap[s]![0]) s = l
+        if (r < heap.length && heap[r]![0] < heap[s]![0]) s = r
+        if (s === i) break
+        ;[heap[s], heap[i]] = [heap[i]!, heap[s]!]
+        i = s
+      }
+    }
+    return top
+  }
+  return { heap, push, pop }
+}
 
 /**
  * A finder of ways on one continent's grid: the way between two points, and with `far` how many
@@ -166,9 +201,12 @@ export function walker(nav: NavData): Walker {
     return best
   }
 
+  // The last cluster asked for: a search asks for the same one many times in a row.
+  let lastK = -1, lastC: Cluster | null = null
   function cluster(k: number): Cluster | null {
+    if (k === lastK) return lastC
     const kept = clusters.get(k)
-    if (kept !== undefined) return kept
+    if (kept !== undefined) return (lastK = k), (lastC = kept)
     let made: Cluster | null = null
     try {
       made = unpack(k)
@@ -176,7 +214,7 @@ export function walker(nav: NavData): Walker {
       // a cluster that does not read as the format says: nothing to walk there
     }
     clusters.set(k, made)
-    return made
+    return (lastK = k), (lastC = made)
   }
 
   function unpack(k: number): Cluster | null {
@@ -250,7 +288,8 @@ export function walker(nav: NavData): Walker {
   // floor it leaves, landing on the layer the floor names for it; every other is a record of its own.
   function unpackFloors(k: number, c: Cluster, s: string): void {
     let node = N, pos = 3, lc = 0
-    const masks: number[] = [], landings: number[] = []
+    // By floor, from 0: arrays that start at 0 stay packed (the engine slows on one that starts at N).
+    const floorCount = c.val.length - N, masks = new Int32Array(floorCount), landings = new Int32Array(floorCount)
     for (let i = num(s, 0, 3); i > 0; i--) {
       const [d, at] = delta(s, pos)
       lc += d
@@ -258,14 +297,25 @@ export function walker(nav: NavData): Walker {
       c.val[node] = sym(s, at)
       c.z[node] = num(s, at + 1, 2) - 2048
       c.cell[node] = lc
-      masks[node] = num(s, at + 3, 2)
-      landings[node] = at + 5
-      pos = at + 5 + bitsOf(masks[node]!)
+      masks[node - N] = num(s, at + 3, 2)
+      landings[node - N] = at + 5
+      pos = at + 5 + bitsOf(masks[node - N]!)
       node++
     }
     // The steps as they are read, five numbers each (the node they leave, then the four kept); put in the order of their nodes at the end.
-    const read: number[] = []
-    const add = (at: number, dx: number, dy: number, layer: number, cost: number): void => void read.push(at, dx, dy, layer, cost)
+    let read = new Int32Array(4096), used = 0
+    const add = (at: number, dx: number, dy: number, layer: number, cost: number): void => {
+      if (used + 5 > read.length) {
+        const more = new Int32Array(read.length * 2)
+        more.set(read)
+        read = more
+      }
+      read[used++] = at
+      read[used++] = dx
+      read[used++] = dy
+      read[used++] = layer
+      read[used++] = cost
+    }
     const link = (from: number, dx: number, dy: number, layer: number, cost: number, both: boolean): void => {
       add(from, dx, dy, layer, cost)
       if (!both) return
@@ -276,8 +326,8 @@ export function walker(nav: NavData): Walker {
       if (target >= 0) add(target, -dx, -dy, from < N ? 0 : from - c.first[lc]! + 1, cost)
     }
     for (let from = N; from < node; from++) {
-      let landing = landings[from]!
-      for (let d = 0, bits = masks[from]!; d < 8; d++, bits >>= 1) if (bits & 1) link(from, DX[d]!, DY[d]!, sym(s, landing++), 0, true)
+      let landing = landings[from - N]!
+      for (let d = 0, bits = masks[from - N]!; d < 8; d++, bits >>= 1) if (bits & 1) link(from, DX[d]!, DY[d]!, sym(s, landing++), 0, true)
     }
     const steps = num(s, pos, 3)
     pos += 3
@@ -292,11 +342,17 @@ export function walker(nav: NavData): Walker {
     pos += 3
     for (let i = 0; i < drops; i++, pos += 8) link(num(s, pos, 3), sym(s, pos + 3) - 8, sym(s, pos + 4) - 8, sym(s, pos + 5), num(s, pos + 6, 2), false)
     // Each node's steps together, in the order they were read.
-    const nodes = c.val.length, linkAt = new Int32Array(nodes + 1), links = new Int16Array((read.length / 5) * 4)
-    for (let i = 0; i < read.length; i += 5) linkAt[read[i]! + 1]!++
+    const nodes = c.val.length, linkAt = new Int32Array(nodes + 1), links = new Int16Array((used / 5) * 4)
+    for (let i = 0; i < used; i += 5) linkAt[read[i]! + 1]!++
     for (let at = 0; at < nodes; at++) linkAt[at + 1]! += linkAt[at]!
     const next = linkAt.slice(0, nodes)
-    for (let i = 0; i < read.length; i += 5) links.set(read.slice(i + 1, i + 5), next[read[i]!]!++ * 4)
+    for (let i = 0; i < used; i += 5) {
+      const o = next[read[i]!]!++ * 4
+      links[o] = read[i + 1]!
+      links[o + 1] = read[i + 2]!
+      links[o + 2] = read[i + 3]!
+      links[o + 3] = read[i + 4]!
+    }
     c.links = links
     c.linkAt = linkAt
   }
@@ -418,50 +474,31 @@ export function walker(nav: NavData): Walker {
   }
   const middle = (gx: number, gy: number): Yards => [nav.cx0 * BLOCK_YARDS + (gx + 0.5) * cell, nav.cy0 * BLOCK_YARDS + (gy + 0.5) * cell]
 
+  // Of the places to stand on a cell, the one nearest a height that is known; all of them when it is not.
+  const at = (nodes: number[], z?: number): number[] => (z === undefined || nodes.length < 2 ? nodes : [nodes.reduce((a, b) => (Math.abs(zOf(b) - z) < Math.abs(zOf(a) - z) ? b : a))])
   // One search from a point. To one end it is steered towards it; to many it spreads evenly, until
   // each is reached or the yards walked (as the search prices them) pass `reach`. goals: by end, the
   // place to stand the way arrives at, or -1.
   function search(from: Yards, tos: Yards[], reach: number, fromZ?: number, toZ?: number): { came: Map<number, number>; goals: number[] } {
-    const cost = new Map<number, number>(), came = new Map<number, number>(), done = new Set<number>()
-    // Of the places to stand on a cell, the one nearest a height that is known; all of them when it is not.
-    const at = (nodes: number[], z?: number): number[] => (z === undefined || nodes.length < 2 ? nodes : [nodes.reduce((a, b) => (Math.abs(zOf(b) - z) < Math.abs(zOf(a) - z) ? b : a))])
-    const starts = at(snap(from), fromZ), ends = new Map<number, number[]>(), goals = tos.map(() => -1)
-    let left = 0
+    const starts = at(snap(from), fromZ), ends = new Map<number, number[]>()
     tos.forEach((to, i) => {
       // An end farther than the reach as the crow flies would only keep the search going to its edge.
       const nodes = Math.hypot(to[0] - from[0], to[1] - from[1]) > reach ? [] : at(snap(to), toZ)
-      if (nodes.length) left++
       for (const node of nodes) (ends.get(node) ?? ends.set(node, []).get(node)!).push(i)
     })
-    if (!starts.length || !left) return { came, goals }
-    const aim = tos.length === 1 ? placeOf(ends.keys().next().value!) : null
-    // A binary heap on the first number: the yards walked plus, to one end, the yards still to go as the crow flies.
-    const heap: [number, number][] = []
-    const push = (e: [number, number]): void => {
-      let i = heap.push(e) - 1
-      while (i > 0) {
-        const p = (i - 1) >> 1
-        if (heap[p]![0] <= heap[i]![0]) break
-        ;[heap[p], heap[i]] = [heap[i]!, heap[p]!]
-        i = p
-      }
-    }
-    const pop = (): [number, number] => {
-      const top = heap[0]!, last = heap.pop()!
-      if (heap.length) {
-        heap[0] = last
-        for (let i = 0; ; ) {
-          let s = i
-          const l = 2 * i + 1, r = l + 1
-          if (l < heap.length && heap[l]![0] < heap[s]![0]) s = l
-          if (r < heap.length && heap[r]![0] < heap[s]![0]) s = r
-          if (s === i) break
-          ;[heap[s], heap[i]] = [heap[i]!, heap[s]!]
-          i = s
-        }
-      }
-      return top
-    }
+    const { came, goals } = spread(starts, ends, tos.length, reach, tos.length === 1)
+    return { came, goals }
+  }
+  // The search itself, between places to stand: from the starts until every end (by its number) is
+  // reached, steered towards the one end when `aimed`. within: the clusters it may enter, all when
+  // missing. cost: the yards walked to each place it reached, as the search prices them.
+  function spread(starts: number[], ends: Map<number, number[]>, count: number, reach: number, aimed: boolean, within?: Set<number>): { came: Map<number, number>; goals: number[]; cost: Map<number, number> } {
+    const cost = new Map<number, number>(), came = new Map<number, number>(), done = new Set<number>(), goals: number[] = Array(count).fill(-1)
+    let left = new Set([...ends.values()].flat()).size
+    if (!starts.length || !left) return { came, goals, cost }
+    const aim = aimed ? placeOf(ends.keys().next().value!) : null
+    // On the heap: the yards walked plus, to one end, the yards still to go as the crow flies.
+    const { heap, push, pop } = heapOf()
     for (const start of starts) {
       cost.set(start, 0)
       push([0, start])
@@ -476,7 +513,7 @@ export function walker(nav: NavData): Walker {
       if (!left) break
       const [gx, gy, c] = placeOf(here)
       const relax = (next: number, tx: number, ty: number, into: Cluster, target: number, drop: number): void => {
-        if (done.has(next)) return
+        if (done.has(next) || (within && !within.has(Math.floor(next / KEY)))) return
         // Yards walked: half as much again off the road, the map's own price in water, a drop at its own.
         const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (c.road[local(gx, gy)] === 1 && into.road[local(tx, ty)] === 1 ? 1 : OFFROAD) * (into.val[target] === 2 ? nav.swim : 1)
         if (walked + step >= (cost.get(next) ?? Infinity)) return
@@ -486,18 +523,123 @@ export function walker(nav: NavData): Walker {
       }
       steps(here, relax)
     }
-    return { came, goals }
+    return { came, goals, cost }
+  }
+  // The graph Shortest Path bakes with the grid: in each cluster its gates (places to stand by the
+  // cluster's edge) and the yards on foot from each to the others there and to the gates of the next
+  // clusters it steps into. Format 3: the count (2); for each gate its cell (3), layer (1), component
+  // (2) and steps (1); then for each gate its steps, each the cluster it lands in (1, as 3 * (dx + 1)
+  // + dy + 1), the gate there (2), and the yards (2) and the yards walking on water (2).
+  const graphs = new Map<number, Gate[] | null>()
+  function gates(k: number): Gate[] | null {
+    if (graphs.has(k)) return graphs.get(k)!
+    let out: Gate[] | null = null
+    try {
+      const s = text('graph', k)
+      if (s) {
+        const kx = Math.floor(k / nav.ny), ky = k % nav.ny, meta: [number, number, number][] = []
+        let pos = 2
+        for (let i = num(s, 0, 2); i > 0; i--, pos += 7) meta.push([num(s, pos, 3), sym(s, pos + 3), sym(s, pos + 6)])
+        out = meta.map(([lc, layer, degree]) => {
+          const edges: number[] = []
+          for (let e = 0; e < degree; e++, pos += 7) {
+            const off = sym(s, pos), tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1
+            if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + num(s, pos + 1, 2), num(s, pos + 3, 2))
+          }
+          // Its place only when asked: the search on the graph crosses many clusters whose cells it never needs.
+          let place: number | undefined
+          return {
+            gx: kx * C + Math.floor(lc / C), gy: ky * C + (lc % C), edges,
+            get place(): number {
+              if (place === undefined) {
+                const c = cluster(k), node = c ? surface(c, lc, layer, 0) : -1
+                place = node < 0 ? -1 : k * KEY + node
+              }
+              return place
+            },
+          }
+        })
+      }
+    } catch {
+      out = null // a graph that does not read as the format says: the plain search is left
+    }
+    graphs.set(k, out)
+    return out
+  }
+  const gateOf = (id: number): Gate | undefined => gates(Math.floor(id / GATE))?.[id % GATE]
+  // A way between clusters apart, as Shortest Path finds it: from the start to the gates of its
+  // cluster, gate to gate on the graph, from the gates of the goal's cluster to the goal; then the
+  // cells of each hop, searched within the one or two clusters it crosses. null where the graph
+  // gives no way: the plain search is left to try.
+  // ponytail: the walks from the goal to its gates are searched from the goal outwards, as if every
+  // step went both ways; a drop that lands by the goal is not told from a climb. Search them inwards
+  // if ways are seen to end by climbing a ledge.
+  function overGraph(starts: number[], ends: number[]): number[] | null {
+    const sk = Math.floor(starts[0]! / KEY), gk = Math.floor(ends[0]! / KEY), first = gates(sk), last = gates(gk)
+    if (!first || !last) return null
+    const toGates = (from: number[], k: number, list: Gate[]): ReturnType<typeof spread> => {
+      const marks = new Map<number, number[]>()
+      list.forEach((g, i) => g.place >= 0 && (marks.get(g.place) ?? marks.set(g.place, []).get(g.place)!).push(i))
+      return spread(from, marks, list.length, Infinity, false, new Set([k]))
+    }
+    const out = toGates(starts, sk, first), into = toGates(ends, gk, last)
+    const finish = new Map<number, number>()
+    last.forEach((g, i) => into.goals[i]! >= 0 && finish.set(gk * GATE + i, into.cost.get(g.place)!))
+    if (!finish.size) return null
+    // Gate to gate, steered by the yards left as the crow flies to the goal (less the reach of a snap, so never too many).
+    const [ex, ey] = placeOf(ends[0]!), margin = SNAP * Math.SQRT2 * cell
+    const left = (g: Gate): number => {
+      const dx = Math.abs(g.gx - ex), dy = Math.abs(g.gy - ey)
+      return Math.max(0, (Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)) * cell - margin)
+    }
+    const best = new Map<number, number>(), before = new Map<number, number>(), closed = new Set<number>(), { heap, push, pop } = heapOf()
+    const relax = (id: number, walked: number, from: number): void => {
+      if (walked >= (best.get(id) ?? Infinity)) return
+      best.set(id, walked)
+      before.set(id, from)
+      push([walked + (id === GOAL ? 0 : left(gateOf(id)!)), id])
+    }
+    first.forEach((g, i) => out.goals[i]! >= 0 && relax(sk * GATE + i, out.cost.get(g.place)!, START))
+    while (heap.length) {
+      const id = pop()[1]
+      if (id === GOAL) break
+      if (closed.has(id)) continue
+      closed.add(id)
+      const walked = best.get(id)!, edges = gateOf(id)?.edges ?? []
+      if (finish.has(id)) relax(GOAL, walked + finish.get(id)!, id)
+      for (let e = 0; e < edges.length; e += 2) if (!closed.has(edges[e]!)) relax(edges[e]!, walked + edges[e + 1]!, id)
+    }
+    if (!before.has(GOAL)) return null
+    const hops: number[] = []
+    for (let id = before.get(GOAL)!; id !== START; id = before.get(id)!) hops.push(gateOf(id)!.place)
+    hops.reverse()
+    if (hops.some((place) => place < 0)) return null // a gate with nowhere to stand
+    // The cells: to the first gate as the first search found them, hop by hop between gates, and from the last gate the goal's search walked back.
+    const places = trail(out.came, hops[0]!)
+    for (let i = 1; i < hops.length; i++) {
+      const a = hops[i - 1]!, b = hops[i]!, hop = spread([a], new Map([[b, [0]]]), 1, Infinity, true, new Set([Math.floor(a / KEY), Math.floor(b / KEY)]))
+      if (hop.goals[0]! < 0) return null
+      places.push(...trail(hop.came, b).slice(1))
+    }
+    places.push(...trail(into.came, hops.at(-1)!).reverse().slice(1))
+    return places
+  }
+  // The places to stand a search went through to one of its goals, first to last.
+  const trail = (came: Map<number, number>, goal: number): number[] => {
+    const out: number[] = []
+    for (let at: number | undefined = goal; at !== undefined; at = came.get(at)) out.push(at)
+    return out.reverse()
   }
   // The way a search found to one of its goals: the middles of its cells, and its yards. Never
   // fewer than the crow flies: the two ends are somewhere in their cells, not at the middles.
-  function wayBack(came: Map<number, number>, goal: number, from: Yards, to: Yards): { cells: Yards[]; yards: number; high: Map<Yards, number> } {
+  const wayBack = (came: Map<number, number>, goal: number, from: Yards, to: Yards): { cells: Yards[]; yards: number; high: Map<Yards, number> } => alongWay(trail(came, goal), from, to)
+  function alongWay(places: number[], from: Yards, to: Yards): { cells: Yards[]; yards: number; high: Map<Yards, number> } {
     const cells: Yards[] = [], high = new Map<Yards, number>()
-    for (let at: number | undefined = goal; at !== undefined; at = came.get(at)) {
-      const [gx, gy] = placeOf(at), cell = middle(gx, gy)
+    for (const place of places) {
+      const [gx, gy] = placeOf(place), cell = middle(gx, gy)
       cells.push(cell)
-      high.set(cell, zOf(at))
+      high.set(cell, zOf(place))
     }
-    cells.reverse()
     let yards = 0
     for (let i = 1; i < cells.length; i++) yards += Math.hypot(cells[i]![0] - cells[i - 1]![0], cells[i]![1] - cells[i - 1]![1])
     return { cells, yards: Math.round(Math.max(yards, Math.hypot(to[0] - from[0], to[1] - from[1]))), high }
@@ -586,9 +728,17 @@ export function walker(nav: NavData): Walker {
     return out
   }
   const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number): Walk | null => {
-    const { came, goals } = search(from, [to], Infinity, fromZ, toZ)
-    if (goals[0]! < 0) return null
-    const { cells, yards, high } = wayBack(came, goals[0]!, from, to), turns = thin(cells, cell / 2)
+    const starts = at(snap(from), fromZ), ends = at(snap(to), toZ)
+    if (!starts.length || !ends.length) return null
+    // Two clusters or more apart, the graph; nearer, or where the graph has no way, the plain search.
+    const [ax, ay] = placeOf(starts[0]!), [bx, by] = placeOf(ends[0]!)
+    let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends) : null
+    if (!places) {
+      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, Infinity, true)
+      if (goals[0]! < 0) return null
+      places = trail(came, goals[0]!)
+    }
+    const { cells, yards, high } = alongWay(places, from, to), turns = thin(cells, cell / 2)
     // The line starts and ends at the very points asked for, not at the middles of their cells.
     return { points: [from, ...turns, to], yards, heights: [high.get(cells[0]!)!, ...turns.map((p) => high.get(p)!), high.get(cells.at(-1)!)!] }
   }
