@@ -14,6 +14,7 @@ interface Capture {
   readBox(window: WindowHandle, x: number, y: number, size: number): { size: number; rgb: Uint8Array } | null
   showsOnly(window: WindowHandle, x: number, y: number, size: number): boolean
   readRow(window: WindowHandle, edge?: Edge): Buffer | null
+  readRowLater?(window: WindowHandle, edge?: Edge): Promise<Buffer | null>
   captureAllowed?(): boolean
   requestCapture?(): boolean
   stopCapture?(): void
@@ -40,6 +41,9 @@ export const readRect: Capture['readRect'] = (...args) => capture?.readRect(...a
 export const readBox: Capture['readBox'] = (...args) => capture?.readBox(...args) ?? null
 export const showsOnly: Capture['showsOnly'] = (...args) => capture?.showsOnly(...args) ?? false
 export const readRow: Capture['readRow'] = (...args) => capture?.readRow(...args) ?? null
+/** readRow without holding this thread while the screen is copied, where the reader can: only Windows so far (capture-win32.ts says why). */
+export const readRowLater = (window: WindowHandle, edge?: Edge): Promise<Buffer | null> =>
+  capture?.readRowLater?.(window, edge) ?? Promise.resolve(readRow(window, edge))
 export const captureAllowed = (): boolean => capture?.captureAllowed?.() ?? true
 export const requestCapture = (): boolean => capture?.requestCapture?.() ?? true
 export const stopCapture = (): void => capture?.stopCapture?.()

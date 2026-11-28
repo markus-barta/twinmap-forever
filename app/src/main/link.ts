@@ -6,7 +6,7 @@ import { decodeRow, readStrip, stretchAfter } from '../shared/strip'
 import { readFileSync } from 'node:fs'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
-import { captureAllowed, findGameWindow, findWindow, readBox, readRect, readRow, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
+import { captureAllowed, findGameWindow, findWindow, readBox, readRect, readRowLater, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
 import { look } from './health'
 import { startInside, type Inside, type InsideReport } from './minimap'
 
@@ -77,6 +77,7 @@ export function startLink(
   // The Pause button: nothing is read but a look for the strip now and then, nothing changes the state, the minimap is not read.
   // Never kept: the app starts unpaused.
   let paused = false, pausedAt = 0, resumedAt: number | undefined
+  let waiting = false // a read of the strip still waits on the screen: the next starts after it
   // Snapshots go to the window many times a second; permission needs only one look a second.
   let permissionAt = -Infinity, allowed = true
 
@@ -140,9 +141,17 @@ export function startLink(
         pausedAt = now
       }
     }
+    if (waiting) return
     if (now - edgeSeenAt > EDGE_KEPT) edge = EDGES[(EDGES.indexOf(edge) + 1) % EDGES.length]!
-    const row = readRow(hwnd, edge)
-    if (!row) return
+    waiting = true
+    const window = hwnd
+    void readRowLater(window, edge)
+      .then((row) => row && hwnd === window && onRow(window, row, Date.now()))
+      .finally(() => (waiting = false))
+  }, READ_EVERY)
+
+  // A row read off the game's window: what the strip on it says.
+  const onRow = (hwnd: WindowHandle, row: Buffer, now: number): void => {
     reads++
     if (paused) {
       const seen = readStrip(row, drew).reading.kind !== 'none'
@@ -157,7 +166,7 @@ export function startLink(
     game.feed(reading, now)
     stretch = stretchAfter(stretch, row, read.drew)
     lookInside(hwnd, now)
-  }, READ_EVERY)
+  }
 
   return {
     snapshot() {

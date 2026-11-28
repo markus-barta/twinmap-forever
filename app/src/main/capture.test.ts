@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { findWindow, findWindowOf, loadCapture, readBox, readRect, readRow, type WindowHandle } from './capture'
+import { findWindow, findWindowOf, loadCapture, readBox, readRect, readRow, readRowLater, type WindowHandle } from './capture'
 
 describe.skipIf(process.platform !== 'win32')('Windows capture', () => {
   // A real window on the real screen, drawn by capture.test.ps1 with the same formulas as below. It
@@ -74,6 +74,14 @@ describe.skipIf(process.platform !== 'win32')('Windows capture', () => {
     expect(colors(column)).toEqual(expected(left, HEIGHT))
     expect(colors(readRow(hwnd!, 'right'))).toEqual(expected(right, HEIGHT))
     expect(colors(readRow(hwnd!, 'top')), 'a row after a column: the same row as before').toEqual(expected((x) => (x * 7 + 3) % 8))
+  })
+
+  test('a row read off the main thread is the same row, while a rectangle is read meanwhile', async () => {
+    const later = readRowLater(hwnd!, 'top')
+    expect(readRect(hwnd!, 0, 0, 4, 1)?.rgb.length).toBe(12)
+    expect(colors(await later)).toEqual(expected((x) => (x * 7 + 3) % 8))
+    expect((await readRowLater(hwnd!, 'left'))?.length, 'one at a time, as the link reads them').toBe(HEIGHT * 4)
+    expect(await readRowLater(0x7fff_fff0n)).toBeNull()
   })
 
   test('the game is found by its program, whatever its title', () => {

@@ -84,7 +84,7 @@ export function windowState(hwnd: WindowHandle): 'gone' | 'minimized' | 'open' {
   return IsIconic(hwnd) ? 'minimized' : 'open'
 }
 
-// Kept between calls: the row is read many times a second.
+// Kept between calls: the row is read many times a second (the bitmap and info are the row's).
 let screenDC: bigint | undefined, memoryDC: bigint, bitmap: bigint | undefined, bitmapSize = ''
 const info = Buffer.alloc(40) // BITMAPINFOHEADER: 32 bits per pixel, uncompressed
 info.writeInt32LE(40, 0)
@@ -172,6 +172,44 @@ export type Edge = 'top' | 'bottom' | 'left' | 'right'
  * one gives the pixels of what covers it.
  */
 export function readRow(hwnd: WindowHandle, edge: Edge = 'top'): Buffer | null {
+  const at = rowAt(hwnd, edge)
+  if (!at) return null
+  const { width, height, origin } = at
+  // GetDIBits wants the bitmap out of the device context again.
+  const previous = SelectObject(rowDC, bitmap)
+  const copied = BitBlt(rowDC, 0, 0, width, height, rowScreenDC, origin.x, origin.y, SRCCOPY)
+  SelectObject(rowDC, previous)
+  const pixels = Buffer.alloc(width * height * 4)
+  if (!copied || GetDIBits(rowScreenDC, bitmap, 0, height, pixels, info, 0) !== height) return null
+  return pixels
+}
+
+/**
+ * readRow, with the copy off this thread. A copy of the screen waits for the graphics card: 5 ms on
+ * a quiet one, 7 to 17 on one the game keeps at full load, measured. Read 66 times a second on the
+ * app's main thread, that held it a third to a half of the time, and the window answered late.
+ * One at a time: the next waits for this one to end.
+ */
+export function readRowLater(hwnd: WindowHandle, edge: Edge = 'top'): Promise<Buffer | null> {
+  const at = rowAt(hwnd, edge)
+  if (!at) return Promise.resolve(null)
+  const { width, height, origin } = at, box = bitmap!, head = Buffer.from(info)
+  const pixels = Buffer.alloc(width * height * 4)
+  const previous = SelectObject(rowDC, box)
+  return new Promise((done) => {
+    BitBlt.async(rowDC, 0, 0, width, height, rowScreenDC, origin.x, origin.y, SRCCOPY, (error: unknown, copied: number) => {
+      SelectObject(rowDC, previous)
+      if (error || !copied) return done(null)
+      GetDIBits.async(rowScreenDC, box, 0, height, pixels, head, 0, (error: unknown, lines: number) => done(!error && lines === height ? pixels : null))
+    })
+  })
+}
+
+// The row has device contexts of its own: a rectangle is read on this thread while a row may be read on another.
+let rowScreenDC: bigint, rowDC: bigint
+
+/** Where the row or column of that edge is on screen, with the bitmap made to its size. */
+function rowAt(hwnd: WindowHandle, edge: Edge): { width: number; height: number; origin: { x: number; y: number } } | null {
   if (IsIconic(hwnd)) return null
   const rect = { left: 0, top: 0, right: 0, bottom: 0 }
   if (!GetClientRect(hwnd, rect) || rect.right <= 0 || rect.bottom <= 0) return null
@@ -180,23 +218,16 @@ export function readRow(hwnd: WindowHandle, edge: Edge = 'top'): Buffer | null {
   if (!ClientToScreen(hwnd, origin)) return null
   const width = side ? 1 : rect.right, height = side ? rect.bottom : 1
 
-  if (screenDC === undefined) {
-    screenDC = GetDC(null) as bigint
-    memoryDC = CreateCompatibleDC(screenDC) as bigint
+  if (rowScreenDC === undefined) {
+    rowScreenDC = GetDC(null) as bigint
+    rowDC = CreateCompatibleDC(rowScreenDC) as bigint
   }
   if (`${width}x${height}` !== bitmapSize) {
     if (bitmap !== undefined) DeleteObject(bitmap)
-    bitmap = CreateCompatibleBitmap(screenDC, width, height) as bigint
+    bitmap = CreateCompatibleBitmap(rowScreenDC, width, height) as bigint
     bitmapSize = `${width}x${height}`
     info.writeInt32LE(width, 4)
     info.writeInt32LE(-height, 8) // top row first: a column comes from the top down
   }
-
-  // GetDIBits wants the bitmap out of the device context again.
-  const previous = SelectObject(memoryDC, bitmap)
-  const copied = BitBlt(memoryDC, 0, 0, width, height, screenDC, origin.x, origin.y, SRCCOPY)
-  SelectObject(memoryDC, previous)
-  const pixels = Buffer.alloc(width * height * 4)
-  if (!copied || GetDIBits(screenDC, bitmap, 0, height, pixels, info, 0) !== height) return null
-  return pixels
+  return { width, height, origin }
 }
