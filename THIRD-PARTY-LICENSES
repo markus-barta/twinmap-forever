@@ -921,7 +921,11 @@ npc_trainer and npc_trainer_template tables of classic-db
 more than one door have the others on the world map (the back door of Uldaman,
 the two of Maraudon, those of the wings of Dire Maul): where the exits of the
 areatrigger_teleport table of classic-db put the player
-(app/src/shared/dungeon-doors.ts).
+(app/src/shared/dungeon-doors.ts), and where the back door of Uldaman puts the
+player inside it. Also in the app, where the two trainers of a profession who
+stand inside a dungeon (Annora in Uldaman, Henry Stern in Razorfen Downs) are on
+the map of their dungeon: their spawns in the creature table of classic-db
+(app/src/shared/dungeon-trainers.ts).
 ================================================================================
 
 The classic-db database is licensed under the GNU General Public License,
@@ -1038,7 +1042,10 @@ https://github.com/Checkov23/ForeverDungeonRoutes
 by Checkov23 (an addon for World of Warcraft: Forever)
 Used in: the app, where the bosses and the entrance are on the map of the
 dungeons Forever added last (app/src/shared/new-dungeon-pins.ts, made from
-Data/DefaultRoutes.lua and Data/Minimaps.lua of Forever Dungeon Routes 1.2.4)
+Data/DefaultRoutes.lua and Data/Minimaps.lua of Forever Dungeon Routes 1.2.4),
+and the route through each dungeon and raid (app/src/shared/dungeon-routes.ts,
+made from Data/DefaultRoutes.lua, Data/Floors.lua and Data/Minimaps.lua of
+Forever Dungeon Routes 1.4.0)
 ================================================================================
 
 MIT License
