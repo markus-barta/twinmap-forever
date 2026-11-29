@@ -31,7 +31,7 @@ import { sentKeys } from './keys'
 import { convertHeights, heightsDone } from './heights'
 import { CAVES_FILE, makeCaves, makeUnder } from './caves'
 import { navFrom } from '../shared/nav-data'
-import { walker, type Walker } from './walk'
+import { gridOf, walker, type Walker } from './walk'
 import { MIDDLE_YARDS } from '../shared/inside'
 import { ICONS_MADE, writeIcons } from './icons'
 import { dungeonMaker } from './dungeons'
@@ -338,7 +338,7 @@ try {
         }
         return walkers.get(continent)!
       }
-      if (caves) makeUnder(folder, inside, caves, (continent, u, v) => walk(continent)?.heights([MIDDLE_YARDS - v, MIDDLE_YARDS - u]) ?? [])
+      if (caves) makeUnder(folder, inside, caves, (continent, u, v) => walk(continent)?.heights([MIDDLE_YARDS - v, MIDDLE_YARDS - u]) ?? [], gridOf(nav))
     } catch {
       // tried again at the next start
     }
@@ -397,12 +397,13 @@ try {
   }
   // Where things stand over the game's ground (stands.ts): the streets of the cities the buildings draw.
   try {
-    if (!standsMade(folder, WORLDS.map((w) => w.name))) {
+    const grid = gridOf(nav)
+    if (!standsMade(folder, WORLDS.map((w) => w.name), grid)) {
       const started = Date.now()
       const cells = makeStands(folder, WORLDS, (continent) => {
         const data = navFrom(readFileSync(join(nav, `nav${continent}.json`), 'utf8'))
         return data && walker(data)
-      })
+      }, grid)
       parentPort?.postMessage({ buildings: { stands: cells, seconds: (Date.now() - started) / 1000 } })
     }
   } catch (e) {

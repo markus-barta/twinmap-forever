@@ -125,6 +125,8 @@ export default {
     rareBoss: '{name} (희귀)',
     graveyard: '무덤',
     corpse: '내 시체',
+    notLearned: '아직 발견하지 않은 비행 경로',
+    hearth: '귀환석: {inn}',
     followed: '{name}, 게임에서 추적 중',
     journey: '{name}, 게임 속 이동 경로',
     quest: {

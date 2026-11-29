@@ -15,6 +15,9 @@ export function unitsOfWorld(x: number, y: number): Point {
   return { x: (BLOCKS / 2 - y / BLOCK_YARDS) * UNITS_PER_BLOCK, y: (BLOCKS / 2 - x / BLOCK_YARDS) * UNITS_PER_BLOCK }
 }
 
+/** Map units to world yards [x north, y west]: the other way of unitsOfWorld. */
+export const worldOfUnits = (p: Point): [number, number] => [(BLOCKS / 2 - p.y / UNITS_PER_BLOCK) * BLOCK_YARDS, (BLOCKS / 2 - p.x / UNITS_PER_BLOCK) * BLOCK_YARDS]
+
 /** A place given in percent of a zone's map (0 to 100, from its top left) to map units. */
 export function unitsOfPlace(rect: Rect, percentX: number, percentY: number): Point {
   return unitsOfWorld(rect.maxX - (percentY / 100) * (rect.maxX - rect.minX), rect.maxY - (percentX / 100) * (rect.maxY - rect.minY))

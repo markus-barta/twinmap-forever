@@ -47,3 +47,16 @@ test('a slope, a narrow bridge and a lone tower are not a city', () => {
   over.set(at(30, 50), { base: 25, floors: [] })
   expect(standsOf(W, over, (cell) => Math.sin(cell % W) + Math.cos(Math.floor(cell / W) * 1.3)).size).toBe(0)
 })
+
+test('ruins on flat ground walked on are not a city, a city over flat ground that goes on past it is', () => {
+  // the whole 60 x 60 flat; a keep of 8 x 8 whose walls and roofs are over it, the courtyard round it walked on the ground
+  const flat = (): number => 0, keep = new Map<number, Over>()
+  for (let y = 26; y < 34; y++) for (let x = 26; x < 34; x++) keep.set(at(x, y), { base: 26, floors: [] })
+  expect(standsOf(W, keep, flat).size).toBe(0)
+  // streets of 16 x 16 over the same flat ground: a city of more than CORE cells, and the flat ground round it is its floor
+  const streets = new Map<number, Over>()
+  for (let y = 22; y < 38; y++) for (let x = 22; x < 38; x++) streets.set(at(x, y), { base: 70, floors: [] })
+  const stands = standsOf(W, streets, flat)
+  expect(stands.get(at(30, 30))).toBe(70)
+  expect(stands.get(at(45, 30))).toBeCloseTo(70, 0)
+})

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { navFrom, NAV_FORMATS } from '../shared/nav-data'
-import { readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
+import { gridOf, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
 
 const shipped = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav0.json'), 'utf8'))!
 // Elwynn Forest as the game's tables have it: a percent of its map to yards north and west.
@@ -72,12 +72,14 @@ test.skipIf(!INSTALLED || !existsSync(INSTALLED))('the grid in the folder of Sho
   expect(Math.abs(walker(own)(elwynn(42.1, 65.9), elwynn(48.2, 42.9))!.yards - there)).toBeLessThan(there * 0.2)
 })
 
-// Format 4, as Shortest Path Forever 1.48.1 bakes it: the 16 clusters round Goldshire and Northshire Abbey, cut from its grid.
+// The 16 clusters round Goldshire, Northshire Abbey and Fargodeep Mine, cut from the grid of Shortest Path Forever 1.48.1
+// (format 4, as shipped) and from that of 1.41 (format 3, still read for a Shortest Path of before 1.4x installed).
 const format4 = navFrom(readFileSync(join(__dirname, 'nav0-format4.fixture.json'), 'utf8'))!
+const format3 = navFrom(readFileSync(join(__dirname, 'nav0-format3.fixture.json'), 'utf8'))!
 
-test('a grid of format 4 is read: the way from Goldshire to the abbey is the one Shortest Path walks', () => {
-  expect(format4.format).toBe(4)
-  const find = walker(format4)
+test.each([[3, format3], [4, format4]])('a grid of format %i is read: the way from Goldshire to the abbey is the one Shortest Path walks', (format, nav) => {
+  expect(nav.format).toBe(format)
+  const find = walker(nav)
   // Shortest Path 1.48.1 walks it in 633 yards (WalkPath, design/route-planner.md, M24-F1).
   const walk = find(GOLDSHIRE, NORTHSHIRE, find.stands(GOLDSHIRE).find((s) => !s.floor)?.z, find.stands(NORTHSHIRE).find((s) => !s.floor)?.z)!
   expect(walk.yards).toBeGreaterThan(633 * 0.95)
@@ -90,6 +92,16 @@ test('a grid of format 4 is read: the way from Goldshire to the abbey is the one
 
 test('a folder with no Shortest Path Forever in it gives no grid', () => {
   expect(readAddonNav(join(__dirname, 'nowhere'), 0)).toBeNull()
+})
+
+test('the grid shipped is the one of Shortest Path Forever 1.48.1, and says so from the head of its files', () => {
+  expect(shipped.format).toBe(4)
+  expect(shipped.from).toBe('Shortest Path Forever 1.48.1')
+  const grid = gridOf(join(__dirname, '..', '..', 'resources', 'nav'))
+  expect(grid).toContain('"from":"Shortest Path Forever 1.48.1"')
+  expect(grid).toContain(shipped.source[1]!) // the bake: another bake of the same version is another grid
+  expect(grid).not.toContain('"packed"')
+  expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n')
 })
 
 test('Stormwind is walked into by its gate, and the Dun Algaz road through its tunnel, a floor under the ridge', () => {
@@ -106,16 +118,17 @@ test('Stormwind is walked into by its gate, and the Dun Algaz road through its t
   expect(find(NORTHSHIRE, GOLDSHIRE)!.yards).toBeLessThan(740) // Shortest Path finds 580 to 700, smoothed
 })
 
-test('a character followed through Fargodeep Mine is told the floor it stands on, under the hill', () => {
-  // Walks taken step by step over the grid, so the height stood at is known; the tracker gets every second point.
-  const find = walker(shipped)
+test.each([['shipped', shipped], ['of format 3', format3]])('a character followed through Fargodeep Mine is told the floor it stands on, under the hill (grid %s)', (_name, nav) => {
+  // Walks taken step by step over the grid, so the height stood at is known; the tracker gets every second point, and
+  // whether it is indoors as the game tells it: under a roof, here a place to stand well over the one stood on.
+  const find = walker(nav)
   let seed = 11, right = 0, layered = 0, below = 0
   const random = (): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
   for (let w = 0; w < 60; w++) {
     const track = find.track()
     const path = find.wander([-9900 + random() * 150, 50 + random() * 150], 300, random)
     for (let i = 0; i < path.length; i += 2) {
-      const [at, z] = path[i]!, told = track(at)
+      const [at, z] = path[i]!, told = track(at, find.heights(at).some((h) => h > z + 10))
       if (!told || told.over + told.under === 0) continue
       layered++
       if (Math.abs(told.z - z) <= 3) right++
@@ -123,16 +136,17 @@ test('a character followed through Fargodeep Mine is told the floor it stands on
     }
   }
   expect(layered).toBeGreaterThan(200)
-  expect(right / layered, `${right} of ${layered}`).toBeGreaterThan(0.9) // the bar of M16-F4; 95% in this run
+  expect(right / layered, `${right} of ${layered}`).toBeGreaterThan(0.9) // the bar of M16-F4; 94% shipped, 93% of format 3 in this run
   expect(below).toBeGreaterThan(0) // in the mine, the hill is over the character
 })
 
 test('a character in Stormwind is not put on the ground the grid keeps under the city', () => {
-  // A street of the Trade District, then a cell on: a wall in the grid, with only the ground 36 yards under.
-  const track = walker(shipped).track()
-  expect(track([-8792.0, 648.8])).toMatchObject({ z: 96, over: 0 })
-  expect(track([-8792.0, 656.7])).toBeNull()
-  expect(track([-8792.0, 648.8])).toMatchObject({ z: 96, over: 0 })
+  // A street of the Trade District, then a cell on: a wall in the grid, with only the ground 38 yards under.
+  const track = walker(shipped).track(), street: Yards = [-8839.8, 696.6], wall: Yards = [-8847.7, 696.6]
+  expect(walker(shipped).heights(wall)).toEqual([60])
+  expect(track(street)).toMatchObject({ z: 98, over: 0 })
+  expect(track(wall)).toBeNull()
+  expect(track(street)).toMatchObject({ z: 98, over: 0 })
 })
 
 test('where floors lie over one another, the height of an end says which one the way ends on', () => {
@@ -143,10 +157,13 @@ test('where floors lie over one another, the height of an end says which one the
   const low = find(south, inTunnel, undefined, heights[0]! - 1), high = find(south, inTunnel, undefined, heights.at(-1)! + 1)
   expect(low!.yards, 'through the tunnel: nearly straight').toBeLessThan(crow(south, inTunnel) * 1.3)
   expect(high === null || high.yards > low!.yards, 'onto the ridge: a longer way, or none').toBe(true)
-  expect(find(south, [-4180, -2464], undefined, 227), 'further in, the ridge is not walked onto').toBeNull()
   expect(find(south, inTunnel)!.yards, 'with no height told, the cheapest').toBe(low!.yards)
-  // ponytail: a way that cannot end on the ridge searches the whole continent: 2 seconds here, past the default 5 on GitHub's Windows machines.
-}, 30_000)
+  // Further in, the road and the slope of the ridge over it: each end is walked onto as asked.
+  const further: Yards = [-4180, -2464], [road, slope] = find.heights(further).sort((a, b) => a - b) as [number, number]
+  expect(slope - road, 'the slope well over the road').toBeGreaterThan(30)
+  expect(find(south, further, undefined, road)!.heights.at(-1)).toBeCloseTo(road, 0)
+  expect(find(south, further, undefined, slope)!.heights.at(-1)).toBeCloseTo(slope, 0)
+})
 
 test('a way tells how high it is at each of its points: into Fargodeep Mine it goes down, onto the hill over it it stays up', () => {
   const find = walker(shipped), outside: Yards = [-9740, 120], over: Yards = [-9828, 124]

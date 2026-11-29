@@ -35,6 +35,9 @@ test('the buildings under the ground are listed by continent, once', () => {
 test('the rooms inside the ground, each with its floor from the walking grid and the ground over it', () => {
   // The mine's box goes down to 74, one walks at 76; nothing is walked in the house, and it is not under the ground.
   expect(makeUnder(base, inside, { 0: [3] }, () => [76, 300])).toEqual({ 0: [[0, 76, 24]] })
+  // Made already from this grid: kept. From another (the app ships a new one): made again.
+  expect(makeUnder(base, inside, { 0: [3] }, () => [70, 300])).toEqual({ 0: [[0, 76, 24]] })
+  expect(makeUnder(base, inside, { 0: [3] }, () => [77, 300], 'another grid')).toEqual({ 0: [[0, 77, 23]] })
 })
 
 test('a room the grid tells nothing of is as far over its bottom as the rooms of its building', () => {

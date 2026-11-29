@@ -116,8 +116,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. */
-export const TRAVEL_FORMAT = 6
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. */
+export const TRAVEL_FORMAT = 8
 export interface Travel {
   format?: number
   /**
@@ -126,16 +126,18 @@ export interface Travel {
    * entrance: which door it is, where there are several.
    */
   doors: (Spot & { names: string[]; maps?: number[]; raid?: true; wing?: string; entrance?: Entrance })[]
-  /** Where a flight starts and ends. */
-  nodes: (Spot & { name: string; side: string })[]
+  /** Where a flight starts and ends. id: the game's number of the node (TaxiNodes), as the sheet's flights tell the known ones. */
+  nodes: (Spot & { id: number; name: string; side: string })[]
   /** Flights, each a pair of places in `nodes`. */
   routes: [number, number][]
+  /** Each flight one way, from and to a place in `nodes`, with the points it flies through in map units. */
+  flights?: { from: number; to: number; points: [number, number][] }[]
   /**
    * Ships and zeppelins. way: where it goes, in runs on one continent each (a ship that crosses the sea leaves one
    * and comes out on the other), as [x, y] in map units. stops: where it stops, in order, named as the game names the
    * place; one off the two continents (Zephras Isle) has no continent.
    */
-  vessels?: { kind: 'ship' | 'zeppelin'; side: string; way: { continent: Continent; points: [number, number][] }[]; stops: VesselStop[] }[]
+  vessels?: { kind: 'ship' | 'zeppelin'; path: number; side: string; way: { continent: Continent; points: [number, number][] }[]; stops: VesselStop[] }[]
 }
 export type VesselStop = (Spot | { continent: null }) & { name: string }
 
@@ -194,15 +196,28 @@ export function travel(maps: Table, taxiNodes: Table, taxiPaths: Table, zones: G
     const continent = continentOf(row.parent), flags = row.int(NODE_FLAGS), name = row.text(NODE_NAME)
     if (continent === null || !(flags & 3) || !flown.has(row.id) || /^(zzOLD|Quest Path|Transport|Generic)/.test(name)) continue
     index.set(row.id, nodes.length)
-    nodes.push({ continent, ...unitsOfWorld(row.float(NODE_PLACE, 0), row.float(NODE_PLACE, 1)), name, side: (flags & 1 ? 'A' : '') + (flags & 2 ? 'H' : '') })
+    nodes.push({ continent, ...unitsOfWorld(row.float(NODE_PLACE, 0), row.float(NODE_PLACE, 1)), id: row.id, name, side: (flags & 1 ? 'A' : '') + (flags & 2 ? 'H' : '') })
   }
   const routes = new Map<string, [number, number]>()
+  const ways = new Map<number, { from: number; to: number; points: [number, number][] }>()
   for (const row of taxiPaths.rows) {
     const a = index.get(row.int(PATH_FROM)), b = index.get(row.int(PATH_TO))
     if (a === undefined || b === undefined || a === b || nodes[a]!.continent !== nodes[b]!.continent) continue
     routes.set(`${Math.min(a, b)}-${Math.max(a, b)}`, [Math.min(a, b), Math.max(a, b)])
+    ways.set(row.id, { from: a, to: b, points: [] })
   }
-  return { format: TRAVEL_FORMAT, doors: doors.map(({ at: _at, raid, ...door }) => (raid ? { ...door, raid } : door)), nodes, routes: [...routes.values()], vessels: pathNodes && areas ? vessels(pathNodes, areas) : [] }
+  for (const r of [...(pathNodes?.rows ?? [])].sort((a, b) => a.int(POINT_ORDER) - b.int(POINT_ORDER))) {
+    const way = r.parent === undefined ? undefined : ways.get(r.parent), u = unitsOfWorld(r.float(POINT_AT, 0), r.float(POINT_AT, 1))
+    way?.points.push([u.x, u.y])
+  }
+  return {
+    format: TRAVEL_FORMAT,
+    doors: doors.map(({ at: _at, raid, ...door }) => (raid ? { ...door, raid } : door)),
+    nodes,
+    routes: [...routes.values()],
+    flights: [...ways.values()].filter((f) => f.points.length > 1),
+    vessels: pathNodes && areas ? vessels(pathNodes, areas) : [],
+  }
 }
 
 // Which column is what in the table of the points of the ways (build 1.60.1.70862): the row's parent is its way.
@@ -228,6 +243,7 @@ function vessels(pathNodes: Table, areas: Table): NonNullable<Travel['vessels']>
     if (stops.length !== named.length || named.some((_, i) => !name(i))) return []
     return [{
       kind,
+      path,
       side,
       way: way.filter((run): run is { continent: Continent; points: [number, number][] } => run.continent !== null && run.points.length > 1),
       stops: stops.map(({ continent, x, y }, i): VesselStop => (continent === null ? { continent, name: name(i) } : { continent, x, y, name: name(i) })),

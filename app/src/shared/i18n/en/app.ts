@@ -227,6 +227,21 @@ export default {
     seconds: '{seconds} s',
     minutes: '{minutes} min',
     hours: '{hours} h {minutes} min',
+    // A leg of the journey Twinmap plans without Shortest Path (shared/plan.ts), as its row says it: short, about 40
+    // letters with the place. {place}: a flight master's place or a harbour as the game names it ("Menethil Harbor,
+    // Wetlands"), the place the player goes to, or where the hearthstone is bound. {wait}: about how long until it
+    // leaves, written as the times above ("2 min"): the app does not know the timetable, so it is half the time between two.
+    walk: 'Walk to {place}',
+    walkOn: 'Walk',
+    flight: 'Fly to {place}',
+    boat: 'Ship to {place}, wait about {wait}',
+    zeppelin: 'Zeppelin to {place}, wait about {wait}',
+    tram: 'Deeprun Tram, wait about {wait}',
+    liftUp: 'Lift up, wait about {wait}',
+    liftDown: 'Lift down, wait about {wait}',
+    portal: 'Through the portal',
+    passage: 'Through the passage',
+    hearth: 'Hearthstone to {place}',
   },
 
   // Dead: the name of the place to walk back to, on the map and in the panel (shared/death.ts).

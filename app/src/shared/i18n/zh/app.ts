@@ -160,6 +160,17 @@ export default {
     seconds: '{seconds}秒',
     minutes: '{minutes}分钟',
     hours: '{hours}小时{minutes}分钟',
+    walk: '步行至{place}',
+    walkOn: '步行',
+    flight: '飞往{place}',
+    boat: '乘船前往{place}，等待约{wait}',
+    zeppelin: '乘飞艇前往{place}，等待约{wait}',
+    tram: '矿道地铁，等待约{wait}',
+    liftUp: '乘升降梯上行，等待约{wait}',
+    liftDown: '乘升降梯下行，等待约{wait}',
+    portal: '穿过传送门',
+    passage: '穿过通道',
+    hearth: '炉石：{place}',
   },
 
   death: {

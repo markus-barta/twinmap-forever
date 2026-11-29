@@ -10,13 +10,14 @@ import { BLOCKS, BLOCK_YARDS } from '../shared/world'
 import { levelsFile } from './heights'
 import type { Walker } from './walk'
 
-const FORMAT = 1
+const FORMAT = 2 // 2: the flat ground of ruins walked on is no city's (M24-F10)
 
-/** Whether those of these continents are all made, in this format. */
-export function standsMade(folder: string, worlds: string[]): boolean {
+/** Whether those of these continents are all made, in this format and from this grid (walk.ts, gridOf). */
+export function standsMade(folder: string, worlds: string[], grid: string): boolean {
   return worlds.every((w) => {
     try {
-      return (JSON.parse(readFileSync(join(folder, w, STANDS_FILE), 'utf8')) as Stands).format === FORMAT
+      const made = JSON.parse(readFileSync(join(folder, w, STANDS_FILE), 'utf8')) as Stands
+      return made.format === FORMAT && made.grid === grid
     } catch {
       return false
     }
@@ -55,11 +56,11 @@ export function standsOfWorld(folder: string, walk: Walker): Stands {
   return { format: FORMAT, cells: C, blocks }
 }
 
-/** Makes those of the continents given, each in its folder of the build. walk: a continent's walking grid, null when the app has none. Gives the cells written. */
-export function makeStands(folder: string, worlds: readonly { name: string; continent: number }[], walk: (continent: number) => Walker | null): number {
+/** Makes those of the continents given, each in its folder of the build. walk: a continent's walking grid, null when the app has none; grid: which grid it is (walk.ts, gridOf). Gives the cells written. */
+export function makeStands(folder: string, worlds: readonly { name: string; continent: number }[], walk: (continent: number) => Walker | null, grid: string): number {
   let cells = 0
   for (const w of worlds) {
-    const grid = walk(w.continent), made: Stands = grid ? standsOfWorld(join(folder, w.name), grid) : { format: FORMAT, cells: 1, blocks: {} }
+    const found = walk(w.continent), made: Stands = { ...(found ? standsOfWorld(join(folder, w.name), found) : { format: FORMAT, cells: 1, blocks: {} }), grid }
     const file = join(folder, w.name, STANDS_FILE)
     writeFileSync(file + '.part', JSON.stringify(made))
     renameSync(file + '.part', file)

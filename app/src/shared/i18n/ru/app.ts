@@ -169,6 +169,18 @@ export default {
     seconds: '{seconds} с.',
     minutes: '{minutes} мин.',
     hours: '{hours} ч. {minutes} мин.',
+    // "Пешком: {place}" and not "до {place}": the place is a name in the nominative.
+    walk: 'Пешком: {place}',
+    walkOn: 'Пешком',
+    flight: 'Полет: {place}',
+    boat: 'Корабль: {place}, ждать около {wait}',
+    zeppelin: 'Дирижабль: {place}, ждать около {wait}',
+    tram: 'Подземный поезд, ждать около {wait}',
+    liftUp: 'Подъемник вверх, ждать около {wait}',
+    liftDown: 'Подъемник вниз, ждать около {wait}',
+    portal: 'Через портал',
+    passage: 'Через проход',
+    hearth: 'Камень возвращения: {place}',
   },
 
   death: {

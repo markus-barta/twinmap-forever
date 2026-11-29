@@ -176,6 +176,10 @@ export default {
     rareBoss: '{name} (rare)',
     graveyard: 'Graveyard',
     corpse: 'Your corpse',
+    // Under a flight master's name, when the character has not discovered its flight path yet (as the game says it, ERR_NEWTAXIPATH).
+    notLearned: 'Flight path not discovered yet',
+    // On the hearthstone drawn beside the inn it is bound at. {inn}: the innkeeper's name.
+    hearth: 'Hearthstone: {inn}',
     // On one of My pins that the game's arrow is following. {name}: the name the player gave it.
     followed: '{name}, followed in the game',
     // On the end of the journey Shortest Path shows in the game. {name}: the place it goes to.

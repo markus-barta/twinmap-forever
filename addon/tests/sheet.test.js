@@ -50,6 +50,8 @@ test('the whole sheet goes out at first, with who, money, bags with the reagent 
     book: [],
     recipes: { known: [], seen: [], listed: [], cats: [] },
     trainers: [],
+    flights: [],
+    travel: { stone: 0 },
     tips: [],
   });
   assert.equal(sent.p.bank, undefined, 'the bank went out before it was ever open');
@@ -137,14 +139,14 @@ test('an app that holds another sheet gets this one whole; an app ahead of it ge
   appHolds(addon, 'deadbeef', 50);
   addon.lua('GAME.money = 1');
   addon.run(4);
-  assert.deepEqual(Object.keys(sheets(addon).at(-1).p).sort(), ['bags', 'book', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'who']);
+  assert.deepEqual(Object.keys(sheets(addon).at(-1).p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
 
   appHolds(addon, first.code, 50);
   addon.run(4);
   const again = sheets(addon).at(-1);
   assert.equal(again.code, first.code);
   assert.ok(again.rev > 50, `revision ${again.rev}`);
-  assert.deepEqual(Object.keys(again.p).sort(), ['bags', 'book', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'who']);
+  assert.deepEqual(Object.keys(again.p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
 });
 
 test('in a fight the sheet waits', () => {
@@ -401,4 +403,62 @@ test('the statistics are the game\'s own lines, in its order, without those it h
   addon.run(5);
   const news = sheets(addon).at(-1);
   assert.deepEqual(news.p.stats[0], ['General', [['Health', '1,099'], ['Stamina', '64', '19ff19']]]);
+});
+
+test("the flight points a flight master's map shows known go out, read at once, kept from one continent to the next and across a /reload", () => {
+  const addon = enterWorld();
+  addon.run(10);
+  // Stormwind: itself, Ironforge reachable, Sentinel Hill not learned, Southshore learned but out of reach (as DISTANT).
+  addon.lua('GAME.taxi = { map = 1415, nodes = { { 2, 3, "CURRENT" }, { 6, 7, "REACHABLE" }, { 4, 5, "DISTANT" }, { 14, 9, "DISTANT" } } }');
+  addon.fire('TAXIMAP_OPENED');
+  // A flight picked at once: the map is gone before the sheet reads.
+  addon.lua('GAME.taxi = nil');
+  addon.fire('TAXIMAP_CLOSED');
+  addon.run(4);
+  assert.deepEqual(sheets(addon).at(-1).p.flights, [2, 6]);
+
+  // Kalimdor, a point learned while the map is open.
+  addon.lua('GAME.taxi = { map = 1414, nodes = { { 26, 1, "CURRENT" }, { 27, 2, "DISTANT" } } }');
+  addon.fire('TAXIMAP_OPENED');
+  addon.lua('GAME.taxi.nodes[2][3] = "REACHABLE"');
+  addon.fire('TAXI_NODE_STATUS_CHANGED');
+  addon.fire('TAXIMAP_CLOSED');
+  addon.lua('GAME.taxi = nil');
+  addon.run(4);
+  const sent = sheets(addon).at(-1);
+  assert.deepEqual(sent.p.flights, [2, 6, 26, 27]);
+
+  // A status change away from a flight master tells nothing.
+  addon.lua('GAME.taxi = { map = 1415, nodes = { { 4, 5, "REACHABLE" } } }');
+  addon.fire('TAXI_NODE_STATUS_CHANGED');
+  addon.lua('GAME.taxi = nil');
+  addon.reload();
+  addon.fire('PLAYER_LOGIN');
+  addon.fire('PLAYER_ENTERING_WORLD');
+  addon.lua(`local ns = ...; ns.receivers.sheet({ ["${KEY}"] = { code = "${sent.code}", rev = 0 } })`);
+  addon.run(10);
+  assert.deepEqual(sheets(addon).at(-1).p.flights, [2, 6, 26, 27]);
+});
+
+test('the hearthstone: where it is bound and the second of the server it is ready at; the faster flights', () => {
+  const addon = enterWorld(`${WORLD}; GAME.bind = "Southshore"`);
+  addon.run(10);
+  assert.deepEqual(sheets(addon).at(-1).p.travel, { bind: 'Southshore', stone: 0 });
+
+  // Used now: ready in half an hour, on the server's clock. The global cooldown is not the stone's.
+  addon.lua('GAME.cooldowns = { [6948] = { 1, 1.5 } }');
+  addon.run(4);
+  assert.deepEqual(sheets(addon).at(-1).p.travel, { bind: 'Southshore', stone: 0 });
+  addon.lua('GAME.cooldowns = { [6948] = { GetTime(), 1800 } }; GAME.readyAt = GetServerTime() + 1800');
+  addon.run(4);
+  const ready = addon.lua('return GAME.readyAt');
+  assert.ok(Math.abs(sheets(addon).at(-1).p.travel.stone - ready) <= 1);
+  const count = sheets(addon).length;
+  addon.run(60);
+  const later = sheets(addon).slice(count).map((s) => s.p.travel).filter(Boolean);
+  assert.ok(later.every((t) => t.stone === sheets(addon)[count - 1].p.travel.stone), 'the second it is ready at wobbled');
+
+  addon.lua('GAME.known = { [1225490] = true }; GAME.bags[0].items[1] = nil; GAME.bind = "Ironforge"');
+  addon.run(4);
+  assert.deepEqual(sheets(addon).at(-1).p.travel, { bind: 'Ironforge', fast: true });
 });

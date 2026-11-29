@@ -121,6 +121,8 @@ export default {
     rareBoss: '{name} (редкое)',
     graveyard: 'Кладбище',
     corpse: 'Ваше тело',
+    notLearned: 'Маршрут полета еще не открыт',
+    hearth: 'Камень возвращения: {inn}',
     // A verb, not a participle, so nothing agrees with the pin's name.
     followed: '{name}, отслеживается в игре',
     journey: '{name}, цель пути в игре',

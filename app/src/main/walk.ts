@@ -12,7 +12,7 @@
 // the graph baked with the grid, gate to gate, then cell by cell within the clusters of each hop.
 // Nearer, one plain search over the cells, which gives up past LIMIT of them. Where the height of
 // an end is not known, the way starts and ends on whichever surface of its cell is cheapest.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { navFrom, type NavData, type NavField } from '../shared/nav-data'
@@ -72,6 +72,27 @@ export function readAddonNav(folder: string, map: number): NavData | null {
 }
 
 /**
+ * Which bake of Shortest Path Forever the grid shipped in a folder is: its version and the lines of the bake, from the
+ * head of each continent's file, without reading the rest. What is made from the grid (stands.ts, caves.ts) is made
+ * again when it changes. Empty where there is no file.
+ */
+export function gridOf(folder: string): string {
+  return [0, 1]
+    .map((continent) => {
+      const file = join(folder, `nav${continent}.json`), head = Buffer.alloc(2048)
+      if (!existsSync(file)) return ''
+      const fd = openSync(file, 'r')
+      try {
+        const read = readSync(fd, head, 0, head.length, 0), text = head.toString('utf8', 0, read)
+        return text.slice(0, text.includes('"cx0"') ? text.indexOf('"cx0"') : read)
+      } finally {
+        closeSync(fd)
+      }
+    })
+    .join('\n')
+}
+
+/**
  * The strings of one map in a table of a Data file of Shortest Path Forever: `ns.<table> = { [map] = { [cluster] = "..." } }`,
  * clusters counted from 1 there and from 0 here. A file can hold more than one table. The same reading as scripts/import-nav.js.
  */
@@ -125,6 +146,8 @@ interface Cluster {
   linkAt: Int32Array | null
   /** By node: how much of it is road, from 0 (none) to 63 (all of it). */
   road: Uint8Array
+  /** By cell, where the ground is not its base surface: the node of its ground, or -1 for floors over no ground. Format 4's terrain field. */
+  ground: Map<number, number>
 }
 interface Link { dx: number; dy: number; layer: number; cost: number }
 /** A gate of the graph: its place to stand (a node of the continent, -1 for none), its cell on the continent, and its steps: the gate each lands on and the yards, two numbers each. */
@@ -172,15 +195,16 @@ function heapOf(): { heap: [number, number][]; push: (e: [number, number]) => vo
  * yards it is on foot from one point to each of many, in one search that spreads from the first
  * (null for those not reached within `reach` yards, or with nowhere to stand). The way between two
  * points takes the height of either end when it is known: where floors lie over one another it
- * starts and ends on the one nearest that height, and not on whichever is cheapest to reach.
+ * starts and ends on the one nearest that height, and not on whichever is cheapest to reach. Searched cell by
+ * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them.
  */
-export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number) => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
+export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, reach?: number) => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
 
 /**
  * Where a character stands, point after point (yards of the world): its height, and how many
  * other places to stand its cell has over it (a bridge over a canal, the floor above) and under
  * it. null where the point's cell has none at all. indoors: as the game tells it, for where to
- * start when there is no point before to go on.
+ * start when there is no point before to go on, and to see a fall into a mine the points do not show.
  */
 export type Tracker = (at: Yards, indoors?: boolean) => { z: number; over: number; under: number } | null
 
@@ -312,8 +336,18 @@ export function walker(nav: NavData): Walker {
         on = !on
       }
     }
-    const c: Cluster = { val, flags, moves, z, cell: cellOf, first, links: NO_LINKS, linkAt: null, road }
+    const c: Cluster = { val, flags, moves, z, cell: cellOf, first, links: NO_LINKS, linkAt: null, road, ground: new Map() }
     if (floors) (moves ? unpackFloors4 : unpackFloors)(k, c, floors)
+    // Format 4's terrain (PathGrid.lua's decodeTerrain): the cells whose ground is one of their floors, each its cell
+    // as a delta (a symbol under 63 is the delta less 1, 63 is followed by the delta less 64 in three) and its ground
+    // layer (a symbol under 63 is the layer less 1, 63 no ground: floors over a hole in the terrain).
+    const terrain = text('terrain', k)
+    for (let p = 0, lc = -1; terrain && p < terrain.length; ) {
+      const d = sym(terrain, p++)
+      lc += d < 63 ? d + 1 : 64 + num(terrain, (p += 3) - 3, 3)
+      const layer = sym(terrain, p++), node = layer === 63 ? -1 : c.first[lc]! + layer
+      c.ground.set(lc, node >= N && node < val.length && cellOf[node] === lc ? node : -1)
+    }
     // A floor is as much road as its cell, but where a trail says otherwise for that one place to stand.
     for (let node = N; node < val.length; node++) road[node] = road[cellOf[node]!]!
     const trails = nav.roadNodes?.[k]
@@ -622,16 +656,30 @@ export function walker(nav: NavData): Walker {
   }
   const middle = (gx: number, gy: number): Yards => [nav.cx0 * BLOCK_YARDS + (gx + 0.5) * cell, nav.cy0 * BLOCK_YARDS + (gy + 0.5) * cell]
 
-  // Of the places to stand on a cell, the one nearest a height that is known; all of them when it is not.
-  const at = (nodes: number[], z?: number): number[] => (z === undefined || nodes.length < 2 ? nodes : [nodes.reduce((a, b) => (Math.abs(zOf(b) - z) < Math.abs(zOf(a) - z) ? b : a))])
+  // Where a point stands: all the places of the nearest cell that can be walked or, with its height known, the one
+  // place nearest it in all three directions among the cells around (the top of a lift is over the cell at its foot).
+  function at(p: Yards, z?: number): number[] {
+    if (z === undefined) return snap(p)
+    const gx = Math.floor((p[0] - nav.cx0 * BLOCK_YARDS) / cell), gy = Math.floor((p[1] - nav.cy0 * BLOCK_YARDS) / cell)
+    let best = -1, least = Infinity
+    for (let dx = -SNAP; dx <= SNAP; dx++) {
+      for (let dy = -SNAP; dy <= SNAP; dy++) {
+        for (const place of standing(gx + dx, gy + dy)) {
+          const d = (dx * cell) ** 2 + (dy * cell) ** 2 + (zOf(place) - z) ** 2
+          if (d < least) (best = place), (least = d)
+        }
+      }
+    }
+    return best < 0 ? [] : [best]
+  }
   // One search from a point. To one end it is steered towards it; to many it spreads evenly, until
   // each is reached or the yards walked (as the search prices them) pass `reach`. goals: by end, the
   // place to stand the way arrives at, or -1.
   function search(from: Yards, tos: Yards[], reach: number, fromZ?: number, toZ?: number): { came: Map<number, number>; goals: number[] } {
-    const starts = at(snap(from), fromZ), ends = new Map<number, number[]>()
+    const starts = at(from, fromZ), ends = new Map<number, number[]>()
     tos.forEach((to, i) => {
       // An end farther than the reach as the crow flies would only keep the search going to its edge.
-      const nodes = Math.hypot(to[0] - from[0], to[1] - from[1]) > reach ? [] : at(snap(to), toZ)
+      const nodes = Math.hypot(to[0] - from[0], to[1] - from[1]) > reach ? [] : at(to, toZ)
       for (const node of nodes) (ends.get(node) ?? ends.set(node, []).get(node)!).push(i)
     })
     const { came, goals } = spread(starts, ends, tos.length, reach, tos.length === 1)
@@ -883,6 +931,11 @@ export function walker(nav: NavData): Walker {
     return { cells, yards: Math.round(Math.max(yards, Math.hypot(to[0] - from[0], to[1] - from[1]))), high }
   }
 
+  // Whether a place to stand is its cell's ground: the base surface, but where format 4's terrain names a floor (or none).
+  const onGround = (key: number): boolean => {
+    const [, , c, node] = placeOf(key), lc = node < N ? node : c.cell[node]!, ground = c.ground.get(lc)
+    return ground === undefined ? node < N : ground === node
+  }
   const zOf = (key: number): number => {
     const [, , c, node] = placeOf(key)
     return c.z[node]!
@@ -904,6 +957,9 @@ export function walker(nav: NavData): Walker {
       const gx = Math.floor((x - nav.cx0 * BLOCK_YARDS) / cell), gy = Math.floor((y - nav.cy0 * BLOCK_YARDS) / cell)
       const here = standing(gx, gy)
       if (!here.length) return null // a wall, a roof, out of the grid: nothing to say, and the last place is kept
+      // The places of the cell well under its ground (format 4's terrain, else the base surface): a mine under its hill.
+      const ground = here.find(onGround), deep = ground === undefined ? [] : here.filter((n) => zOf(n) < zOf(ground) - HIGH)
+      const highest = (list: number[]): number => list.reduce((a, b) => (zOf(b) > zOf(a) ? b : a))
       if (at === null || !here.includes(at)) {
         // From the last place, the place of this cell the fewest steps reach (the steps of a fall
         // count too); of two as few steps away, the one nearer the last height.
@@ -929,12 +985,15 @@ export function walker(nav: NavData): Walker {
           if (Math.max(Math.abs(gx - ax), Math.abs(gy - ay)) <= NEAR && here.every((n) => Math.abs(zOf(n) - z0) > HIGH)) return null
         }
         // None: a flight, a portal, a first point. The surface nearest the last height; with none,
-        // under a roof the highest that has another over it (a mine under its hill, the ground
-        // floor of a house), in the open the top one (a bridge, where a flight lands).
-        const last = at === null ? null : zOf(at), top = Math.max(...here.map(zOf))
-        const roofed = here.filter((n) => zOf(n) < top - LEVEL), start = (list: number[]): number => list.reduce((a, b) => (zOf(b) > zOf(a) ? b : a))
-        at = found >= 0 ? found : last !== null ? here.reduce((a, b) => (Math.abs(zOf(b) - last) < Math.abs(zOf(a) - last) ? b : a)) : start(indoors && roofed.length ? roofed : here)
+        // under a roof the highest well under the ground (a mine under its hill: format 4 lays other
+        // floors between), else the highest that has another over it (the ground floor of a house),
+        // in the open the top one (a bridge, where a flight lands).
+        const last = at === null ? null : zOf(at), top = Math.max(...here.map(zOf)), roofed = here.filter((n) => zOf(n) < top - LEVEL)
+        at = found >= 0 ? found : last !== null ? here.reduce((a, b) => (Math.abs(zOf(b) - last) < Math.abs(zOf(a) - last) ? b : a)) : highest(indoors && deep.length ? deep : indoors && roofed.length ? roofed : here)
       }
+      // Indoors with nothing over it, on the ground or over it, where the cell has places well under the ground: the
+      // character fell in or went down a way the points did not show (off the hill into the mine), so the highest of those.
+      if (indoors && deep.length && zOf(at) >= zOf(ground!) - LEVEL && !here.some((n) => zOf(n) > zOf(at!) + LEVEL)) at = highest(deep)
       // Over its head: under a roof (a mine, the floor above), or swimming (under a bridge), any
       // floor over it; on foot in the open only a high one. A city's streets lie a few yards under
       // the ground the grid keeps from the terrain beneath them, which is over no one's head.
@@ -965,14 +1024,14 @@ export function walker(nav: NavData): Walker {
     }
     return out
   }
-  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number): Walk | null => {
-    const starts = at(snap(from), fromZ), ends = at(snap(to), toZ)
+  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number, reach = Infinity): Walk | null => {
+    const starts = at(from, fromZ), ends = at(to, toZ)
     if (!starts.length || !ends.length) return null
     // Two clusters or more apart, the graph; nearer, or where the graph has no way, the plain search.
     const [ax, ay] = placeOf(starts[0]!), [bx, by] = placeOf(ends[0]!)
     let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends) : null
     if (!places) {
-      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, Infinity, true)
+      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reach, true)
       if (goals[0]! < 0) return null
       places = trail(came, goals[0]!)
     }

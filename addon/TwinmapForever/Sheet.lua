@@ -33,6 +33,11 @@
 --           words them and in its order; colour "rrggbb" where the game colours the value (green for one raised), else missing
 --   trainers { { n = npc, c = class token of a class trainer, s = { { spell, cost, level, skill }, ... } }, ... }
 --           what each trainer seen teaches, all of it, learned or not: copper, level and skill it asks
+--   flights { node, ... } the flight points the character knows, by the game's number (TaxiNodes): those a flight
+--           master's map showed it has, kept from one opening to the next
+--   travel  { bind, stone, fast } bind: where the hearthstone is bound, as GetBindLocation names it; stone: missing with
+--           no hearthstone in the bags, else the second of the server (GetServerTime) it is ready at, 0 when ready;
+--           fast: true when the character has the ability of the faster flights
 local _, ns = ...
 
 -- The containers by the game's own numbers, as Bagnon takes them. On Forever (in the game, 17
@@ -481,6 +486,62 @@ local function Trainers(s)
   return out
 end
 
+-- Flight points: a flight master's map lists every point of its continent, and those the character has are CURRENT
+-- (where it stands) or REACHABLE; DISTANT is one not learned, or one learned on a network this master does not reach
+-- (the rule Shortest Path Forever found on Forever, Transport/Taxi.lua). Read at each opening of the map, while it is
+-- open, and kept in the saved sheet: away from a flight master the game does not tell them. None is ever forgotten:
+-- a flight point is not unlearned.
+local flights, taxiSeen, taxiOpen = nil, {}, false -- node -> true: known, and seen on the map since the sheet last read
+
+local function ScanTaxi()
+  local map = Num(Try(GetTaxiMapID))
+  local nodes = map and C_TaxiMap and Try(C_TaxiMap.GetAllTaxiNodes, map)
+  for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+    local slot = type(node) == "table" and Num(node.slotIndex)
+    local kind = slot and Try(TaxiNodeGetType, slot)
+    if slot and Num(node.nodeID) and (kind == "CURRENT" or kind == "REACHABLE") then taxiSeen[node.nodeID] = true end
+  end
+end
+
+local function Flights(s)
+  if not flights then
+    flights = {}
+    local held = s.pieces.flights and s.pieces.flights.data
+    for _, id in ipairs(type(held) == "table" and held or {}) do if Num(id) then flights[id] = true end end
+  end
+  if taxiOpen then ScanTaxi() end
+  for id in pairs(taxiSeen) do flights[id] = true end
+  taxiSeen = {}
+  local out = {}
+  for id in pairs(flights) do out[#out + 1] = id end
+  table.sort(out)
+  return out
+end
+
+-- The hearthstone and the ability that makes flights faster, for the app to plan a journey with. The second the stone
+-- is ready at is worked out once for each use: worked out again every read it would wobble by a second.
+local HEARTHSTONE, FASTER_FLIGHTS = 6948, 1225490
+local stoneFrom, stoneReady -- the start of the cooldown last read, and the second of the server it ends at
+local function Travel()
+  local out = { bind = Str(Try(GetBindLocation)) }
+  local count = Num(Try(C_Item and C_Item.GetItemCount or GetItemCount, HEARTHSTONE))
+  if count and count > 0 then
+    out.stone = 0
+    local start, duration = Try(C_Container.GetItemCooldown, HEARTHSTONE)
+    start, duration = Num(start), Num(duration)
+    -- A second and a half is the global cooldown of a spell just cast, not the stone's.
+    if start and duration and start > 0 and duration > 2 then
+      if start ~= stoneFrom then
+        local server = Num(Try(GetServerTime))
+        stoneFrom, stoneReady = start, server and math.floor(server + start + duration - GetTime() + 0.5)
+      end
+      out.stone = stoneReady or 0
+    end
+  end
+  if Try(IsPlayerSpell, FASTER_FLIGHTS) == true then out.fast = true end
+  return out
+end
+
 local bankOpen = false
 
 -- The pieces as the game tells them now. The bank only while it is open: the game tells it no other time.
@@ -502,6 +563,8 @@ local function Read(s)
   pieces.skills, pieces.spells, pieces.book, pieces.talents, pieces.stats = slow.skills, slow.spells, slow.book, slow.talents, slow.stats
   pieces.recipes = Recipes(s)
   pieces.trainers = Trainers(s)
+  pieces.flights = Flights(s)
+  pieces.travel = Travel()
   return pieces
 end
 
@@ -610,8 +673,10 @@ frame:RegisterEvent("BANKFRAME_OPENED")
 frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("TRAINER_SHOW")
 frame:RegisterEvent("TRAINER_CLOSED")
+frame:RegisterEvent("TAXIMAP_OPENED")
+frame:RegisterEvent("TAXIMAP_CLOSED")
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRAIT_CONFIG_UPDATED",
-  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED" }) do
+  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED" }) do
   pcall(frame.RegisterEvent, frame, event) -- one the game does not have is left out
 end
 -- A trainer's window is read on its own clock, not the strip's: paused, the strip takes no sheet, and
@@ -629,6 +694,11 @@ end)
 frame:SetScript("OnEvent", function(_, event, recipe)
   if event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
     bankOpen = event == "BANKFRAME_OPENED"
+  elseif event == "TAXIMAP_OPENED" or event == "TAXIMAP_CLOSED" or event == "TAXI_NODE_STATUS_CHANGED" then
+    -- Read at once too: a player who picks a flight at once has closed the map before the sheet reads it.
+    -- A status that changes away from a flight master (a new zone, a reload) tells of no map.
+    if event ~= "TAXI_NODE_STATUS_CHANGED" then taxiOpen = event == "TAXIMAP_OPENED" end
+    if taxiOpen then ScanTaxi() end
   elseif event == "TRAINER_SHOW" or event == "TRAINER_CLOSED" then
     trainerDue = event == "TRAINER_SHOW"
   elseif event == "NEW_RECIPE_LEARNED" then

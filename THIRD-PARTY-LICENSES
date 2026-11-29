@@ -928,7 +928,12 @@ areatrigger_teleport table of classic-db put the player
 player inside it. Also in the app, where the two trainers of a profession who
 stand inside a dungeon (Annora in Uldaman, Henry Stern in Razorfen Downs) are on
 the map of their dungeon: their spawns in the creature table of classic-db
-(app/src/shared/dungeon-trainers.ts).
+(app/src/shared/dungeon-trainers.ts). Also by way of Shortest Path Forever
+(below), in the journeys the app plans (app/src/shared/transit.ts): where the
+Deeprun Tram and the lifts stand, from the gameobject table of classic-db, where
+the portals and passages lead, from its areatrigger_teleport table, and the
+timetables of the ships and zeppelins, which its author made with the transport
+model of mangos-classic (TransportMgr). Only these facts are taken, no code.
 ================================================================================
 
 The classic-db database is licensed under the GNU General Public License,
@@ -947,7 +952,14 @@ Used in: the app, which ships its walking grid of the two continents as it is
 Data/RoadCells.lua and Data/RoadEdges.lua), and reads it with the format and the
 step rules of its Routing/PathGrid.lua; finds long ways from cluster to cluster
 as its Routing/Path.lua does; and keeps a cut of the grid of its version 1.48.1
-for the tests (app/src/main/nav0-format4.fixture.json)
+for the tests (app/src/main/nav0-format4.fixture.json). Also the journeys the
+app plans when Shortest Path Forever is not in the game, adapted from its
+Routing/Planner.lua (app/src/shared/plan.ts), with the timetables of the ships,
+the zeppelins, the Deeprun Tram and the lifts, the portals and passages and the
+islands of its Data/Routes.lua, Data/Transports.lua, Data/Portals.lua and
+Data/Taxi.lua of version 1.48.1 (app/src/shared/transit.ts); and the speed of a
+flight, fitted on the durations InFlight (MIT) measured, as its Data/Taxi.lua
+has them: one number, no data of InFlight is kept
 ================================================================================
 
 Shortest Path Forever is licensed under the GNU General Public License, version

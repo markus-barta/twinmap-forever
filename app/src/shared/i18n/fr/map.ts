@@ -119,6 +119,8 @@ export default {
     rareBoss: '{name} (rare)',
     graveyard: 'Cimetière',
     corpse: 'Votre cadavre',
+    notLearned: 'Trajet aérien pas encore découvert',
+    hearth: 'Pierre de foyer : {inn}',
     // "suivi": a pin (repère) is masculine.
     followed: '{name}, suivi en jeu',
     journey: '{name}, destination du trajet en jeu',

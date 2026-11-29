@@ -65,13 +65,14 @@ const UNDER_VERSION = 3
  * rooms of the buildings under the ground that are themselves inside it, each with the height of its
  * floor and how much ground it has over it. By continent, a room as [its place in the list of the
  * continent's pieces, floor, roof], in yards. Kept beside the caves as under.json, made once a build.
- * heightsAt: every height one stands at on a place of a continent, from the walking grid (walk.ts).
+ * heightsAt: every height one stands at on a place of a continent, from the walking grid (walk.ts); grid: which grid
+ * that is (walk.ts, gridOf), for it to be made again when the app ships another.
  */
-export function makeUnder(base: string, inside: Interiors, caves: Record<string, number[]>, heightsAt: (continent: number, u: number, v: number) => number[]): Record<string, UnderRoom[]> {
+export function makeUnder(base: string, inside: Interiors, caves: Record<string, number[]>, heightsAt: (continent: number, u: number, v: number) => number[], grid = ''): Record<string, UnderRoom[]> {
   const file = join(base, UNDER_FILE)
   try {
-    const had = JSON.parse(readFileSync(file, 'utf8')) as { version?: number; worlds?: Record<string, UnderRoom[]> }
-    if (had.version === UNDER_VERSION && had.worlds) return had.worlds
+    const had = JSON.parse(readFileSync(file, 'utf8')) as { version?: number; grid?: string; worlds?: Record<string, UnderRoom[]> }
+    if (had.version === UNDER_VERSION && (had.grid ?? '') === grid && had.worlds) return had.worlds
   } catch {
     // not made yet
   }
@@ -94,7 +95,7 @@ export function makeUnder(base: string, inside: Interiors, caves: Record<string,
       })
       .sort((a, b) => a[0] - b[0])
   }
-  writeFileSync(file + '.part', JSON.stringify({ version: UNDER_VERSION, worlds }))
+  writeFileSync(file + '.part', JSON.stringify({ version: UNDER_VERSION, grid, worlds }))
   renameSync(file + '.part', file)
   return worlds
 }

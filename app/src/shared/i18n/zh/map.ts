@@ -124,6 +124,8 @@ export default {
     rareBoss: '{name}（稀有）',
     graveyard: '墓地',
     corpse: '你的尸体',
+    notLearned: '尚未发现的飞行路线',
+    hearth: '炉石：{inn}',
     followed: '{name}，正在游戏中追踪',
     journey: '{name}，游戏中的行程',
     quest: {

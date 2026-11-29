@@ -163,6 +163,17 @@ export default {
     seconds: '{seconds}초',
     minutes: '{minutes}분',
     hours: '{hours}시간 {minutes}분',
+    walk: '{place}까지 걷기',
+    walkOn: '걷기',
+    flight: '{place}(으)로 비행',
+    boat: '{place}행 배, 약 {wait} 대기',
+    zeppelin: '{place}행 비행선, 약 {wait} 대기',
+    tram: '깊은굴 지하철, 약 {wait} 대기',
+    liftUp: '승강기로 위로, 약 {wait} 대기',
+    liftDown: '승강기로 아래로, 약 {wait} 대기',
+    portal: '차원문 통과',
+    passage: '통로 통과',
+    hearth: '귀환석: {place}',
   },
 
   death: {

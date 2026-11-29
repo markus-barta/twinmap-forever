@@ -39,6 +39,7 @@
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
   import { WORLDS } from '../../shared/world'
   import { groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
+  import { hearthInn, notLearned } from '../../shared/hearth'
   import { fitNames, tierRank, tierShows, type Avoid, type NameBox, type NameTier, type Place } from '../../shared/places'
   import { knowLand, placeText, wayTo, zoneAt, type Size } from '../../shared/point-label'
   import { num, t } from '../../shared/i18n'
@@ -62,7 +63,7 @@
   // at: when the position was read off the game, in milliseconds.
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
-  let { pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { flights, bind, pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -315,7 +316,7 @@
   let names3d: Names3d | undefined
   let avoid3d: Avoid[] = []
   const names3dSet = (): void => names3d?.set(named.map((n) => ({ tier: n.tier, text: n.text, x: n.at.lng * YARDS_PER_UNIT, z: -n.at.lat * YARDS_PER_UNIT })))
-  let places: Place[] = []
+  let places = $state.raw<Place[]>([])
   const pins = L.layerGroup()
   // In the colour and at the size chosen in Settings > Appearance.
   const arrowIcon = (): L.DivIcon => {
@@ -657,6 +658,9 @@
   // a dungeon, green for a raid), larger than the other pins so that it stands out. The picture has a glow around
   // the swirl, which is about half of it. Where the game's picture is not there, the drawn door.
   const DOOR = 44
+  // How faded a flight master is whose flight path the character has not discovered, and how big the hearthstone beside
+  // its inn: chosen by the user on 29 November 2026 among three (design/route-planner/hearth-trial.js).
+  const UNLEARNED = 0.45, HEARTH = 18
   // A dock: a dark disc ringed in the colour of what calls there, a galleon or a zeppelin with its gondola
   // on it, and from near enough (DOCK_NAMES) beside it the name of the dock and where it goes, in the game's names:
   // as text, never as markup. A sign where a way leaves the continent shown: an arrow and where it goes on.
@@ -1717,7 +1721,7 @@
       if (this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
-  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement }) => L.CircleMarker
+  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
   const fixedGroup = L.layerGroup()
   let laid: { pin: FixedPin; at: L.LatLng; zone: GameMap }[] = []
   // The label is open on a pin of the map: a ring around the pin instead of the dot, which would hide it.
@@ -1746,8 +1750,10 @@
         const listed = p.npc !== undefined && marked.includes(p.npc)
         if ((p.side !== undefined) !== service || !((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed) || !view.contains(where)) continue
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
+        // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
+        const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(iconOf(p, shown)), bubblingMouseEvents: false })
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(iconOf(p, shown)), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(
@@ -1756,6 +1762,7 @@
               tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
               if (p.sub) tip.append(document.createElement('br'), p.sub)
               tip.append(document.createElement('br'), p.layers.map(layerName).join(', '))
+              if (unlearned) tip.append(document.createElement('br'), t('map.pins.notLearned'))
               return tip
             },
             { direction: 'top', offset: [0, -9], className: 'tip' },
@@ -1777,7 +1784,7 @@
     drawFixed()
   })
   $effect(() => {
-    void [inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked]
+    void [inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 
@@ -2059,15 +2066,30 @@
       ghostWalk = { key, points: path?.points ?? [from, to.at] }
     })
   })
-  function deathIcon(name: string, size: number): L.DivIcon {
+  // One of the game's pictures (main/icons.ts) as a mark; a drawn pin where the game has none. anchor: where it stands, from its top left.
+  function pictureIcon(name: string, size: number, { className, anchor }: { className: string; anchor?: L.PointTuple }): L.DivIcon {
     const picture = new Image()
     picture.alt = ''
     picture.height = size
-    picture.onerror = () => (picture.outerHTML = pin('corpse'))
+    picture.onerror = () => (picture.outerHTML = pin(name === 'hearth' ? 'service' : 'corpse'))
     picture.src = `${TILES}/icons/${name}.png`
-    return L.divIcon({ className: 'door death', iconSize: [size, size], html: picture })
+    return L.divIcon({ className, iconSize: [size, size], iconAnchor: anchor, html: picture })
   }
+  const deathIcon = (name: string, size: number): L.DivIcon => pictureIcon(name, size, { className: 'door death' })
   const deathLayer = L.layerGroup()
+
+  // The hearthstone, on the inn it is bound at (hearth.ts): beside the inn's own pin, at the top right, shown with the
+  // inn layer off too. Its picture is the game's own of the stone.
+  const hearthLayer = L.layerGroup()
+  const hearth = $derived(hearthInn(bind, side, fixed, places, maps))
+  $effect(() => {
+    hearthLayer.clearLayers()
+    if (!map || inside || !hearth || hearth.continent !== continent) return void hearthLayer.remove()
+    L.marker(at(hearth), { keyboard: false, zIndexOffset: 600, icon: pictureIcon('hearth', HEARTH, { className: 'door hearth', anchor: [HEARTH / 2 - 10, HEARTH / 2 + 10] }) })
+      .bindTooltip(t('map.pins.hearth', { inn: hearth.name }), { direction: 'top', offset: [0, -HEARTH / 2], className: 'tip' })
+      .addTo(hearthLayer)
+    hearthLayer.addTo(map)
+  })
   $effect(() => {
     deathLayer.clearLayers()
     const { back: to, yard } = deathAt

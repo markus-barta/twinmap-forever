@@ -120,6 +120,8 @@ export default {
     rareBoss: '{name} (selten)',
     graveyard: 'Friedhof',
     corpse: 'Euer Leichnam',
+    notLearned: 'Flugroute noch nicht entdeckt',
+    hearth: 'Ruhestein: {inn}',
     followed: '{name}, im Spiel verfolgt',
     journey: '{name}, Ziel der Reise im Spiel',
     quest: {

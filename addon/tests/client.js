@@ -85,7 +85,35 @@ const STUB = `
       local it = c and c.items[slot]
       if it then return { itemID = it[1], stackCount = it[2], hyperlink = it[3] or ("|cffffffff|Hitem:" .. it[1] .. "::::::::" .. (GAME.level or 1) .. ":::::|h[x]|h|r") } end
     end,
+    -- GAME.cooldowns[item] = { start, duration }, start on the clock of GetTime.
+    GetItemCooldown = function(item) local c = GAME.cooldowns and GAME.cooldowns[item] if c then return c[1], c[2], 1 end return 0, 0, 1 end,
   }
+  C_Item = {
+    GetItemCount = function(item)
+      local n = 0
+      for _, c in pairs(GAME.bags or {}) do for _, it in pairs(c.items) do if it[1] == item then n = n + (it[2] or 1) end end end
+      return n
+    end,
+  }
+  -- The server's clock, in seconds since 1970, a whole second: GAME.serverOffset seconds ahead of GetTime.
+  function GetServerTime() return math.floor(now + (GAME.serverOffset or 1700000000)) end
+  -- GAME.bind: where the hearthstone is bound. GAME.known: the spells the character has, by number, as IsPlayerSpell tells.
+  function GetBindLocation() return GAME.bind end
+  function IsPlayerSpell(spell) return GAME.known ~= nil and GAME.known[spell] == true end
+  -- An open flight master's map: GAME.taxi = { map = continent map, nodes = { { nodeID, slot, type }, ... } }, type as
+  -- TaxiNodeGetType tells it ("CURRENT", "REACHABLE", "DISTANT", "NONE"). The new query lists every node of the continent.
+  function GetTaxiMapID() return GAME.taxi and GAME.taxi.map end
+  C_TaxiMap = {
+    GetAllTaxiNodes = function(map)
+      local out = {}
+      if GAME.taxi and GAME.taxi.map == map then for _, n in ipairs(GAME.taxi.nodes) do out[#out + 1] = { nodeID = n[1], slotIndex = n[2], name = "Node " .. n[1] } end end
+      return out
+    end,
+  }
+  function TaxiNodeGetType(slot)
+    for _, n in ipairs(GAME.taxi and GAME.taxi.nodes or {}) do if n[2] == slot then return n[3] end end
+    return "NONE"
+  end
   -- The game's tooltip of an item: GAME.tips[item] = { { left, "rrggbb", right, "rrggbb" }, ... }; GAME.tipReads counts the reads.
   local function tipOf(item)
     local lines = {}

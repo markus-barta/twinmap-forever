@@ -155,6 +155,17 @@ export default {
     seconds: '{seconds} Sek.',
     minutes: '{minutes} Min.',
     hours: '{hours} Std. {minutes} Min.',
+    walk: 'Zu Fuß nach {place}',
+    walkOn: 'Zu Fuß',
+    flight: 'Flug nach {place}',
+    boat: 'Schiff nach {place}, ca. {wait} warten',
+    zeppelin: 'Zeppelin nach {place}, ca. {wait} warten',
+    tram: 'Tiefenbahn, ca. {wait} warten',
+    liftUp: 'Aufzug nach oben, ca. {wait} warten',
+    liftDown: 'Aufzug nach unten, ca. {wait} warten',
+    portal: 'Durch das Portal',
+    passage: 'Durch den Durchgang',
+    hearth: 'Ruhestein nach {place}',
   },
 
   death: {

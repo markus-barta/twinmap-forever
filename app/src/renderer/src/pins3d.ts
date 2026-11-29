@@ -11,7 +11,7 @@ import { COLOURS } from './look'
 import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
-type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement }
+type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number }
 /** A line that is a flight: on the 3D view an arc through the air from end to end, not a line along the ground. */
 export const ARC = { arc: true } as L.PolylineOptions
 /** A flight route of the net, not of the journey: an arc too, and gone in the distance as the pins are, a little farther. */
@@ -35,10 +35,13 @@ function atSize(picture: HTMLImageElement, pixels: number): HTMLCanvasElement {
 }
 
 /** A pin of a service, of ore or of herbs: the game's own picture, or our shape where the game gave none (marks.ts). For the 2D map and the 3D view alike. */
-export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement }, scale = ctx.getTransform().a): void {
+export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement; alpha?: number }, scale = ctx.getTransform().a): void {
   if (o.picture.naturalWidth) {
-    const size = o.lozenge ? 20 : 24
-    return void ctx.drawImage(atSize(o.picture, Math.round(size * scale)), x - size / 2, y - size / 2, size, size)
+    const size = o.lozenge ? 20 : 24, before = ctx.globalAlpha
+    ctx.globalAlpha = before * (o.alpha ?? 1) // a flight master the character has not learned is faded
+    ctx.drawImage(atSize(o.picture, Math.round(size * scale)), x - size / 2, y - size / 2, size, size)
+    ctx.globalAlpha = before
+    return
   }
   ctx.beginPath()
   if (o.lozenge) {
@@ -323,7 +326,7 @@ export class Pins3d {
     if (!shows || s.x < -30 || s.y < -30 || s.x > w + 30 || s.y > h + 30) return
     ctx.globalAlpha = shows
     if (o.picture) {
-      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture }, ratio)
+      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha }, ratio)
       this.painted.push({ layer: mark, x: s.x, y: s.y, r: 10 })
       return
     }

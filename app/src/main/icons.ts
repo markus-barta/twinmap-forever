@@ -18,6 +18,7 @@ const TRACKING = { flight: 136456, inn: 136458, bank: 136453, auction: 136452, s
 /** Interface/Cursor: the picture beside the pointer. `ore` is for a vein whose ore has no picture. */
 const CURSORS = { herbs: 131018, vendors: 131014, ore: 131025 }
 const ITEM_FILE = 841626, ITEM_ICON = 7 // the table of the items, and its column with the number of the picture
+const HEARTHSTONE = 6948 // the item: its picture, on a disc as a herb's, marks the inn the stone is bound at
 // The game keeps many small pictures on large sheets. Two tables say where each is: the sheets (their file) and
 // the pictures (name, sheet, left, right, top, bottom in pixels of the sheet).
 const SHEETS_FILE = 897470, SHEET_PICTURE = 1
@@ -31,7 +32,7 @@ const SHEET_NAMES: Record<string, string> = {
   questnormal: 'game-quest', questturnin: 'game-turnin', questobjective: 'game-objective', vignettekill: 'game-slay', vignetteloot: 'game-loot', vignetteevent: 'game-event',
 }
 /** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again. */
-export const ICONS_MADE = 'made-6'
+export const ICONS_MADE = 'made-7'
 
 const SIZE = 32 // of an icon cut from an item's picture: the size of the others
 const FRAME = 5 // pixels of border an item's picture has on each side, of 64
@@ -143,6 +144,8 @@ export function writeIcons(files: ClientFiles, folder: string): void {
     const picture = rows.get(item)?.int(ITEM_ICON)
     write(`ore-${ore}`, picture, (c) => (c.width === SIZE * 2 && c.height === SIZE * 2 ? withoutGround(c) : c))
   }
+  const hearth = rows.get(HEARTHSTONE)?.int(ITEM_ICON)
+  if (hearth) write('hearth', hearth, onDisc)
   for (const [herb, [, item]] of Object.entries(HERBS)) {
     const picture = rows.get(item)?.int(ITEM_ICON)
     write(herbIcon(herb), picture || CURSORS.herbs, picture ? onDisc : undefined)
