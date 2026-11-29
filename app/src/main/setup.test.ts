@@ -27,6 +27,10 @@ test('the addon is found by its .toc, with its version; Questie by the file of i
   expect(setupStatus(game, { setupDone: true, onTop: true, participate: false }, '0.1.0')).toEqual({ gameFolder: game, addon: '0.1.0', questie: true, shortestPath: false, done: true, version: '0.1.0', onTop: true, participate: false })
   addons(game, 'ShortestPathForever')
   expect(setupStatus(game, {}, '0.1.0').shortestPath, 'Shortest Path by its folder').toBe(true)
+  addons(game, 'TomTom')
+  expect(setupStatus(game, {}, '0.1.0').guides, 'TomTom alone is no guide').toBeUndefined()
+  addons(game, 'RXPGuides', 'Polestar')
+  expect(setupStatus(game, {}, '0.1.0').guides, 'the guide addons by their folders').toEqual(['Polestar', 'RXPGuides'])
   expect(setupStatus(null, {}, '0.1.0')).toMatchObject({ gameFolder: null, addon: null, questie: false })
 })
 

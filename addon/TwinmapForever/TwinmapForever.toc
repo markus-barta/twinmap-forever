@@ -39,5 +39,7 @@ Route.lua
 Marks.lua
 Arrow.lua
 Trip.lua
+Guide.lua
+GuidePolestar.lua
 ShortestPath.lua
 Options.lua

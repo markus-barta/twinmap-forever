@@ -56,12 +56,13 @@ const TITLES: Record<string, () => string> = {
   nearby: () => t('app.now.nearby'),
   experience: () => t('app.panel.experience'),
   shopping: () => t('items.shopping.title'),
+  guide: () => t('app.guide.title'),
 }
 /** The name of a panel, in the language spoken now (Add panel, its tab). */
 export const titleOf = (id: string): string => TITLES[id]?.() ?? id
 
 /** The blocks of Now, each a panel of its own once taken out of the column. */
-export const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping'] as const
+export const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
 /** What a block of Now carries while its handle is dragged: its id. */
 export const PART_DRAG = 'application/x-twinmap-part'
 const NAMES: Record<string, () => string> = { map: TITLES.map!, character: TITLES.character!, ah: () => t('app.top.auctionHouse') }
@@ -128,12 +129,31 @@ function paired(dock: Dock): boolean {
   return !!map && !!now && map !== now && dock.groups.length === 2 && map.panels.length === 1 && now.panels.length === 1 && dock.orientation === 'HORIZONTAL'
 }
 
+// Panels offered only with something to show (M14: the Guide, with a guide addon in the game): while not, out of Add
+// panel and out of every workspace, those kept included.
+const off = new Set<string>()
+
+/** A panel offered or not: taken out of every workspace when not; back in Add panel, and in its home, when it is. */
+export function offer(id: string, on: boolean): void {
+  if (on !== off.has(id)) return
+  if (on) off.delete(id)
+  else {
+    off.add(id)
+    for (const { dock } of made) {
+      const panel = dock.getGroupPanel(id)
+      if (panel) (dock.removePanel(panel), dress(dock))
+    }
+  }
+  lay()
+  tell()
+}
+
 // What the open workspace has and has not, for the top row and Now.
 function tell(): void {
   const dock = made[frame.open]?.dock
   if (!dock) return
   const here = new Set(dock.panels.map((p) => p.id))
-  frame.missing = PANELS.filter((id) => !here.has(id))
+  frame.missing = PANELS.filter((id) => !here.has(id) && !off.has(id))
   frame.paired = paired(dock)
   layout.sided = made.some((m) => paired(m.dock))
   // The last panel of a workspace is not closed: a workspace is never empty. A class, no change to the layout.
@@ -291,7 +311,7 @@ function make(space: Space, kept?: unknown, right?: boolean, wide?: number): voi
       dock.removePanel(dock.getGroupPanel('ah')!)
     }
     // A panel this version has not: out. Titles in the language spoken now.
-    for (const panel of [...dock.panels]) if (!(PANELS as readonly string[]).includes(panel.id)) dock.removePanel(panel)
+    for (const panel of [...dock.panels]) if (!(PANELS as readonly string[]).includes(panel.id) || off.has(panel.id)) dock.removePanel(panel)
     if (!dock.panels.length) throw new Error('empty')
     for (const panel of dock.panels) panel.api.setTitle(TITLES[panel.id]!())
   } catch {

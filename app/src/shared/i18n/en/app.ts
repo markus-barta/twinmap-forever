@@ -221,6 +221,49 @@ export default {
   },
 
   // Times of the journey of Shortest Path, at the right of its rows (shared/journey.ts): short.
+  // The Guide panel (M14, Guide.svelte): the guide the player follows in another addon (Polestar and others), as that
+  // addon shows it, under Now in the Map workspace.
+  guide: {
+    // The title of the panel, its tab and its band: one word.
+    title: 'Guide',
+    // At the right of the band: the step the guide is on, as the guide addon numbers it. {n}, {count}: numbers.
+    stepOf: 'Step {n} of {count}',
+    // Small, at the right of the name of the guide addon: how many steps are behind. {count}: a number.
+    done: '{count} done',
+    // Read aloud on the thin bar of the steps done.
+    progress: 'Steps done',
+    // Read aloud on the field that chooses the guide to follow in the game.
+    pick: 'Guide to follow',
+    // The buttons of the commands the guide addon has, side by side in a column of 340 px (four at most): short.
+    // prev: the step before; skip: leave this step and go on; unskip: take a skipped step back; complete: mark it done.
+    prev: 'Back',
+    skip: 'Skip',
+    unskip: 'Unskip',
+    complete: 'Done',
+    next: 'Next',
+    // On hover over a step, when a click makes it the step the guide is on in the game.
+    goTo: 'Go to this step',
+    // Small, at the right of a step the player skipped.
+    skipped: 'skipped',
+    // Under the lines of a step ahead, when it has more than are shown. {count}: a number.
+    more: '{count} more',
+    // A command on its way to the game, which takes it in 1 to 5 seconds: on hover over the buttons.
+    sending: 'Sent to the game, it takes a few seconds',
+    // No guide: a title, a line, and small, the guide addons the app reads. {list}: names of addons, never translated.
+    noneTitle: 'No guide open in the game',
+    noneText: 'Open a guide in the game and it shows here step by step, with its places on the map.',
+    noneRead: 'Read from: {list}.',
+    // The guide addon changed and a field Twinmap reads is gone: no guide rather than a wrong one. {source}: the name of
+    // the addon (Polestar). Small, under it: {version} its version, {fields} names from its code, never translated.
+    unreadTitle: '{source} changed, guide not read',
+    unreadText: 'This version of {source} keeps its guide where Twinmap does not look for it. Follow it in the game; an update of Twinmap brings it back here.',
+    unreadFields: '{source} {version}: no {fields}',
+    // On the map, on hover over the disc of a step. {n}: its number. {title}: its title, from the guide addon.
+    mapStep: 'Step {n}: {title}',
+    // On the map, on hover over where the guide addon's arrow points when no step has a place. {source}: its name.
+    target: 'Where {source} points',
+  },
+
   journey: {
     // The name of a journey the game told none for.
     name: 'Journey',

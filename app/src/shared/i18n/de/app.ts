@@ -148,6 +148,31 @@ export default {
     allOut: 'Jeder Block von Jetzt liegt in einem eigenen Panel. Schließt ein Panel, um seinen Block hierher zurückzuholen.',
   },
 
+  guide: {
+    title: 'Guide',
+    stepOf: 'Schritt {n} von {count}',
+    done: '{count} erledigt',
+    progress: 'Erledigte Schritte',
+    pick: 'Guide, dem du folgst',
+    prev: 'Zurück',
+    skip: 'Auslassen',
+    unskip: 'Zurückholen',
+    complete: 'Fertig',
+    next: 'Weiter',
+    goTo: 'Zu diesem Schritt',
+    skipped: 'ausgelassen',
+    more: '{count} weitere',
+    sending: 'An das Spiel gesendet, das dauert ein paar Sekunden',
+    noneTitle: 'Kein Guide im Spiel geöffnet',
+    noneText: 'Öffne einen Guide im Spiel, dann erscheint er hier Schritt für Schritt, mit seinen Orten auf der Karte.',
+    noneRead: 'Gelesen aus: {list}.',
+    unreadTitle: '{source} hat sich geändert, Guide nicht gelesen',
+    unreadText: 'Diese Version von {source} bewahrt ihren Guide dort auf, wo Twinmap nicht sucht. Folge ihm im Spiel; ein Update von Twinmap bringt ihn hierher zurück.',
+    unreadFields: '{source} {version}: kein {fields}',
+    mapStep: 'Schritt {n}: {title}',
+    target: 'Wohin {source} zeigt',
+  },
+
   journey: {
     // "Reise", not "Route": Route is Twinmap's own Route.
     name: 'Reise',

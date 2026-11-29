@@ -1,7 +1,7 @@
 // The door between the window and the main process. The window listens; it can ask for ten things
 // only: to forget a character, to pick the game folder, to open the addon's page on CurseForge, to build the map again after a
 // failure, to stay over other windows, to show the map on the home network, to search the player's QuestieDB, to mark a point in the
-// game, to send it a route, to step ahead on that route, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
+// game, to send it a route, to step ahead on that route, to move the guide open in the game, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
 import type { Workspaces } from '../shared/workspaces'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Alert, History, PricesTold } from '../shared/ah'
@@ -16,6 +16,7 @@ import type { QuestsStatus } from '../shared/quests'
 import type { RouteNews } from '../shared/route'
 import type { Found } from '../shared/search'
 import type { Pin } from '../shared/send'
+import type { GuideAsk } from '../shared/guide'
 import type { Optional, SetupStatus } from '../shared/setup'
 import type { TilesStatus } from '../shared/tiles-status'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
@@ -23,7 +24,11 @@ import type { PlanAsk, PlanLeg } from '../shared/plan'
 
 contextBridge.exposeInMainWorld('twinmap', {
   onLink: (listener: (snapshot: LinkSnapshot) => void) => {
-    ipcRenderer.on('link', (_event, snapshot: LinkSnapshot) => listener(snapshot))
+    ipcRenderer.on('link', (_event, snapshot: LinkSnapshot) => {
+      listener(snapshot)
+      // Taken once the window has run what it changed (its effects come before a timer): main sends the next (index.ts, show).
+      setTimeout(() => ipcRenderer.send('link-taken'))
+    })
   },
   onTiles: (listener: (status: TilesStatus) => void) => {
     ipcRenderer.on('tiles', (_event, status: TilesStatus) => listener(status))
@@ -131,6 +136,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   sendRoute: (route: RouteNews | false): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-route', route),
   // Moves the game on to a stop of the route it has.
   sendStep: (step: { t: number; at: number }): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-step', step),
+  // A command for the guide open in the game: a step on, back, skipped, gone to, another guide.
+  sendGuide: (ask: GuideAsk): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-guide', ask),
   // The journey planned without Shortest Path goes to the game, when it changed; false takes it away.
   sendTrip: (legs: PlanLeg[] | false): Promise<void> => ipcRenderer.invoke('send-trip', legs),
 })

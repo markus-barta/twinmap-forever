@@ -151,6 +151,31 @@ export default {
     allOut: 'Chaque bloc de Maintenant est dans son propre panneau. Fermez un panneau pour ramener son bloc ici.',
   },
 
+  guide: {
+    title: 'Guide',
+    stepOf: 'Étape {n} sur {count}',
+    done: '{count} faites',
+    progress: 'Étapes faites',
+    pick: 'Guide à suivre',
+    prev: 'Retour',
+    skip: 'Passer',
+    unskip: 'Reprendre',
+    complete: 'Terminé',
+    next: 'Suivant',
+    goTo: 'Aller à cette étape',
+    skipped: 'passée',
+    more: '{count} de plus',
+    sending: 'Envoyé au jeu, cela prend quelques secondes',
+    noneTitle: 'Aucun guide ouvert dans le jeu',
+    noneText: "Ouvrez un guide dans le jeu et il s'affiche ici étape par étape, avec ses lieux sur la carte.",
+    noneRead: 'Lu depuis : {list}.',
+    unreadTitle: '{source} a changé, guide non lu',
+    unreadText: 'Cette version de {source} garde son guide là où Twinmap ne le cherche pas. Suivez-le dans le jeu ; une mise à jour de Twinmap le ramènera ici.',
+    unreadFields: '{source} {version} : pas de {fields}',
+    mapStep: 'Étape {n} : {title}',
+    target: 'Là où pointe {source}',
+  },
+
   journey: {
     // "Trajet", not "Itinéraire": Itinéraire is Twinmap's own Route.
     name: 'Trajet',

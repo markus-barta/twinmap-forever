@@ -62,6 +62,7 @@ declare global {
       sendRoute: (route: RouteNews | false) => Promise<{ seq: number } | { error: string }>
       sendTrip: (legs: import('../../shared/plan').PlanLeg[] | false) => Promise<void>
       sendStep: (step: { t: number; at: number }) => Promise<{ seq: number } | { error: string }>
+      sendGuide: (ask: import('../../shared/guide').GuideAsk) => Promise<{ seq: number } | { error: string }>
     }
   }
 }

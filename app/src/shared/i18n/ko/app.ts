@@ -157,6 +157,31 @@ export default {
     allOut: '현재의 모든 블록이 각자의 패널에 있습니다. 패널을 닫으면 그 블록이 여기로 돌아옵니다.',
   },
 
+  guide: {
+    title: '가이드',
+    stepOf: '{count}단계 중 {n}단계',
+    done: '{count}개 완료',
+    progress: '완료한 단계',
+    pick: '따라갈 가이드',
+    prev: '뒤로',
+    skip: '건너뛰기',
+    unskip: '되돌리기',
+    complete: '완료',
+    next: '다음',
+    goTo: '이 단계로 이동',
+    skipped: '건너뜀',
+    more: '{count}개 더 있음',
+    sending: '게임으로 보냈습니다. 몇 초 걸립니다',
+    noneTitle: '게임에서 열린 가이드가 없습니다',
+    noneText: '게임에서 가이드를 열면 여기에 단계별로, 지도 위의 장소와 함께 표시됩니다.',
+    noneRead: '읽는 애드온: {list}.',
+    unreadTitle: '{source}이(가) 바뀌어 가이드를 읽지 못했습니다',
+    unreadText: '이 버전의 {source}은(는) Twinmap이 찾지 않는 곳에 가이드를 보관합니다. 게임에서 따라가세요. Twinmap을 업데이트하면 다시 여기에 표시됩니다.',
+    unreadFields: '{source} {version}: {fields} 없음',
+    mapStep: '{n}단계: {title}',
+    target: '{source}이(가) 가리키는 곳',
+  },
+
   journey: {
     // "이동 경로", not "경로": 경로 is Twinmap's own Route.
     name: '이동 경로',

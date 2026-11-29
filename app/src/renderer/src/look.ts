@@ -21,6 +21,10 @@ export const COLOURS = {
   route: '#fff', // the way of Route
   journey: '#ffd100', // the way of a journey of Shortest Path, and its goal
   wayBack: '#e0703a', // from the graveyard back to the corpse
+  guide: '#2798ba', // the way of the guide of another addon to its current step (M14): blue, as the discs of a step
+  guideAhead: '#5fc3e4', // on from there through the next steps, dotted
+  guideRing: '#cfb08a', // the bronze ring of a step's disc, as the corners of the frame
+  guideRingNow: '#fff2dd', // the ivory ring of the current step's
   flights: '#7fc8ff', // the net of flight routes
   // The zones tinted by level (Map.svelte): the game's colours of difficulty, as it gives them to a quest, but for the
   // red, which the player chose terracotta on both looks of the 2D map: on the game's map #d24b4b turns so over the

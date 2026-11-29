@@ -108,6 +108,7 @@ if (!inApp) {
     sendUnfollow: call('send-unfollow', unsent),
     sendRoute: call('send-route', unsent),
     sendStep: call('send-step', unsent),
+    sendGuide: call('send-guide', unsent),
     sendTrip: () => Promise.resolve(), // the window on the computer sends the journey, not a phone's map as well
   }
 }

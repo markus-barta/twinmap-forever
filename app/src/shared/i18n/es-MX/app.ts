@@ -152,6 +152,31 @@ export default {
     allOut: 'Cada bloque de Ahora está en su propio panel. Cierra un panel para regresar su bloque aquí.',
   },
 
+  guide: {
+    title: 'Guía',
+    stepOf: 'Paso {n} de {count}',
+    done: '{count} completados',
+    progress: 'Pasos completados',
+    pick: 'Guía a seguir',
+    prev: 'Volver',
+    skip: 'Omitir',
+    unskip: 'Recuperar',
+    complete: 'Listo',
+    next: 'Siguiente',
+    goTo: 'Ir a este paso',
+    skipped: 'omitido',
+    more: '{count} más',
+    sending: 'Enviado al juego, tarda unos segundos',
+    noneTitle: 'No hay ninguna guía abierta en el juego',
+    noneText: 'Abre una guía en el juego y aparecerá aquí paso a paso, con sus lugares en el mapa.',
+    noneRead: 'Se lee de: {list}.',
+    unreadTitle: '{source} cambió, guía no leída',
+    unreadText: 'Esta versión de {source} guarda su guía donde Twinmap no la busca. Síguela en el juego; una actualización de Twinmap la traerá de regreso aquí.',
+    unreadFields: '{source} {version}: no hay {fields}',
+    mapStep: 'Paso {n}: {title}',
+    target: 'Hacia donde apunta {source}',
+  },
+
   journey: {
     // "Trayecto", not "Ruta": Ruta is Twinmap's own Route.
     name: 'Trayecto',

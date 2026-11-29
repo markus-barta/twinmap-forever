@@ -18,6 +18,8 @@ export interface SetupStatus {
   questie: boolean
   /** Shortest Path Forever is among the addons. */
   shortestPath: boolean
+  /** The guide addons among them (GUIDE_FOLDERS in guide.ts), by their folder; missing for none. */
+  guides?: string[]
   /** The first run was gone through once, in this run or an earlier one. */
   done: boolean
   /** The version of this app. */

@@ -48,6 +48,7 @@
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
   import { inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
   import { ahead as restOf } from '../../shared/walk'
@@ -64,7 +65,7 @@
   // at: when the position was read off the game, in milliseconds.
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
-  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -2199,6 +2200,43 @@
     else routeLayer.remove()
   })
 
+  // The guide of another addon (M14, as the preview of M14-F2): its current step and the three after it that have a
+  // place, each on a blue disc with its number, the current one bigger and ringed in ivory; a blue line from the character
+  // to the current step, dotted and lighter on through the next ones. With no step placed, where the addon's arrow points:
+  // a disc with no number, and the line to it. The areas of the objectives are the Quests layer's.
+  const guideLayer = L.layerGroup()
+  $effect(() => {
+    guideLayer.clearLayers()
+    const placed = (p: GuidePlace): L.LatLng | null => {
+      const zone = maps.find((m) => m.id === p.m)
+      return zone?.rect && zone.continent === continent ? at(unitsOfPlace(zone.rect, p.x, p.y)) : null
+    }
+    const steps = guidePlaces.flatMap((s) => ((ll) => (ll ? [{ ...s, ll }] : []))(placed(s.at)))
+    const target = steps.length || !guideTarget ? null : placed(guideTarget)
+    const first = steps.find((s) => s.current)?.ll ?? target
+    const here = me && me.continent === continent ? at(me.units) : null
+    const line = (points: L.LatLng[], colour: string, dotted: boolean): void => {
+      for (const [color, weight] of [[COLOURS.edge, 7], [colour, 4]] as const) L.polyline(points, { color, weight, interactive: false, lineCap: 'round', ...(dotted && { dashArray: '0.1 10' }) }).addTo(guideLayer)
+    }
+    if (here && first) line([here, first], COLOURS.guide, false)
+    if (steps.length > 1) line(steps.map((s) => s.ll), COLOURS.guideAhead, true)
+    for (const s of [...steps].reverse()) {
+      const size = s.current ? 26 : 21
+      L.marker(s.ll, { keyboard: false, zIndexOffset: s.current ? 660 : 650, icon: L.divIcon({ className: `guide-step${s.current ? ' now' : ''}`, iconSize: [size, size], html: `<b>${s.n}</b>` }) })
+        .bindTooltip(Object.assign(document.createElement('span'), { textContent: t('app.guide.mapStep', { n: s.n, title: s.title }) }), { direction: 'top', offset: [0, -size / 2], className: 'tip' })
+        .addTo(guideLayer)
+    }
+    if (target && guideTarget) {
+      L.marker(target, { keyboard: false, zIndexOffset: 660, icon: L.divIcon({ className: 'guide-step now aim', iconSize: [26, 26], html: '<i></i>' }) })
+        .bindTooltip(Object.assign(document.createElement('span'), { textContent: guideTarget.label ?? t('app.guide.target', { source: guideTarget.source }) }), { direction: 'top', offset: [0, -13], className: 'tip' })
+        .addTo(guideLayer)
+    }
+  })
+  $effect(() => {
+    if (map && !inside) guideLayer.addTo(map)
+    else guideLayer.remove()
+  })
+
   // The usual way through the dungeon or raid on show (shared/dungeon-routes.ts), as the Route is drawn: a white line,
   // dashed on the side ways, and the bosses numbered in the order of the route, the number on the skull's shoulder.
   // A stop with no skull of ours near (a rare, not there every run) has a disc of the Route instead, a boss killed a
@@ -2784,6 +2822,40 @@
     to {
       transform: scale(1.18);
     }
+  }
+
+  /* A step of the guide of another addon (M14): a blue disc with its number, a bronze ring, the current one bigger and
+     ringed in ivory; where the addon's arrow points, with no step, an ivory dot in it. */
+  .map :global(.guide-step) {
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, var(--disc-top), var(--disc-low));
+    box-shadow:
+      0 0 0 1.6px var(--guide-ring),
+      0 0 0 3px #000;
+    --guide-ring: #cfb08a;
+  }
+  .map :global(.guide-step.now) {
+    --guide-ring: #fff2dd;
+  }
+  .map :global(.guide-step b) {
+    font: 600 12px/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    color: #f3ead9;
+    paint-order: stroke;
+    -webkit-text-stroke: 2.4px #000;
+  }
+  .map :global(.guide-step.now b) {
+    font-size: 14px;
+  }
+  .map :global(.guide-step i) {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff2dd;
+    box-shadow: 0 0 0 1px #000;
   }
 
   /* A stop of the route: a dark disc with a gold ring, its number in white beside it. */

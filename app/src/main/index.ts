@@ -15,6 +15,7 @@ import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
 import { arrived, inboxFrom, marksNews, pinFrom, routeNewsFrom, stepFrom, takenFrom } from '../shared/send'
+import { guideAskFrom } from '../shared/guide'
 import { feedbackLink, sendFeedback } from '../shared/feedback'
 import { pageOf, setupComplete, setupPages, type SetupStatus } from '../shared/setup'
 import { tilesLine, type TilesStatus } from '../shared/tiles-status'
@@ -908,6 +909,12 @@ function createWindow(): void {
     const step = stepFrom(asked)
     return sendParts(step && { step })
   })
+  // A command for the guide open in the game (M14): a number new each time, so the addon acts once. The guide's name
+  // goes in the font, never through the game's chat, which doubles every "|".
+  asks('send-guide', (asked: unknown): Sent => {
+    const ask = guideAskFrom(asked)
+    return sendParts(ask && { guidecmd: { ...ask, t: Date.now() } })
+  })
   // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
   asks('send-trip', (asked: unknown): void => {
     if (!gameFolder) return
@@ -1025,6 +1032,11 @@ function createWindow(): void {
   turnLan(settings.lan === true)
   let lanTick = false
   let heardLast = ''
+  // The window says when it has taken a snapshot (preload). Sent faster than it can draw, they waited in a line: the
+  // map ran further and further behind the game, and a snapshot taken half a minute earlier read as a link lost. A
+  // window that has not answered in a second (a reload) is sent the next one all the same.
+  let taken = true, sentAt = 0
+  ipcMain.on('link-taken', () => (taken = true))
   const show = setInterval(() => {
     const snapshot = link.snapshot()
     // What the addon says it has of the sends: the font is written again when it needs something else.
@@ -1041,9 +1053,13 @@ function createWindow(): void {
     bosses.kills(snapshot.state.sections.kills, Date.now())
     takeSheet(snapshot.state.sections.sheet)
     lookPortrait(snapshot.state, Date.now())
-    win.webContents.send('link', snapshot)
-    win.webContents.send('tiles', tiles.status())
-    win.webContents.send('setup', setup)
+    if (taken || Date.now() - sentAt > 1000) {
+      taken = false
+      sentAt = Date.now()
+      win.webContents.send('link', snapshot)
+      win.webContents.send('tiles', tiles.status())
+      win.webContents.send('setup', setup)
+    }
     if (!lan) return
     // ponytail: the whole snapshot ten times a second; only what changed, if a phone's battery or the wifi says so (M11-F6)
     if ((lanTick = !lanTick)) lan.tell('link', snapshot)

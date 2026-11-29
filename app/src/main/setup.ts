@@ -7,6 +7,7 @@ import { ZOOMS } from '../shared/window'
 import { workspacesOf, type Workspaces } from '../shared/workspaces'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
+import { GUIDE_FOLDERS } from '../shared/guide'
 
 const ADDONS = ['_forever_', 'Interface', 'AddOns']
 
@@ -114,7 +115,9 @@ export function addonVersion(gameFolder: string): string | null {
 }
 
 export function setupStatus(gameFolder: string | null, settings: Settings, version: string): SetupStatus {
+  const guides = gameFolder ? GUIDE_FOLDERS.filter((name) => existsSync(join(gameFolder, ...ADDONS, name))) : []
   return {
+    ...(guides.length && { guides }),
     gameFolder,
     addon: gameFolder ? addonVersion(gameFolder) : null,
     questie: gameFolder ? existsSync(questieFile(gameFolder)) : false, // its data, which is what the app reads
