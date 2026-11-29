@@ -142,8 +142,9 @@ end
 
 -- Alt and a left click on the map: a mark of ours on that point, named as the app names a bare
 -- point, by its zone and its coordinates. Gives back whether the click was ours, as the map asks.
+-- Turned off in the settings, the click is left to other addons (inbox issue 42).
 local function OnMapClick(map, button, x, y)
-  if button ~= "LeftButton" or not IsAltKeyDown() then return false end
+  if button ~= "LeftButton" or not IsAltKeyDown() or ns.db.altClick == false then return false end
   local m = map and map.GetMapID and map:GetMapID()
   if type(m) ~= "number" or type(x) ~= "number" or type(y) ~= "number" or x < 0 or x > 1 or y < 0 or y > 1 then return false end
   local new, count = New(), 0

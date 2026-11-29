@@ -271,7 +271,7 @@
     {:else}
       <div class="setting">
         <h3 class="sub">Twinmap {setup.version}</h3>
-        <p class="hint">{t('settings.version.updates')}</p>
+        <p class="hint">{t('settings.version.updatesWhileOpen')}</p>
         <div class="buttons">
           <button class="btn" onclick={onnews}>{t('news.button')}</button>
           <button class="btn" onclick={onfeedback}>{t('settings.version.report')}</button>

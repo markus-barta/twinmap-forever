@@ -263,6 +263,7 @@ const STUB = `
   Settings = {
     RegisterCanvasLayoutCategory = function(panel, name) return { panel = panel, name = name } end,
     RegisterAddOnCategory = function(category) SETTINGS_CATEGORY = category end,
+    RegisterCanvasLayoutSubcategory = function(parent, panel, name) SETTINGS_SUBCATEGORY = { panel = panel, name = name, parent = parent } return SETTINGS_SUBCATEGORY end,
   }
   -- The game's own map pin: WAYPOINT is where it stands, TRACKED whether it is followed on screen.
   -- GAME.noPinMap: a map the game allows no pin on.
@@ -405,6 +406,8 @@ const STUB = `
     function f:Show() self.shown = true end
     function f:SetScale(scale) self.scale = scale end
     function f:SetText(text) self.text = text end
+    function f:SetChecked(on) self.checked = on end
+    function f:GetChecked() return self.checked end
     function f:CreateFontString()
       local s = setmetatable({}, Widget)
       function s:SetText(text) self.text = text end

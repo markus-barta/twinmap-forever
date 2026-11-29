@@ -195,7 +195,8 @@ export default {
 
   // The group about the app: its title is "Twinmap" and the version.
   version: {
-    updates: 'Updates itself when it starts. The addon updates through CurseForge.',
+    // Under the version: the app looks for a new version when it starts and, while open, every two hours.
+    updatesWhileOpen: 'Updates itself. A new version found while Twinmap is open is installed when you close it. The addon updates through CurseForge.',
     // Buttons side by side.
     report: 'Report a bug or an idea',
     firstRun: 'Go through the first steps again',

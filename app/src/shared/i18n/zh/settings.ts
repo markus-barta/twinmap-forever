@@ -135,7 +135,7 @@ export default {
   },
 
   version: {
-    updates: '启动时自动更新。插件通过CurseForge更新。',
+    updatesWhileOpen: '自动更新。Twinmap打开时发现的新版本会在关闭时安装。插件通过CurseForge更新。',
     // "Bug" in Latin letters, as the game (GS SEND_BUG 提交Bug, GS BUG_BUTTON Bug及建议).
     report: '提交Bug或建议',
     firstRun: '重新进行首次设置',

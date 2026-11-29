@@ -132,7 +132,7 @@ export default {
   },
 
   version: {
-    updates: '시작할 때 자동으로 업데이트됩니다. 애드온은 CurseForge를 통해 업데이트됩니다.',
+    updatesWhileOpen: '자동으로 업데이트됩니다. Twinmap이 열려 있는 동안 찾은 새 버전은 닫을 때 설치됩니다. 애드온은 CurseForge를 통해 업데이트됩니다.',
     report: '버그 또는 아이디어 제보',
     firstRun: '첫 단계 다시 진행',
   },

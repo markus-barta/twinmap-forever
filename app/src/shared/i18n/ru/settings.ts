@@ -135,7 +135,7 @@ export default {
 
   version: {
     // No "itself": "сама" or "сам" would give Twinmap a gender.
-    updates: 'Обновляется автоматически при запуске. Аддон обновляется через CurseForge.',
+    updatesWhileOpen: 'Обновляется автоматически. Новая версия, найденная, пока Twinmap открыт, устанавливается при его закрытии. Аддон обновляется через CurseForge.',
     report: 'Сообщить об ошибке или идее',
     firstRun: 'Пройти первые шаги заново',
   },

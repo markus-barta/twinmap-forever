@@ -17,6 +17,7 @@ local DEFAULTS = {
   cycles = 1,        -- times a block and its negative are shown
   base = 0,          -- a color channel that is off, of 255
   amp = 50,          -- how much brighter a channel that is on
+  altClick = true,   -- Alt and a left click on the game's map sets a pin (Marks.lua); false leaves it to other addons
   idle = "flat",     -- between blocks: "hide", "flat" (an even line), "repeat" (the last block again)
 }
 ns.DEFAULTS = DEFAULTS

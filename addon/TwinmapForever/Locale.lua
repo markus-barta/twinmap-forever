@@ -92,6 +92,16 @@ ns.texts = {
     ["options.idle.flat"] = "Even line",
     ["options.idle.repeat"] = "Repeat last block",
     ["options.idle.hint"] = "Trial. Repeat last block keeps the line busy all the time: the hardest case to hide, and the one to tune on.",
+    -- The addon's own settings page (Options.lua): a heading, the box for Alt and a left click on the game's world map (Marks.lua),
+    -- then the commands. options.command is one line of them: {command} is "/twinmap pause", {what} what it does.
+    ["options.map"] = "Game map",
+    ["options.altClick"] = "Alt and left click sets a Twinmap pin",
+    ["options.altClick.hint"] = "On the game's world map. Off: the click is left to other navigation addons.",
+    ["options.commands"] = "Commands",
+    ["options.command"] = "{command}: {what}",
+    ["options.commands.status"] = "the addon's version, and whether it hears from the app",
+    ["options.commands.pause"] = "pauses the strip, or turns it back on",
+    ["options.commands.skip"] = "moves the route on to its next stop",
     -- The camouflage trials, temporary: a label above each slider, options.row with the value and its unit.
     ["options.trials"] = "Camouflage trials (temporary)",
     ["options.trials.on"] = "Block shown",

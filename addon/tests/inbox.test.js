@@ -583,6 +583,9 @@ test('Alt and a click on the game\'s map sets a flag there: the strip tells the 
   assert.equal(addon.mapClick('LeftButton', 0.25, 0.5), false, 'a click alone is the map\'s own');
   addon.lua('GAME.alt = true');
   assert.equal(addon.mapClick('RightButton', 0.25, 0.5), false);
+  addon.lua('(...).db.altClick = false');
+  assert.equal(addon.mapClick('LeftButton', 0.25, 0.5), false, 'turned off in the settings, the click is left to other addons');
+  addon.lua('(...).db.altClick = true');
   assert.equal(addon.flags(), '');
   assert.equal(addon.mapClick('LeftButton', 0.25, 0.5), true);
   assert.equal(addon.flags(), 'Elwynn Forest 25.0, 50.0 250 300');

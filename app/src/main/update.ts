@@ -3,6 +3,10 @@
 // started: the player never opens an old Twinmap. With no network, or an answer that is slow to
 // come, the app opens as it is.
 //
+// While it stays open (for days, on a second screen) it looks again every few hours. A newer version
+// found then comes down quietly and is put in place when the app closes (electron-updater installs
+// it on quit, without starting it): the next time the player opens Twinmap, it is the new one.
+//
 // This app has to close for the new one to be put in its place, and its small window with it. So
 // the window says what comes next before it goes, the installer shows its own while it works, and
 // the new app, told by the installer that it was just put there, opens without looking again.
@@ -22,6 +26,7 @@ import { WINDOW } from '../shared/window'
 
 const ANSWER_WITHIN = 4000 // ms the look for a newer version may take before the app opens without it
 const READ_FOR = 1200 // ms the small window says the new version is being put in place, before this app closes
+const LOOK_EVERY = 2 * 60 * 60 * 1000 // ms between looks while the app stays open
 
 /** What the small window is told while the newer version comes down. */
 export type Updating = { version: string; percent: number; installing?: boolean }
@@ -32,10 +37,12 @@ export type Updating = { version: string; percent: number; installing?: boolean 
  * what came of the look, for the app's record.
  */
 export function updateFirst(open: () => void, say: (line: string) => void): void {
+  const updates = updatesItself() && app.isPackaged
   // Started by the installer after an update: it says so, and there is nothing newer to look for.
-  if (!updatesItself() || !app.isPackaged || process.argv.includes('--updated')) {
+  if (!updates || process.argv.includes('--updated')) {
     open()
     if (process.platform === 'darwin' && app.isPackaged) offerApplications(say)
+    if (updates) lookWhileOpen(say)
     return
   }
   let opened = false
@@ -46,6 +53,7 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
     opened = true
     open() // before the small window goes: closing the last window closes the app
     win?.destroy()
+    lookWhileOpen(say)
   }
   const late = setTimeout(() => {
     if (!opened) say('no answer in time')
@@ -102,6 +110,29 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
   } catch {
     go()
   }
+}
+
+/** Every few hours, a newer version brought down to be put in place when the app closes; one at most. */
+function lookWhileOpen(say: (line: string) => void): void {
+  autoUpdater.autoDownload = false
+  // An error with no one to hear it would stop the app: the look at the start has its own, or this one is the only one.
+  if (!autoUpdater.listenerCount('error')) autoUpdater.on('error', (e) => say(`failed, ${e.message.split('\n')[0]}`))
+  let fetched = false
+  setInterval(() => {
+    if (fetched) return
+    void autoUpdater
+      .checkForUpdates()
+      .then((found) => {
+        if (fetched || !found?.isUpdateAvailable) return
+        fetched = true
+        say(`found ${found.updateInfo.version} while open`)
+        return autoUpdater.downloadUpdate().then(
+          () => say(`${found.updateInfo.version} downloaded, put in place when the app closes`),
+          () => (fetched = false), // tried again at the next look
+        )
+      })
+      .catch(() => {}) // said by the error listener
+  }, LOOK_EVERY).unref()
 }
 
 /**
