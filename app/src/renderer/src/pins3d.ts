@@ -5,7 +5,7 @@
 // canvas, its lines and its rings are painted again on a canvas over the view. Each point is put on
 // the ground under it. Past the fog nothing shows; behind a hill, a little.
 import L from 'leaflet'
-import { YARDS_PER_UNIT } from '../../shared/inside'
+import { YARDS_PER_UNIT } from '../../shared/geo'
 import type { Arrow3d } from './arrow3d'
 import { COLOURS } from './look'
 import type { Terrain } from './terrain3d'

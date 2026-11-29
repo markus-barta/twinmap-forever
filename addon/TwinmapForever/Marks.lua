@@ -31,7 +31,7 @@ end
 local function Gone() return Kept("marksGone") end
 local function New() return Kept("marksNew") end
 
-local function InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
+local InRange = ns.InRange
 
 local function Mark(value)
   if type(value) == "table" and type(value.m) == "number" and InRange(value.x) and InRange(value.y) then

@@ -1,6 +1,7 @@
 // What the first run needs to know: where the game is, whether the addon is in it, whether Questie
 // is. Here the app only looks: the addon comes from CurseForge. What it writes next to the addon is in signal.ts.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { after, type SetupStatus } from '../shared/setup'
 import { ZOOMS } from '../shared/window'
@@ -89,7 +90,7 @@ export const newsSinceOf = (settings: Settings, version: string): string | null 
 
 export function writeSettings(file: string, settings: Settings): void {
   try {
-    writeFileSync(file, JSON.stringify(settings, null, 1))
+    writeAtomic(file, JSON.stringify(settings, null, 1))
   } catch {
     // the choice lasts this run only
   }

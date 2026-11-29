@@ -9,7 +9,7 @@ import { SURE, type Box } from '../shared/minimap'
 import type { InsideReport } from './minimap'
 import { encodePng } from './png'
 
-export const SAMPLES_TO = 'https://api.twinmap.app/sample'
+const SAMPLES_TO = 'https://api.twinmap.app/sample'
 const MOST = 100 // samples of a run: the server numbers them 0 to 99
 const MOST_FOUND = 50 // of them, where the place was found: the rest of the room is for where it was not
 const LARGEST = 200_000 // bytes of a picture the server takes
@@ -25,7 +25,7 @@ const ROOM = 40
 const COVERED_BEFORE = 5_000
 const SEND_EVERY = 700 // ms between two sends: the server takes a hundred a minute from an address
 
-export interface Sample {
+interface Sample {
   /** What is said of the picture, as the server wants it: its number in the run, the map, the zoom, and the place found with its likeness. */
   fields: Record<string, string>
   png: Buffer

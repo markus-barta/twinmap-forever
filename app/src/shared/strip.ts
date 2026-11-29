@@ -7,7 +7,7 @@
 /** The strip protocol this app speaks. The same number as PROTOCOL in the addon. 2 says nothing new on the strip: it tells an app from before the fonts carried everything to update itself. */
 export const PROTOCOL = 2
 /** The oldest it still reads: an addon not updated yet keeps its map. */
-export const OLDEST = 1
+const OLDEST = 1
 
 export interface Block {
   kind: 'block'

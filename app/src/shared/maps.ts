@@ -15,7 +15,7 @@ const NAME = 0, PARENT = 2, TYPE = 5
 const REGION = 2, UI_MAP = 4, ORDER = 5, WORLD = 6, AREA = 7
 
 /** How deep a map is: the whole world, a continent, or a zone (cities included). */
-export type MapLevel = 'world' | 'continent' | 'zone' | 'other'
+type MapLevel = 'world' | 'continent' | 'zone' | 'other'
 const LEVELS: Record<number, MapLevel> = { 1: 'world', 2: 'continent', 3: 'zone' }
 
 /** The two worlds the tiles come from: 0 is the Eastern Kingdoms ("azeroth"), 1 is Kalimdor. */

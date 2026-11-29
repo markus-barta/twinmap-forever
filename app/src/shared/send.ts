@@ -18,7 +18,7 @@ export function pinFrom(asked: unknown): Pin | null {
   if (typeof asked !== 'object' || !asked) return null
   const { m, x, y, name } = asked as Record<string, unknown>
   if (!Number.isInteger(m) || (m as number) <= 0 || !percent(x) || !percent(y) || typeof name !== 'string') return null
-  const plain = Array.from(name, (c) => (c < ' ' || c === '\x7f' ? ' ' : c === '|' ? '/' : c)).join('').trim().slice(0, NAME_MAX)
+  const plain = plainText(name, NAME_MAX)
   return { m: m as number, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, name: plain || t('app.send.pin') }
 }
 

@@ -4,9 +4,7 @@
 -- nothing is sent from here: what it shows is sent as it is (Questie.lua).
 local _, ns = ...
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Try, Num = ns.Try, ns.Num
 
 -- What an objective asks for, as QuestieDB groups them: a creature, an object, an item. 0: anything else.
 local KINDS = { monster = 1, object = 2, item = 3 }

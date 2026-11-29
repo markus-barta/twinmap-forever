@@ -6,7 +6,7 @@ import { PROFESSION_TRAINERS } from './profession-trainers'
 import type { Sheet } from './sheet'
 import { CLASS_IDS, type ProfessionRank, type TrainerRow } from './trainers'
 
-export interface VendorRow extends ShopRow {
+interface VendorRow extends ShopRow {
   bags: number
   bank: number
 }
@@ -25,7 +25,7 @@ export interface Group {
   rows: TrainerRow[]
 }
 
-export interface Grouped {
+interface Grouped {
   now: Group
   later: Group[]
   known: TrainerRow[]
@@ -76,7 +76,7 @@ export const forRace = (rows: TrainerRow[], race: string | undefined): TrainerRo
 /** The spells the sheet says are known. */
 export const knownSpells = (sheet: Sheet | undefined): Set<number> => new Set(Array.isArray(sheet?.pieces.spells) ? (sheet.pieces.spells as number[]) : [])
 
-export interface Craft {
+interface Craft {
   /** Skill now and the most the rank allows; 0 and 0 when the character does not have the profession. */
   skill: number
   most: number

@@ -5,7 +5,7 @@
 //   test:    node --test server/prices/prices.test.ts
 //   publish: npx wrangler@4 deploy                      (from this folder)
 //   secret:  npx wrangler@4 secret put ACTIONS_TOKEN
-export const WORKFLOW = 'https://api.github.com/repos/catubba/twinmap-forever/actions/workflows/prices.yml/dispatches'
+const WORKFLOW = 'https://api.github.com/repos/catubba/twinmap-forever/actions/workflows/prices.yml/dispatches'
 
 export default {
   async scheduled(_controller: unknown, env: { ACTIONS_TOKEN?: string }): Promise<void> {

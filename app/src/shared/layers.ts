@@ -50,8 +50,8 @@ export const LAYER_GROUPS = [
 ] as const
 
 export type LayerId = (typeof LAYER_GROUPS)[number]['layers'][number]['id']
-export type LayerChoices = Record<LayerId, boolean>
-export type GroupId = (typeof LAYER_GROUPS)[number]['id']
+type LayerChoices = Record<LayerId, boolean>
+type GroupId = (typeof LAYER_GROUPS)[number]['id']
 
 // The ids are kept in the player's choices: the names shown come from the English file and its languages.
 export const layerName = (id: LayerId): string => t(`map.layers.names.${id}`)

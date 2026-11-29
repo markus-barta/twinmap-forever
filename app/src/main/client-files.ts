@@ -20,7 +20,7 @@ import { inflateSync } from 'node:zlib'
 import { salsa20 } from '../shared/salsa20'
 
 /** World of Warcraft: Forever, as the game's own files call it. */
-export const PRODUCT = 'wowf'
+const PRODUCT = 'wowf'
 
 const KEY_NAMES_FILE = 1302851 // the game's table of the names of its keys
 const RECORD_HEADER = 30 // bytes before the BLTE container of a record
@@ -120,7 +120,7 @@ export function linuxGameInstallPaths(home = homedir()): string[] {
  * chunk is opened with the key keyOf gives for its name; with none it throws, or with skipHidden
  * it comes as zeros of its plain size.
  */
-export function decodeBlte(b: Buffer, skipHidden = false, keyOf: (keyName: string) => Buffer | null = () => null): Buffer {
+function decodeBlte(b: Buffer, skipHidden = false, keyOf: (keyName: string) => Buffer | null = () => null): Buffer {
   if (b.toString('latin1', 0, 4) !== 'BLTE') throw new Error('not a BLTE container')
   const chunk = (c: Buffer, plainSize?: number, index = 0): Buffer => {
     const mode = String.fromCharCode(c[0] ?? 0)
@@ -168,7 +168,7 @@ export function gameLocale(gameFolder: string): string | null {
 }
 
 /** The root's bit for each language of the game (its textLocale), as the archive marks a file written in it. */
-export const LOCALE_BITS: Record<string, number> = {
+const LOCALE_BITS: Record<string, number> = {
   enUS: 0x2, koKR: 0x4, frFR: 0x10, deDE: 0x20, zhCN: 0x40, esES: 0x80, zhTW: 0x100, enGB: 0x200, esMX: 0x1000, ruRU: 0x2000, ptBR: 0x4000,
 }
 

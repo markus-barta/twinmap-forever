@@ -13,21 +13,22 @@
 //                                         at a third of the size of a PNG.
 //   <folder>/<zoom>/<column>/<row>.png   the tiles of zoom 5 and below, each the four under it halved.
 // A picture the game stores some other way is kept as PNG tiles at zoom 7 and 6 instead.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { dirname, join as joinPath } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlp, decodeDxt, dxt1Of } from '../shared/blp'
-import { BLOCK_PIXELS, BLOCKS, minimapTiles, WORLDS } from '../shared/world'
+import { BLOCK_PIXELS, BLOCKS, minimapTiles } from '../shared/world'
 import { crop, double, halve, join } from '../shared/pixels'
 import { groundAsked, groundBlock, groundList, groundPile, groundPlace } from './ground'
 import { encodePng } from './png'
 
 export const TILE = 256
-export const MAX_ZOOM = 7
+const MAX_ZOOM = 7
 const MARKER = 'done.json'
 const FORMAT = 2 // of the folder: 1 kept every tile as a PNG
 
-export interface ConvertResult {
+interface ConvertResult {
   /** False when the folder was already complete and nothing was read. */
   converted: boolean
   /** Tiles the map can show from the folder, all levels. */
@@ -122,8 +123,7 @@ export function keep(file: string, bytes: () => Buffer): void {
   if (existsSync(file)) return
   mkdirSync(dirname(file), { recursive: true })
   // Under another name first: a file is either whole or not there.
-  writeFileSync(file + '.part', bytes())
-  renameSync(file + '.part', file)
+  writeAtomic(file, bytes())
 }
 
 /**

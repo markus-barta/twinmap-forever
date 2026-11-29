@@ -5,7 +5,7 @@ import type { Continent, GameMap } from './maps'
 import { pinFrom, type Pin } from './send'
 import { t } from './i18n'
 
-export interface Leg {
+interface Leg {
   /** As Shortest Path names it: "walk", "passage", "tram", "flight", "boat"... */
   mode: string
   /** The words of its tracker: "Walk to Deeprun Tram". */

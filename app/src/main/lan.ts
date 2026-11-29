@@ -68,7 +68,7 @@ export interface Served {
   bytes?: Uint8Array
 }
 
-export interface LanAsks {
+interface LanAsks {
   /** The code a device must show: in the address the first time, kept by its browser after. */
   code: string
   /** The folder of the built page. */

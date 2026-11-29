@@ -17,8 +17,6 @@ local NEAR = 30       -- yards from the point at which the arrow turns gold
 local TURN = 0.05     -- seconds between two turns of the arrow
 local MINI = 0.1      -- seconds between two looks at the minimap
 local MINI_SIZE = 0.7 -- a flag on the minimap, next to one on the map
--- Yards across the minimap at each zoom, outdoors, where the game does not tell its radius.
-local ACROSS = { 466.67, 400, 333.33, 266.67, 200, 133.33 }
 local IVORY = { 0.953, 0.918, 0.851 }
 local GOLD = { 1, 0.82, 0 }
 local GREY = { 0.62, 0.62, 0.62 }
@@ -32,7 +30,17 @@ local targets = {} -- "route", "pin" -> { m, x, y (0 to 1), name }
 local arrow, minis = nil, {}
 local atan2 = math.atan2 or math.atan
 
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Num = ns.Num
+
+-- Yards across the minimap at each zoom, outdoors, where the game does not tell its radius.
+local ACROSS = { 466.67, 400, 333.33, 266.67, 200, 133.33 }
+-- The minimap as it shows now: yards from its middle to its edge, whether it turns with the character, and half its
+-- width in points. The flags here and the line of the trip (Trip.lua) are drawn on it.
+function ns.MinimapView()
+  local radius = C_Minimap and C_Minimap.GetViewRadius and Num(C_Minimap.GetViewRadius())
+  if not radius or radius <= 0 then radius = (ACROSS[(Num(Minimap:GetZoom()) or 0) + 1] or ACROSS[1]) / 2 end
+  return radius, GetCVar and GetCVar("rotateMinimap") == "1", Minimap:GetWidth() / 2
+end
 
 -- The point followed: the stop of the route comes first.
 function ns.Target() return targets.route or targets.pin end
@@ -228,11 +236,8 @@ local function Minis()
   local n = 0
   local here, myNorth, myWest, facing = Here()
   if Minimap and Minimap.GetWidth and myNorth then
-    local radius = C_Minimap and C_Minimap.GetViewRadius and Num(C_Minimap.GetViewRadius())
-    if not radius or radius <= 0 then radius = (ACROSS[(Num(Minimap:GetZoom()) or 0) + 1] or ACROSS[1]) / 2 end
-    local turns = GetCVar and GetCVar("rotateMinimap") == "1"
+    local radius, turns, half = ns.MinimapView()
     local cos, sin = turns and math.cos(facing) or 1, turns and math.sin(facing) or 0
-    local half = Minimap:GetWidth() / 2
     ns.EachMark(function(mark, followed)
       local continent, north, west = ns.WorldOf(mark)
       if not north or continent ~= here then return end

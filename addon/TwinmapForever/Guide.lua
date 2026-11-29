@@ -30,8 +30,7 @@ local GUIDES_EVERY = 120
 local sources = {}
 function ns.GuideSource(s) sources[#sources + 1] = s end
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
+local Try = ns.Try
 
 -- A text as the game would show it, without its codes: pictures |T..|t, colours |c........ and |r, links |H..|h and
 -- |h, the brackets of a link. Plain words reach the app.

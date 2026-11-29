@@ -19,11 +19,7 @@ local SAY_EVERY = 3
 local SAY_INSIDE, SAY_AGAIN = 1.5, 5
 local FRESH = 8 -- seconds a place told by a companion is believed over the one the game gives
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
-local function Str(v) if type(v) == "string" and not IsSecret(v) then return v end end
+local Try, IsSecret, Num, Str = ns.Try, ns.IsSecret, ns.Num, ns.Str
 local ROLES = { TANK = "T", HEALER = "H", DAMAGER = "D" }
 local function Percent(v) return math.floor(v * 10000 + 0.5) / 100 end
 
@@ -50,7 +46,6 @@ local had = false -- the app holds companions: it is to be told when there are n
 -- ponytail: an app closed inside a dungeon leaves its last place here, told until the way out. A
 -- time in the part, checked here, if that shows.
 local here
-ns.receivers = ns.receivers or {} -- Inbox.lua, which calls them, is loaded after this file
 ns.receivers.here = function(value)
   here = type(value) == "table" and Num(value.i) and Num(value.x) and Num(value.y) and value or nil
 end

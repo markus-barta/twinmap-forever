@@ -4,7 +4,7 @@
 // time the window is open. Retake asks for a new one all the same.
 
 /** Where the model is: pixels of the game's window from its top left, and whose it is. */
-export interface ModelBox {
+interface ModelBox {
   key: string
   x: number
   y: number
@@ -13,7 +13,7 @@ export interface ModelBox {
 }
 
 /** A picture kept: when it was taken, and what was worn then (wornKey). */
-export interface Portrait {
+interface Portrait {
   at: number
   gear: string
 }

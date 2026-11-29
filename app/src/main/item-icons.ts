@@ -12,7 +12,7 @@ import { readTable } from '../shared/wdc5'
 import type { ClientFiles } from './client-files'
 import { encodePng } from './png'
 
-export const ITEMS_FOLDER = 'items', PICTURES_FOLDER = 'pictures'
+const ITEMS_FOLDER = 'items', PICTURES_FOLDER = 'pictures'
 const ITEM_FILE = 841626, ITEM_ICON = 7 // the table of the items, and its column with the number of the picture (icons.ts)
 const LOOKS_FILE = 982457, LOOK_ITEM = 1, LOOK_ORDER = 2, LOOK_APPEARANCE = 3 // ItemModifiedAppearance: item, which of its looks, appearance
 const APPEARANCES_FILE = 982462, APPEARANCE_ICON = 2 // ItemAppearance: the picture of each appearance
@@ -24,9 +24,6 @@ export const itemIconFile = (folder: string, item: number): string => join(folde
 const noneFile = (folder: string, item: number): string => join(folder, ITEMS_FOLDER, `${item}.none`)
 
 const markedNone = (folder: string, item: number): boolean => existsSync(noneFile(folder, item)) && statSync(noneFile(folder, item)).size > 0
-
-/** Whether the picture of an item was already looked for: made, or known to be missing. */
-export const itemIconLooked = (folder: string, item: number): boolean => existsSync(itemIconFile(folder, item)) || markedNone(folder, item)
 
 /** The number of each item's picture: from Item, else from its first look. A table the game does not have adds nothing. */
 function picturesOf(files: ClientFiles): Map<number, number> {

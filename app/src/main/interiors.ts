@@ -18,11 +18,12 @@
 //   i<map>/...         the ground of a dungeon or raid that has one, as tiles.ts keeps a continent
 //   interiors.json     for each map its pieces (which picture, where, how large, how turned, how
 //                      high) and the names of its bosses, as the game's table of encounters has them
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { dxt1Picture } from '../shared/blp'
-import type { Interiors, Piece } from '../shared/inside'
+import { ROOM_PIXELS_PER_YARD as PIXELS_PER_YARD, type Interiors, type Piece } from '../shared/inside'
 import type { Table } from '../shared/wdc5'
 import { BLOCK_YARDS, BLOCKS, minimapTiles, WORLDS } from '../shared/world'
 import { EncryptedFileError } from './client-files'
@@ -41,7 +42,6 @@ const ROOM = 0, ACROSS = 1, UP = 2, PICTURE = 3
 const BOSS = 0, BOSS_MAP = 2, DIFFICULTY = 3, ORDER = 4
 const KINDS: Record<number, 'dungeon' | 'raid'> = { 1: 'dungeon', 2: 'raid' }
 
-const PIXELS_PER_YARD = 2
 const PIECE_YARDS = 128 // what a piece of a large room covers
 
 // The table numbers the rooms as a building had them when its pictures were made. One building has
@@ -51,8 +51,8 @@ const RENUMBERED: Record<number, (room: number) => number | undefined> = {
   21107: (room) => (room >= 39 ? room - 7 : room >= 32 ? undefined : room), // Stratholme: seven rooms gone
 }
 
-export interface MapEntry { id: number; name: string; kind: 'world' | 'dungeon' | 'raid'; worldFile: number; bosses: string[] }
-export interface RoomPicture { room: number; across: number; up: number; file: number }
+interface MapEntry { id: number; name: string; kind: 'world' | 'dungeon' | 'raid'; worldFile: number; bosses: string[] }
+interface RoomPicture { room: number; across: number; up: number; file: number }
 /** A building standing in a map. u, v: yards from the top left of the square of 64 x 64 blocks (u east, v south). */
 export interface Placed { file: number; u: number; v: number; height: number; turn: number; scale: number }
 export interface Building { number: number; rooms: { min: number[]; max: number[] }[] }
@@ -337,7 +337,6 @@ export function convertInteriors(
   // Under another name first: the list is either whole or not there.
   const file = join(folder, INTERIORS_FILE)
   mkdirSync(folder, { recursive: true })
-  writeFileSync(file + '.part', JSON.stringify(out))
-  renameSync(file + '.part', file)
+  writeAtomic(file, JSON.stringify(out))
   return out
 }

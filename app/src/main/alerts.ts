@@ -2,7 +2,8 @@
 // to, and checked against every new listing the app fetches (main/prices.ts). A met alert is told to
 // the window and, when asked, to the game: a part "alert" and its name, which the addon says in chat
 // to that character only (Alerts.lua). Only while the app is open: nothing checks with it closed.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { alertAfter, alertFrom, type Alert, type Listing } from '../shared/ah'
 
 /** What the game is told of a met alert. */
@@ -19,8 +20,7 @@ export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send:
   const keep = (next: Alert[]): void => {
     alerts = next
     try {
-      writeFileSync(`${file}.new`, JSON.stringify(alerts))
-      renameSync(`${file}.new`, file)
+      writeAtomic(file, JSON.stringify(alerts))
     } catch {
       // kept for this run only
     }

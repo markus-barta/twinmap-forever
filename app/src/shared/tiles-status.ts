@@ -17,7 +17,7 @@ export type TilesStatus =
   | { state: 'ready'; folder: string; version: string; tiles: number; missing: number; seconds: number; converted: boolean; interiors?: InteriorsStatus; parchment?: Record<string, number[]> }
   | { state: 'failed'; message: string }
 
-export interface InteriorsStatus {
+interface InteriorsStatus {
   /** Maps with something inside: the two continents, dungeons, raids. */
   maps: number
   /** Pictures of rooms laid on them. */

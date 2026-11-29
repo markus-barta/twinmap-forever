@@ -1,14 +1,14 @@
 // The statistics of a character, as the game's character window words them (Sheet.lua, piece "stats"):
 // its categories in its order, each with its lines. The app shows them as they come and works nothing out.
 
-export interface StatLine {
+interface StatLine {
   label: string
   value: string
   /** The colour the game gives the value, "#rrggbb": green for one raised by what is worn or by a spell. */
   color?: string
 }
 
-export interface StatGroup {
+interface StatGroup {
   name: string
   lines: StatLine[]
 }

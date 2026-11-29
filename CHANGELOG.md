@@ -2,6 +2,23 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.3.0 - 2026-11-29
+
+### Changed
+
+- **A lighter Twinmap.** The map follows your character at full speed in 2D, and in 3D it runs about six times faster while you walk. A 3D view left still leaves your PC almost idle. While the game is on the character screen, minimized, paused or closed, Twinmap does next to nothing.
+- **A lighter addon.** The addon writes your character's sheet only when it changes, and redraws the journey line, its arrow and the flags on the minimap only when they move. Messages from Twinmap are read a little at a time, so they never hold up a frame of the game.
+- **Into a dungeon without a pause.** Entering a dungeon or a raid no longer freezes Twinmap for up to two seconds, and going back into the last one costs nothing. Twinmap also gives back the memory it used to keep after showing an item's picture.
+
+### Fixed
+
+- **The arrow in Blackwing Lair and the Caverns of Time.** Twinmap finds your place from the minimap there again.
+- **Vendors on the other continent.** A vendor or a trainer found with the search on the other continent opens its panel again.
+- **Changing language.** The notes of the search and the names of quests switch to the new language at once, without restarting Twinmap.
+- **Shortest Path, with the game started later.** When Twinmap is open before the game, ways on foot use the walking grid of the Shortest Path you have installed, not the one Twinmap ships.
+- **Feedback with a long log.** A message sent with a long log is delivered, instead of "could not be delivered".
+- **A rare freeze in the game.** The addon can no longer hang the game when the game reports a window only a few pixels wide.
+
 ## 1.2.0 - 2026-11-29
 
 ### New

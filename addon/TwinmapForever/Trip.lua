@@ -22,7 +22,6 @@ local DASH, PERIOD = 6, 12 -- points of the interface: a dash, and a dash with i
 local CORE, EDGE = 3, 5    -- how thick the line is, and its dark edge under it
 local MAP_DASHES, MINI_DASHES = 2048, 300 -- two lines each: 4,096 on the map, 600 on the minimap
 local MINI_GAP = 8 -- points left empty around the character's arrow on the minimap
-local ACROSS = { 466.67, 400, 333.33, 266.67, 200, 133.33 } -- same as Arrow.lua
 -- The colours of the app's legs (look.ts): a walk in gold, a flight, a ship, a zeppelin. Other legs are not drawn: the
 -- tram runs under the ground, a lift goes up, a portal and the hearthstone jump.
 local COLOURS = { walk = { 1, 0.82, 0 }, flight = { 0.2, 1, 0.349 }, boat = { 0, 0.749, 1 }, zeppelin = { 1, 0.349, 0.102 } }
@@ -36,7 +35,7 @@ local frozen = false
 local mapFrame, miniFrame, mapDashes, miniDashes, mapKey, miniKey = nil, nil, {}, {}, nil, nil
 local mapDrawn = false -- some dash of the trip is on the world map
 
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Num = ns.Num
 
 local VALUE = {}
 for i = 1, #LETTERS do VALUE[LETTERS:byte(i)] = i - 1 end
@@ -422,11 +421,8 @@ local function DrawMini()
   if not on and miniKey == "off" then return end -- nothing drawn, nothing to draw
   local c, north, west = Here()
   local facing = GetPlayerFacing and Num(GetPlayerFacing())
-  local radius = C_Minimap and C_Minimap.GetViewRadius and Num(C_Minimap.GetViewRadius())
-  if not radius or radius <= 0 then radius = (ACROSS[(Num(Minimap:GetZoom()) or 0) + 1] or ACROSS[1]) / 2 end
-  local turns = GetCVar and GetCVar("rotateMinimap") == "1"
+  local radius, turns, half = ns.MinimapView() -- Arrow.lua
   local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
-  local half = Minimap:GetWidth() / 2
   on = on and north and facing and true or false
   local key = on and ("%.1f %.1f %.2f %s %s %s %s %d"):format(north, west, turns and facing or 0, radius, half, tostring(square), tostring(c), version) or "off"
   if key == miniKey then return end

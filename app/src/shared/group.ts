@@ -18,7 +18,7 @@ export interface Companion {
 }
 
 /** What a companion does in the group, where the group gave roles: tank, healer, damage. */
-export type Role = 'T' | 'H' | 'D'
+type Role = 'T' | 'H' | 'D'
 
 /** The colours of companions whose class the game did not tell: none is the gold of the character's own arrow. */
 export const COMPANION_COLOURS = ['#4cc9f0', '#ff6b9d', '#7ae582', '#ff9f43', '#b388ff'] as const

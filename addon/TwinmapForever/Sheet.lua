@@ -52,10 +52,7 @@ if BANK_CONTAINER and BANK_CONTAINER ~= KEYRING_CONTAINER then BANK[1] = BANK_CO
 for bag = WORN_BAGS + 1, WORN_BAGS + BANK_BAGS do BANK[#BANK + 1] = bag end
 local WORN = 19 -- equipment slots, head to tabard
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
+local Ok, Try, IsSecret, Num = ns.Ok, ns.Try, ns.IsSecret, ns.Num
 local function Str(v) if type(v) == "string" and not IsSecret(v) and v ~= "" then return v end end
 
 -- On Forever a character has a name and a surname, in the two values the game gives.
@@ -642,7 +639,6 @@ local function Update(s)
 end
 
 -- The app's word: { [key] = { code, rev } }, what it holds of each character's sheet.
-ns.receivers = ns.receivers or {} -- Inbox.lua, which calls them, is loaded after this file
 -- heard: an app told it in this session of the interface, not only the word saved from an earlier one.
 local told, heard = {}, false
 ns.receivers.sheet = function(value, _, again)

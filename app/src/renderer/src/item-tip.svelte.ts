@@ -5,7 +5,7 @@
 import type { TipLine, Tips } from '../../shared/tips'
 import { frame } from './frame.svelte'
 
-export interface Hovered {
+interface Hovered {
   item: number
   /** The key the sheet carries for an item with a suffix or an enchant. */
   key?: string
@@ -21,7 +21,7 @@ export const kept = $state<{ tips: Tips }>({ tips: {} })
 /** The item last chosen, and how many times one was: the auction takes each new one once. */
 export const chosen = $state<{ item: number; key?: string; n: number }>({ item: 0, n: 0 })
 /** Whether a click on an item shows its page: the open workspace has the Item panel or the auction's search. */
-export const choosable = (): boolean => !frame.missing.includes('item') || !frame.missing.includes('search')
+const choosable = (): boolean => !frame.missing.includes('item') || !frame.missing.includes('search')
 window.twinmap.onTips((tips) => (kept.tips = tips))
 
 export function itemTip(node: HTMLElement, given: Omit<Hovered, 'box'>): { update: (p: Omit<Hovered, 'box'>) => void; destroy: () => void } {

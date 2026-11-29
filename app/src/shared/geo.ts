@@ -7,8 +7,13 @@ import type { Rect } from './maps'
 import { BLOCK_YARDS, BLOCKS } from './world'
 
 export const UNITS_PER_BLOCK = 256 / BLOCKS
+/** Yards in a unit of the map the window draws (a pixel of zoom 0). */
+export const YARDS_PER_UNIT = BLOCK_YARDS / UNITS_PER_BLOCK
 
 export interface Point { x: number; y: number }
+
+/** The very same point, but for rounding. */
+export const samePoint = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 
 /** World yards (x north, y west) to map units. */
 export function unitsOfWorld(x: number, y: number): Point {

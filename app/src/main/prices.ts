@@ -3,7 +3,8 @@
 // disk so they show without the network. Only the listing of one house is fetched, never anything
 // about the player. Their history for the chart (M18-F9) only when the window asks for it: the last
 // 24 hours once a snapshot, a past day once. Files older than KEEP_DAYS are taken away at the start.
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { chartDays, dayFrom, historyOf, hoursFrom, KEEP_DAYS, listingFrom, nextPrices, PRICES_URL, withListing, type DayFile, type History, type HoursFile, type PricesTold } from '../shared/ah'
 import { t } from '../shared/i18n'
@@ -48,8 +49,7 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
         if (mine !== asking) return
         if (!listing || listing.house !== house) throw new Error(t('auction.errors.notPrices'))
         try {
-          writeFileSync(`${file}.new`, text)
-          renameSync(`${file}.new`, file)
+          writeAtomic(file, text)
           const etag = answer.headers.get('etag')
           if (etag) writeFileSync(`${file}.tag`, etag)
         } catch {
@@ -91,8 +91,7 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
         const text = answer.ok ? await answer.text() : JSON.stringify(none)
         files.set(name, { data: JSON.parse(text) as unknown, at: now() })
         try {
-          writeFileSync(join(folder, `${name}.new`), text)
-          renameSync(join(folder, `${name}.new`), join(folder, name))
+          writeAtomic(join(folder, name), text)
         } catch {
           // kept for this run only
         }

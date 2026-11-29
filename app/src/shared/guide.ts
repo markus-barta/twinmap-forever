@@ -20,18 +20,18 @@ const KINDS: readonly string[] = ['accept', 'turnin', 'kill', 'collect', 'use', 
 /** A place: the game's number of a zone map, and percent of it. */
 export type GuidePlace = { m: number; x: number; y: number }
 
-export type GuideLine = { kind: LineKind; text: string; quest?: number; done: boolean; count?: [number, number] }
+type GuideLine = { kind: LineKind; text: string; quest?: number; done: boolean; count?: [number, number] }
 
 /** done and skipped behind, current, next ahead; later: a step that is not for now (a level to reach, a choice not made). */
-export type StepState = 'done' | 'skipped' | 'current' | 'next' | 'later'
+type StepState = 'done' | 'skipped' | 'current' | 'next' | 'later'
 
 export type GuideStep = { n: number; title: string; note?: string; why?: string; state: StepState; lines: GuideLine[]; at?: GuidePlace }
 
 /** The commands an addon may have, in the order of the panel's buttons; goto is a click on a step, guide the choice. */
-export const COMMANDS = ['prev', 'skip', 'unskip', 'complete', 'next', 'goto', 'guide'] as const
-export type GuideCommand = (typeof COMMANDS)[number]
+const COMMANDS = ['prev', 'skip', 'unskip', 'complete', 'next', 'goto', 'guide'] as const
+type GuideCommand = (typeof COMMANDS)[number]
 
-export type GuideChoice = { id: string; title: string; group?: string; lo?: number; hi?: number }
+type GuideChoice = { id: string; title: string; group?: string; lo?: number; hi?: number }
 
 export type GuideTarget = GuidePlace & { label?: string; kind?: LineKind; quest?: number }
 

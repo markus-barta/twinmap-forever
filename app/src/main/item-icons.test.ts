@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { gameFolderFrom, openClientFiles, registryInstallPath, type ClientFiles } from './client-files'
-import { gamePictures, itemIconFile, itemIconLooked, itemIcons } from './item-icons'
+import { gamePictures, itemIconFile, itemIcons } from './item-icons'
 import { servedFile } from './tiles'
 
 const real = gameFolderFrom([registryInstallPath()])
@@ -31,7 +31,6 @@ test.skipIf(!real)('the real game gives the pictures of items once; then they co
     expect(readFileSync(itemIconFile(folder, item)).subarray(0, 4).toString('hex')).toBe(PNG)
   }
   expect(make(1)).toBe(false) // no such item
-  expect(itemIconLooked(folder, 1)).toBe(true)
 
   // Another run of the app: what was made and what is missing are known without opening the game.
   const again = itemIcons(() => {

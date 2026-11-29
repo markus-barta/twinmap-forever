@@ -35,9 +35,9 @@ const ROOT = 2
 /** Vertices a side of every node. */
 const N = 65
 /** Vertical field of view, in degrees. */
-export const FOV = 45
+const FOV = 45
 /** How far the view tilts from straight down. */
-export const MAX_TILT = (70 * Math.PI) / 180
+const MAX_TILT = (70 * Math.PI) / 180
 /** A node splits when a pixel of its picture (a square of its grid, a quarter of it at a block) would be wider than this many pixels on screen. */
 const SHARPNESS = 1.5
 /** Nodes and pictures kept on the graphics card beyond the ones on show. */

@@ -18,7 +18,7 @@ import { keep } from './tiles'
 
 const MARKER = 'done.json'
 /** How far from FLAT a slope goes: the middle of the three the user was shown, chosen on 16 November 2026, balanced the same day. */
-export const RELIEF_STRENGTH = 1
+const RELIEF_STRENGTH = 1
 /**
  * The look of the relief. Change it whenever the shade is drawn otherwise (light, strength): a folder
  * made with another is made again at the next start, its relief and not its heights. 1 was never

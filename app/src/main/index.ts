@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -140,6 +141,25 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
   return { status: () => status, item, settled, stop }
 }
 
+// Askings of a worker thread, each waiting under its number for the answer that carries it.
+function numbered<E>(): { add: (waiting: E) => number; take: (id: number) => E | undefined; drain: () => E[] } {
+  const waiting = new Map<number, E>()
+  let last = 0
+  return {
+    add: (e) => (waiting.set(++last, e), last),
+    take: (id) => {
+      const e = waiting.get(id)
+      waiting.delete(id)
+      return e
+    },
+    drain: () => {
+      const all = [...waiting.values()]
+      waiting.clear()
+      return all
+    },
+  }
+}
+
 // The quests on the map: the player's QuestieDB is opened once, and asked for the pins of what
 // Questie shows each time the addon tells something new. tell: called with every answer.
 function startQuests(
@@ -151,27 +171,22 @@ function startQuests(
   if (!gameFolder) return { show: () => {}, search: () => Promise.resolve([]), sources: () => Promise.resolve(NONE), placed: ALL, stop: () => {} }
   const worker = startQuestieWorker({ workerData: { gameFolder, lang: langNow() } })
   // A search waits for the answer that carries its number.
-  const asked = new Map<number, (found: Found[]) => void>(), askedSources = new Map<number, (sources: ItemSources) => void>(), askedPlaced = new Map<number, { answer: (placed: boolean[]) => void; fail: (why: Error) => void }>()
+  const asked = numbered<(found: Found[]) => void>(), askedSources = numbered<(sources: ItemSources) => void>(), askedPlaced = numbered<{ answer: (placed: boolean[]) => void; fail: (why: Error) => void }>()
   let dead = false
-  let searches = 0
   const post = (message: Asked): void => worker.postMessage(message)
   worker.on('message', (told: QuestsStatus | Answer | Sources | Placed) => {
-    if ('placed' in told) return void (askedPlaced.get(told.id)?.answer(told.placed), askedPlaced.delete(told.id))
-    if ('sources' in told) return void (askedSources.get(told.id)?.(told.sources), askedSources.delete(told.id))
+    if ('placed' in told) return void askedPlaced.take(told.id)?.answer(told.placed)
+    if ('sources' in told) return void askedSources.take(told.id)?.(told.sources)
     if (!('found' in told)) return tell(told)
-    asked.get(told.id)?.(told.found)
-    asked.delete(told.id)
+    asked.take(told.id)?.(told.found)
   })
   // The thread gone, stopped or fallen over: what was asked of it is answered with nothing found.
   const gone = (): void => {
-    for (const answer of asked.values()) answer([])
-    for (const answer of askedSources.values()) answer(NONE)
+    for (const answer of asked.drain()) answer([])
+    for (const answer of askedSources.drain()) answer(NONE)
     // What QuestieDB has cannot be told: the sessions wait in the game's file for the app to open again.
     dead = true
-    for (const { fail } of askedPlaced.values()) fail(new Error('QuestieDB could not be read'))
-    askedPlaced.clear()
-    asked.clear()
-    askedSources.clear()
+    for (const { fail } of askedPlaced.drain()) fail(new Error('QuestieDB could not be read'))
   }
   worker.on('error', (e) => {
     fault(`quests: worker stopped: ${describe(e)}`)
@@ -188,21 +203,12 @@ function startQuests(
       const own = section ? null : logFrom(log)
       post(own ? { log: own } : { shown: shownFrom(section) })
     },
-    search: (typed) =>
-      new Promise((answer) => {
-        asked.set(++searches, answer)
-        post({ search: typed, id: searches })
-      }),
-    sources: (item) =>
-      new Promise((answer) => {
-        askedSources.set(++searches, answer)
-        post({ sources: item, id: searches })
-      }),
+    search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
+    sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
     placed: (asks, maps) =>
       new Promise((answer, fail) => {
         if (dead) return fail(new Error('QuestieDB could not be read'))
-        askedPlaced.set(++searches, { answer, fail })
-        post({ placed: asks, id: searches, maps })
+        post({ placed: asks, id: askedPlaced.add({ answer, fail }), maps })
       }),
     stop: () => {
       void worker.terminate()
@@ -214,26 +220,18 @@ function startQuests(
 // The ways on foot: found on a thread of its own, each asking answered under its number.
 function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
   const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
-  const asked = new Map<number, (path: WalkPath | Far | Floors | PlanLeg[]) => void>()
-  let asks = 0
-  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => {
-    asked.get(told.id)?.(told.path)
-    asked.delete(told.id)
-  })
+  const asked = numbered<(path: WalkPath | Far | Floors | PlanLeg[]) => void>()
+  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => asked.take(told.id)?.(told.path))
   // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
   const gone = (): void => {
-    for (const answer of asked.values()) answer(null)
-    asked.clear()
+    for (const answer of asked.drain()) answer(null)
   }
   worker.on('error', (e) => {
     fault(`walk: worker stopped: ${describe(e)}`)
     gone()
   })
   const ask = <T extends WalkPath | Far | Floors | PlanLeg[]>(what: WalkAsk | FarAsk | TrackAsk | PlanWork): Promise<T | null> =>
-    new Promise((answer) => {
-      asked.set(++asks, answer as (path: WalkPath | Far | Floors | PlanLeg[]) => void)
-      worker.postMessage({ id: asks, ask: what })
-    })
+    new Promise((answer) => worker.postMessage({ id: asked.add(answer as (path: WalkPath | Far | Floors | PlanLeg[]) => void), ask: what }))
   return {
     find: (what) => ask<WalkPath>(what),
     far: async (what) => (await ask<Far>(what)) ?? what.to.map(() => null),
@@ -295,9 +293,23 @@ function macButtons(win: BrowserWindow): void {
       shown = want
     }
   }
-  const timer = setInterval(check, 100)
-  win.on('closed', () => clearInterval(timer))
-  check()
+  // Polled only while the window can be seen: hidden or in the Dock, nothing to show.
+  let timer: ReturnType<typeof setInterval> | undefined
+  const rest = (): void => {
+    clearInterval(timer)
+    timer = undefined
+  }
+  const watch = (): void => {
+    rest()
+    timer = setInterval(check, 100)
+    check()
+  }
+  win.on('hide', rest)
+  win.on('minimize', rest)
+  win.on('show', watch)
+  win.on('restore', watch)
+  win.on('closed', rest)
+  watch()
 }
 
 function createWindow(): void {
@@ -543,8 +555,7 @@ function createWindow(): void {
     if (JSON.stringify(now) === JSON.stringify(kept)) return
     kept = now
     try {
-      writeFileSync(`${keptFile}.new`, JSON.stringify(kept))
-      renameSync(`${keptFile}.new`, keptFile)
+      writeAtomic(keptFile, JSON.stringify(kept))
     } catch {
       // kept for this run only
     }
@@ -705,8 +716,7 @@ function createWindow(): void {
   win.webContents.on('did-finish-load', tellSheets)
   const writeSheets = (): void => {
     try {
-      writeFileSync(`${sheetsFile}.new`, JSON.stringify(sheets))
-      renameSync(`${sheetsFile}.new`, sheetsFile)
+      writeAtomic(sheetsFile, JSON.stringify(sheets))
     } catch {
       // kept for this run only: the addon is told all the same, and sends again what is lost when the app opens next
     }
@@ -731,8 +741,7 @@ function createWindow(): void {
     if (!Object.keys(news).some((key) => JSON.stringify(tips[key]) !== JSON.stringify(news[key]))) return
     tips = { ...tips, ...news }
     try {
-      writeFileSync(`${tipsFile}.new`, JSON.stringify(tips))
-      renameSync(`${tipsFile}.new`, tipsFile)
+      writeAtomic(tipsFile, JSON.stringify(tips))
     } catch {
       // kept for this run only
     }
@@ -797,8 +806,7 @@ function createWindow(): void {
   const keepPortraits = (now: Portraits): void => {
     portraits = now
     try {
-      writeFileSync(`${portraitsFile}.new`, JSON.stringify(portraits))
-      renameSync(`${portraitsFile}.new`, portraitsFile)
+      writeAtomic(portraitsFile, JSON.stringify(portraits))
     } catch {
       // kept for this run only
     }

@@ -5,10 +5,7 @@
 -- Without Questie nothing is sent from here: the game's own log is (Quests.lua).
 local _, ns = ...
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
+local Try, Num = ns.Try, ns.Num
 
 -- How Questie calls an icon, and the list it goes in here: a quest to take, one to hand in,
 -- anything else is something still to find or to do.

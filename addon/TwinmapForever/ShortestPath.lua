@@ -10,7 +10,7 @@ local _, ns = ...
 local LEGS = 12 -- legs told at most: a journey across the world has fewer
 local TEXT = 60 -- bytes of a leg's text, and of the goal's name
 
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Num = ns.Num
 -- Cut at TEXT bytes, but never inside a letter: a letter cut in half makes the whole block unreadable to the app.
 local function Str(v)
   if type(v) ~= "string" or (issecretvalue and issecretvalue(v)) then return end

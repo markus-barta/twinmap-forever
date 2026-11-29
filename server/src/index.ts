@@ -39,7 +39,7 @@ interface Limit {
   limit(options: { key: string }): Promise<{ success: boolean }>
 }
 /** What is used of an R2 bucket. */
-export interface Bucket {
+interface Bucket {
   get(key: string): Promise<{ text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>; customMetadata?: Record<string, string> } | null>
   head(key: string): Promise<unknown | null>
   list(options: { prefix?: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string; size: number }[]; truncated: boolean; cursor?: string }>
@@ -98,7 +98,7 @@ interface Counts {
  * or a part that cannot be read switches that part off for everyone: a slip of the hand while
  * closing must not leave it open. Read again once a minute at the most (FRESH): a change holds within a minute.
  */
-export interface Rules {
+interface Rules {
   off?: unknown
   maps?: unknown
   app?: unknown
@@ -239,6 +239,11 @@ export function sampleFor(said: URLSearchParams, bytes: Uint8Array): { key: stri
 }
 
 const SAID = ['app', 'build', 'locale'] as const // what the app says of the game a session comes from
+/** What the address says of the app and the game, the names of SAID and nothing else; null for anything else. */
+function saidFrom(said: URLSearchParams): Record<string, string> | null {
+  const fields = Object.fromEntries(said)
+  return [...said.keys()].length !== SAID.length || SAID.some((name) => !FIELDS[name]!.test(fields[name] ?? '')) ? null : fields
+}
 const ENTRY_KIND = /^[a-z]{1,12}$/
 /** The one text an entry may hold: a creature's name, in a "name" entry (M15-F24). No control character, no quote, no backslash. */
 const CREATURE_NAME = /^[^\p{C}"\\]{1,64}$/u
@@ -251,8 +256,8 @@ const CREATURE_NAME = /^[^\p{C}"\\]{1,64}$/u
  */
 type Session = { log: 1; id: string; v: string; e: unknown[][] }
 export function logFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; session: Session } | { error: string } {
-  const fields = Object.fromEntries(said)
-  if ([...said.keys()].length !== SAID.length || SAID.some((name) => !FIELDS[name]!.test(fields[name] ?? ''))) return { error: 'not a log' }
+  const fields = saidFrom(said)
+  if (!fields) return { error: 'not a log' }
   let read: unknown
   try {
     read = JSON.parse(text)
@@ -355,13 +360,19 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   })
 }
 
-/** The session is the body, what is said of the game it comes from is in the address: /log?app=...&build=...&locale=... A session sent twice is kept once. */
-async function log(request: Request, env: Env, address: string): Promise<Response> {
+/** The body of a session or a report as text, or the answer that refuses it: too many from this address, or too large. */
+async function sentText(request: Request, env: Env, address: string, largest: number): Promise<string | Response> {
   const { success } = await env.SAMPLE_LIMIT.limit({ key: address })
   if (!success) return answer(429, 'too many samples, try again in a minute')
-  if (Number(request.headers.get('content-length')) > LARGEST_LOG) return answer(413, 'too large')
+  if (Number(request.headers.get('content-length')) > largest) return answer(413, 'too large')
   const text = await request.text()
-  if (text.length > LARGEST_LOG) return answer(413, 'too large')
+  return text.length > largest ? answer(413, 'too large') : text
+}
+
+/** The session is the body, what is said of the game it comes from is in the address: /log?app=...&build=...&locale=... A session sent twice is kept once. */
+async function log(request: Request, env: Env, address: string): Promise<Response> {
+  const text = await sentText(request, env, address, LARGEST_LOG)
+  if (typeof text !== 'string') return text
   const kept = logFor(new URL(request.url).searchParams, text)
   if ('error' in kept) return answer(400, kept.error)
   if (fromAddress(env, address, 'log') >= BY_ADDRESS.log) return refuse(env, 'address', 429)
@@ -386,8 +397,8 @@ const FOLDER = /[A-Za-z]:[\\/]|\\\\|(^|[\s('"=])\/(Users|home|mnt|Volumes|var|tm
  * when there were looks.
  */
 export function errorsFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; body: string } | { error: string } {
-  const SAID = ['app', 'build', 'locale'], fields = Object.fromEntries(said)
-  if ([...said.keys()].length !== SAID.length || SAID.some((name) => !FIELDS[name]!.test(fields[name] ?? ''))) return { error: 'not a report' }
+  const fields = saidFrom(said)
+  if (!fields) return { error: 'not a report' }
   let read: unknown
   try {
     read = JSON.parse(text)
@@ -406,11 +417,8 @@ export function errorsFor(said: URLSearchParams, text: string): { key: string; f
 
 /** The report is the body, what is said of the app and the game is in the address: /errors?app=...&build=...&locale=... A report sent twice is kept once. */
 async function errorsReport(request: Request, env: Env, address: string): Promise<Response> {
-  const { success } = await env.SAMPLE_LIMIT.limit({ key: address })
-  if (!success) return answer(429, 'too many samples, try again in a minute')
-  if (Number(request.headers.get('content-length')) > LARGEST) return answer(413, 'too large')
-  const text = await request.text()
-  if (text.length > LARGEST) return answer(413, 'too large')
+  const text = await sentText(request, env, address, LARGEST)
+  if (typeof text !== 'string') return text
   const kept = errorsFor(new URL(request.url).searchParams, text)
   if ('error' in kept) return answer(400, kept.error)
   if (fromAddress(env, address, 'errors') >= BY_ADDRESS.errors) return refuse(env, 'address', 429)

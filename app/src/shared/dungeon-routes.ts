@@ -7,7 +7,7 @@
 // Places in the map's own yards, as the rooms in interiors.json. level: the level of the rooms the line or the stop
 // lies in, as the map counts them. rough: a route the addon calls approximate (from guides and videos).
 
-export interface DungeonRoute {
+interface DungeonRoute {
   /** The addon's name of the dungeon, or of the wing of one. */
   key: string
   /** The game's number of the map it is in. */

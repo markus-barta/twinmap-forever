@@ -6,9 +6,7 @@ local _, ns = ...
 
 local function P() return Polestar end
 local function E() local p = P() return type(p) == "table" and p.Engine end
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function Num(v) if type(v) == "number" then return v end end
+local Try, Num = ns.Try, ns.Num
 local Text = ns.GuideText
 
 -- What each kind of goal is called in the app.

@@ -28,7 +28,7 @@ export const TEXTURE_BYTES = Array.from({ length: LEVELS }, (_, l) => levelBytes
 /** The layout of the files below: change it when they are made otherwise. */
 export const GROUND_FORMAT = 1
 
-export interface BlockGround {
+interface BlockGround {
   /** The files of the block's textures: a layer names one by its place here. */
   textures: number[]
   /** Four layers a piece, the place of each one's texture in textures, NONE where the piece has fewer. */

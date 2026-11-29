@@ -4,7 +4,7 @@
 -- value: { m = map, x = 0 to 100, y = 0 to 100, name = text, t = when it was sent }.
 local _, ns = ...
 
-local function InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
+local InRange = ns.InRange
 
 ns.receivers.pin = function(pin)
   if type(pin) ~= "table" then return end -- no pin: the one followed is the player's to let go

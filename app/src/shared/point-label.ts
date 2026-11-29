@@ -1,11 +1,10 @@
 // The label on a point of the map: what it says of the point, and where it opens.
-import { unitsOfRect, UNITS_PER_BLOCK, type Point } from './geo'
+import { unitsOfRect, UNITS_PER_BLOCK, YARDS_PER_UNIT, type Point } from './geo'
 import { distance, t } from './i18n'
 import type { Position } from './game'
 import type { Continent, GameMap, Rect } from './maps'
-import { BLOCK_YARDS, BLOCKS } from './world'
+import { BLOCKS } from './world'
 
-const YARDS_PER_UNIT = BLOCK_YARDS / UNITS_PER_BLOCK
 
 /** A point of the map as a percent of a zone's map: the coordinates the game shows. The reverse of unitsOfPlace. */
 export function placeOfUnits(rect: Rect, p: Point): Point {

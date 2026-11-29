@@ -33,10 +33,9 @@ local LOOK = 0.25           -- seconds between two looks at whether a read is du
 -- part taken away. Called at login with what was last received (again true: nothing new came), and it
 -- may be called again with the same value. A part named with letters and then more ("mark" and a place) goes to the receiver of the
 -- letters: one receiver for as many parts as the app cares to send.
-ns.receivers = ns.receivers or {}
 ns.signal = "waiting" -- "waiting", "reading", or why nothing can arrive in this session
 
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Num = ns.Num
 
 local function Tell(part, again)
   local fn = ns.receivers[part] or ns.receivers[part:match("^%a+") or ""]

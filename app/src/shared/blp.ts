@@ -17,28 +17,48 @@ const PALLET = 148 // where the 256 pallet colors start: blue, green, red, alpha
  * outside Node: the window decodes the stored blocks of the map with this.
  */
 export function decodeDxt(data: Uint8Array, width: number, height: number, alpha = 0): Uint8Array {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   const rgb = new Uint8Array(width * height * 3)
-  const color = (c: number): number[] => [(((c >> 11) & 31) * 255) / 31, (((c >> 5) & 63) * 255) / 63, ((c & 31) * 255) / 31]
+  dxtColours(data, width, height, alpha, rgb, 3)
+  return rgb
+}
+
+/**
+ * The colours of DXT blocks laid into out, step bytes a pixel: 3, or 4 with the fourth made 255. alpha as decodeDxt has
+ * it. Four colours a block: the two given and two between them; a DXT1 block whose first is not above its second has
+ * one between, and black, or with holes the pixel left as it is. whole: only the blocks the bytes hold, the rest left
+ * as it is (else a missing block throws). The values are as out stores them: cut in a Uint8Array, rounded in a clamped one.
+ */
+export function dxtColours(data: Uint8Array, width: number, height: number, alpha: number, out: Uint8Array | Uint8ClampedArray, step: 3 | 4, holes = false, whole = false): void {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const four = new Float64Array(12)
+  const colour = (c: number, at: number): void => {
+    four[at] = (((c >> 11) & 31) * 255) / 31
+    four[at + 1] = (((c >> 5) & 63) * 255) / 63
+    four[at + 2] = ((c & 31) * 255) / 31
+  }
   for (let by = 0, p = 0; by < height; by += 4) {
     for (let bx = 0; bx < width; bx += 4, p += 8 + alpha) {
-      const q = p + alpha, c0 = view.getUint16(q, true), c1 = view.getUint16(q + 2, true), a = color(c0), b = color(c1)
-      const choice = view.getUint32(q + 4, true)
-      // Four colors: the two given and two between them. DXT1 with c0 <= c1 has one between, and black.
-      const four = c0 > c1 || alpha
-        ? [a, b, a.map((x, i) => (2 * x + b[i]!) / 3), a.map((x, i) => (x + 2 * b[i]!) / 3)]
-        : [a, b, a.map((x, i) => (x + b[i]!) / 2), [0, 0, 0]]
+      const q = p + alpha
+      if (whole && q + 8 > data.byteLength) return
+      const c0 = view.getUint16(q, true), c1 = view.getUint16(q + 2, true), choice = view.getUint32(q + 4, true), between = c0 > c1 || alpha > 0
+      colour(c0, 0)
+      colour(c1, 3)
+      for (let i = 0; i < 3; i++) {
+        const a = four[i]!, b = four[i + 3]!
+        four[i + 6] = between ? (2 * a + b) / 3 : (a + b) / 2
+        four[i + 9] = between ? (a + 2 * b) / 3 : 0
+      }
       for (let i = 0; i < 16; i++) {
-        const x = bx + (i & 3), y = by + (i >> 2)
-        if (x >= width || y >= height) continue
-        const c = four[(choice >>> (i * 2)) & 3]!
-        rgb[(y * width + x) * 3] = c[0]!
-        rgb[(y * width + x) * 3 + 1] = c[1]!
-        rgb[(y * width + x) * 3 + 2] = c[2]!
+        const x = bx + (i & 3), y = by + (i >> 2), k = ((choice >>> (i * 2)) & 3) * 3
+        if (x >= width || y >= height || (k === 9 && holes && !between)) continue
+        const o = (y * width + x) * step
+        out[o] = four[k]!
+        out[o + 1] = four[k + 1]!
+        out[o + 2] = four[k + 2]!
+        if (step === 4) out[o + 3] = 255
       }
     }
   }
-  return rgb
 }
 
 /** The DXT1 blocks of a picture stored that way, as the game has them; null for any other picture. */
@@ -110,8 +130,8 @@ export function decodeBlpCutout(f: Buffer): Cutout {
  * does not read DXT (a phone): kind as BLP says it (0 DXT1, 1 DXT3, 7 DXT5); holes: a DXT1 that has see-through pixels.
  */
 export function decodeDxtCutout(data: Uint8Array, width: number, height: number, kind: number, holes: boolean): Uint8Array {
-  const rgb = decodeDxt(data, width, height, kind === 0 ? 0 : 8), rgba = new Uint8Array(width * height * 4)
-  for (let i = 0; i < width * height; i++) rgba.set([rgb[i * 3]!, rgb[i * 3 + 1]!, rgb[i * 3 + 2]!, 255], i * 4)
+  const rgba = new Uint8Array(width * height * 4)
+  dxtColours(data, width, height, kind === 0 ? 0 : 8, rgba, 4)
   dxtAlpha(data, width, height, kind, holes, rgba)
   return rgba
 }

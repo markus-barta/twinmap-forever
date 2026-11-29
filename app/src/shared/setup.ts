@@ -49,7 +49,7 @@ export interface SetupStatus {
 }
 
 /** Where the addon is published. The app never installs it itself: every install is one CurseForge counts. */
-export const CURSEFORGE = 'https://www.curseforge.com/wow/addons/twinmap-forever'
+const CURSEFORGE = 'https://www.curseforge.com/wow/addons/twinmap-forever'
 
 /** The optional addons the app points to, each with its name and its page on CurseForge. */
 export const OPTIONAL = {
@@ -61,8 +61,8 @@ export type Optional = keyof typeof OPTIONAL
 /** The page on CurseForge the window may open: the one of an optional addon it names, else the one of Twinmap Forever. */
 export const pageOf = (asked: unknown): string => (typeof asked === 'string' && Object.hasOwn(OPTIONAL, asked) ? OPTIONAL[asked as Optional].page : CURSEFORGE)
 
-export type PageState = 'done' | 'todo' | 'working' | 'problem'
-export interface Page {
+type PageState = 'done' | 'todo' | 'working' | 'problem'
+interface Page {
   id: 'language' | 'game' | 'map' | 'addon' | 'extras' | 'play'
   /** Its name in the row of steps, and its title unless it has a heading. */
   title: string

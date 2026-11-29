@@ -11,8 +11,8 @@
 import type { PlanLeg, Where } from '../shared/plan'
 import type { Yards } from './walk'
 
-export interface TripLeg { m: string; c: number; p: string }
-export interface Trip { t: number; goal: [number, number, number]; legs: TripLeg[] }
+interface TripLeg { m: string; c: number; p: string }
+interface Trip { t: number; goal: [number, number, number]; legs: TripLeg[] }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_' // same as Trip.lua
 // Yards a line may be off its way once thinned: a walk is already its turns (walk.ts), a flight and a ship their way.

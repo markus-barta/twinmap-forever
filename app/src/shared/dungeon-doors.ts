@@ -6,7 +6,7 @@
 //
 // The place is on the map of a zone, as the game counts it: x and y from 0 to 1 from its top left.
 
-export interface DungeonDoor {
+interface DungeonDoor {
   /** The game's number of the dungeon's map. */
   map: number
   /** The dungeon's name, for when the game's table does not give it. */
@@ -37,7 +37,7 @@ export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west'
 export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front' }
 
 /** A door more of a dungeon the game's table gives one door for: in yards of its continent, as the game counts them. */
-export interface MoreDoor {
+interface MoreDoor {
   map: number
   continent: 0 | 1
   x: number

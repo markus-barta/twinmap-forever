@@ -4,6 +4,7 @@
 // the names written over the map (places.ts), a city from its zone's map; the innkeepers are QuestieDB's.
 import { unitsOfPlace, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
+import { zonesByArea } from './now'
 import type { Place } from './places'
 import { serves, type FixedPin, type Travel } from './services'
 
@@ -13,7 +14,7 @@ import { serves, type FixedPin, type Travel } from './services'
  * hearthstone is bound; stone: missing without a hearthstone, else the second (since 1970, on the server's clock) it is
  * ready at, 0 when ready; fast: it has the ability of the faster flights.
  */
-export interface Travelling { flights?: number[]; bind?: string; stone?: number; fast: boolean }
+interface Travelling { flights?: number[]; bind?: string; stone?: number; fast: boolean }
 
 export function travellingOf(pieces: Record<string, unknown> | undefined): Travelling {
   const flights = pieces?.flights, travel = (typeof pieces?.travel === 'object' && pieces.travel) || {}
@@ -51,7 +52,7 @@ export type Inn = FixedPin & Point & { continent: Continent }
 /** The inn the hearthstone is bound at, or null when no inn of the side stands at the place named. */
 export function hearthInn(bind: string | undefined, side: string | undefined, pins: FixedPin[], places: Place[], maps: GameMap[]): Inn | null {
   if (!bind) return null
-  const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent !== null).map((m) => [m.area, m]))
+  const zones = zonesByArea(maps)
   const inns = pins.flatMap((pin): Inn[] => {
     const zone = zones.get(pin.area)
     return zone && pin.layers.includes('inn') && serves(pin, side) ? [{ ...pin, ...unitsOfPlace(zone.rect!, pin.x, pin.y), continent: zone.continent! }] : []

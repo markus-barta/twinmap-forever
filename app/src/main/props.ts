@@ -17,7 +17,8 @@
 //   <continent>/props/<c>-<r>.bin   the copies of a block, deflated (KEPT_BITS)
 //   <continent>/props.json          the blocks that have copies (PropBlocks), written last
 // A dungeon's are made the same way when it is first opened in 3D (dungeons.ts), without the lid the game leaves over its rooms (isLid).
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { lidOver, type Piece } from '../shared/inside'
@@ -159,7 +160,7 @@ export function isLid(c: Copy, model: { radius: number; low: number; tall: numbe
  * The copies a continent has. buried: its buildings inside the ground (caves.json), by buriedKey, or 'all' for a
  * dungeon: of these, the copies of every room; of the others, those of the rooms in the open.
  */
-export function copiesOf(wdt: Buffer, read: (id: number) => Buffer | null, buried?: Set<string> | 'all'): Copy[] {
+function copiesOf(wdt: Buffer, read: (id: number) => Buffer | null, buried?: Set<string> | 'all'): Copy[] {
   const maid = chunk(wdt, 'DIAM'), out: Copy[] = []
   const blockSeen = new Set<number>(), buildingSeen = new Set<number>()
   // the doodads of a building's rooms, by building file: those of its sets, where they stand in the file, in a room in the open or not
@@ -345,8 +346,7 @@ export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<stri
     }
     const list: PropBlocks = { format: FORMAT, blocks: [...blocks.keys()] }
     const file = join(folder, w.name, PROPS_FILE)
-    writeFileSync(file + '.part', JSON.stringify(list))
-    renameSync(file + '.part', file)
+    writeAtomic(file, JSON.stringify(list))
     copies += shown.length
   }
   return { models: [...models.values()].filter(Boolean).length, copies }

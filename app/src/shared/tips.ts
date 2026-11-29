@@ -42,7 +42,7 @@ export function tipsFrom(value: unknown, who?: string): Tips {
 export const GAP: TipLine = ['', '']
 
 /** The words of the talent window around a talent's own lines, in the app's language. need: what it still asks, if anything. */
-export interface TalentWords {
+interface TalentWords {
   rank: string
   next: string
   need?: string

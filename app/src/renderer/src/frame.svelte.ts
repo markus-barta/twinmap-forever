@@ -18,10 +18,10 @@ import { AUCTION, CHARACTER, MOST, NAME_MOST, PANELS, WORKSPACES_VERSION, type W
 const { DockviewComponent, positionToDirection } = built as typeof import('dockview-core')
 
 /** The panel of Now beside the map: as wide as it was dragged, never under 260 px nor over half the window. */
-export const PANEL = { least: 260, start: 340 }
+const PANEL = { least: 260, start: 340 }
 
 /** The workspaces there are at first, in the order of the tabs. */
-export const DEFAULTS = ['map', 'character', 'ah'] as const
+const DEFAULTS = ['map', 'character', 'ah'] as const
 
 /** A workspace by its id, with the name the player gave it, if any. */
 export type Space = { id: string; name?: string }
@@ -62,13 +62,13 @@ const TITLES: Record<string, () => string> = {
 export const titleOf = (id: string): string => TITLES[id]?.() ?? id
 
 /** The blocks of Now, each a panel of its own once taken out of the column. */
-export const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
+const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
 /** What a block of Now carries while its handle is dragged: its id. */
 export const PART_DRAG = 'application/x-twinmap-part'
 const NAMES: Record<string, () => string> = { map: TITLES.map!, character: TITLES.character!, ah: () => t('app.top.auctionHouse') }
 
 /** The name a workspace has without one of the player's: the default ones' in the language spoken now. */
-export const nameFirst = (id: string): string => NAMES[id]?.() ?? t('app.layout.unnamed')
+const nameFirst = (id: string): string => NAMES[id]?.() ?? t('app.layout.unnamed')
 /** The name of a workspace: the player's as written, or its default one. */
 export const nameOf = (space: Space): string => space.name ?? nameFirst(space.id)
 

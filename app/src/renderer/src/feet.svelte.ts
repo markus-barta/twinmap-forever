@@ -3,7 +3,8 @@
 // answer comes, and for a place no way was found to, there is nothing here: the caller shows the
 // yards as the crow flies.
 import type { Point } from '../../shared/geo'
-import { YARDS_PER_UNIT, type FarAsk } from '../../shared/walk'
+import { YARDS_PER_UNIT } from '../../shared/geo'
+import type { FarAsk } from '../../shared/walk'
 
 const spot = (p: Point): string => `${p.x} ${p.y}`
 const crow = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y) * YARDS_PER_UNIT

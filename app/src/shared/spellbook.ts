@@ -5,7 +5,7 @@
 import type { SpellFacts } from './spells'
 
 export type BookSpell = { spell: number; name: string; rank: string; icon: number; passive: boolean }
-export type BookTab = { name: string; icon: number; spells: BookSpell[] }
+type BookTab = { name: string; icon: number; spells: BookSpell[] }
 
 // The number in a rank as the game writes it ("Rank 3", "3 레벨"), 0 for none.
 const rankNumber = (rank: string): number => Number(rank.match(/\d+/)?.[0] ?? 0)

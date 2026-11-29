@@ -12,7 +12,7 @@ import { BLOCKS, terrainFiles } from '../shared/world'
 
 export const ZONES_FILE = 'zones.bin'
 /** Chunks to a side of a continent. */
-export const ZONE_SIDE = BLOCKS * 16
+const ZONE_SIDE = BLOCKS * 16
 
 /**
  * Every chunk of a continent's terrain, in a grid of ZONE_SIDE x ZONE_SIDE (north row first): its index there, the

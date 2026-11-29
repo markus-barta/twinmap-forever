@@ -29,13 +29,9 @@ local US = "\31"
 -- Helpers
 ---------------------------------------------------------------------------
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-
 -- Some values are hidden from addons in combat: they must never be compared or sent.
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
-local function Str(v) if type(v) == "string" and not IsSecret(v) then return v end end
+local Try, IsSecret, Num, Str = ns.Try, ns.IsSecret, ns.Num, ns.Str
+
 local function Round(v, step) return math.floor(v / step + 0.5) * step end
 
 local function Json(v)
@@ -448,7 +444,7 @@ local paused = false
 -- app takes it back. again: the part as it was saved, told at login, which never pauses.
 -- The player's own pause (ns.db.paused, /twinmap pause) is saved, and stays as it was.
 ns.linkPaused = false
-ns.receivers = ns.receivers or {}
+ns.receivers = ns.receivers or {} -- the files after this one add theirs; Inbox.lua calls them
 ns.receivers.pause = function(value, _, again)
   if again then return end
   ns.linkPaused = type(value) == "number"

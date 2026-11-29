@@ -1,8 +1,7 @@
 // The way on foot as the window knows it: what it asks the main process for, what comes back, and
 // how much of a way found is still ahead of the character.
-import { UNITS_PER_BLOCK, type Point } from './geo'
+import { YARDS_PER_UNIT, type Point } from './geo'
 import type { Continent } from './maps'
-import { BLOCK_YARDS } from './world'
 
 /** Two points of one continent, in map units. */
 export interface WalkAsk {
@@ -15,7 +14,7 @@ export interface WalkAsk {
 }
 
 /** A point of a way, with how high the way is there in yards, where that is known. */
-export type WayPoint = Point & { z?: number }
+type WayPoint = Point & { z?: number }
 
 /** The way between them, in map units, and how long it is; null where none was found. */
 export type WalkPath = { points: WayPoint[]; yards: number } | null
@@ -84,8 +83,6 @@ export function nearestOnFoot<T>(items: T[], foot: (item: T) => number | undefin
     .sort((a, b) => (a.foot === undefined ? (b.foot === undefined ? a.crow - b.crow : 1) : b.foot === undefined ? -1 : a.foot - b.foot))
     .map((entry) => entry.item)
 }
-
-export const YARDS_PER_UNIT = BLOCK_YARDS / UNITS_PER_BLOCK
 
 /**
  * What is left of a way for a character at `me`: from the nearest place on it to its end. off: how

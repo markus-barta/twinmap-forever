@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
-import { boxOf, buildingsAt, inPiece, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, YARDS_PER_UNIT, type Piece, buriedBuildings, inRock, rockCut, ROCK_CUT } from './inside'
+import { boxOf, buildingsAt, inPiece, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Piece, buriedBuildings, inRock, rockCut, ROCK_CUT } from './inside'
 import { DUNGEON_PINS } from './dungeon-pins'
+import { YARDS_PER_UNIT } from './geo'
 import { MORE_BOSS_PINS } from './more-boss-pins'
 
 const piece = (over: Partial<Piece>): Piece => ({ file: 1, u: 100, v: 100, width: 32, height: 16, angle: 0, bottom: 0, top: 5, building: 0, room: 0, level: 0, ...over })

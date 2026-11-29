@@ -8,9 +8,7 @@
 -- what is told is the part between the two columns of slots, over the weapons and under the buttons.
 local _, ns = ...
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Try, Num = ns.Try, ns.Num
 
 local TIPS = { "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefTooltip" }
 

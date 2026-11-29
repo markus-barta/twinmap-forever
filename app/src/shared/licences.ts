@@ -1,6 +1,6 @@
 // The file THIRD-PARTY-LICENSES, read back into its entries for the About section.
 
-export interface ThirdParty {
+interface ThirdParty {
   name: string
   /** Who made it, where it is from, what the app uses it for: the lines under its name. */
   about: string

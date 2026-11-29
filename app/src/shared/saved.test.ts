@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GameMap } from './maps'
-import { MAX_PINS, pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, yardsBetween, type SavedPin } from './saved'
+import { MAX_PINS, pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, type SavedPin } from './saved'
 
 const pin = (name: string, x: number, continent: 0 | 1 = 0): SavedPin => ({ name, continent, at: { x, y: 2 }, pin: { m: 1429, x: 40, y: 60 } })
 const five = (): SavedPin[] => ['Inn', 'Mine', 'Tower', 'Farm', 'Dock'].reduce((pins, name, i) => savePin(pins, pin(name, i)), [] as SavedPin[])
@@ -55,5 +55,4 @@ test('a temporary pin is kept as such, saved for good by Save, and its yards are
   const kept = savePin(pins, pin('Another name', 7))
   expect(kept.at(-1), 'its own name, and no longer temporary').toEqual(pin('Elwynn Forest 40.0, 60.0', 7))
   expect(savePin(kept, temp), 'a saved pin set again in the game stays saved').toBe(kept)
-  expect(yardsBetween({ x: 0, y: 0 }, { x: 3, y: 4 }), 'a map unit is a quarter of a block of 533 yards').toBeCloseTo(666.67, 1)
 })

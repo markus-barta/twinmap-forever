@@ -23,15 +23,16 @@
   import { DUNGEON_PINS } from '../../shared/dungeon-pins'
   import { gameName, setGameNames } from '../../shared/game-names'
   import { NEW_DUNGEON_PINS } from '../../shared/new-dungeon-pins'
+  import { wayOf, zonesByArea } from '../../shared/now'
   import { MORE_BOSS_PINS } from '../../shared/more-boss-pins'
   import { PIN_HEIGHTS } from '../../shared/pin-heights'
   import { DUNGEON_ROUTES } from '../../shared/dungeon-routes'
   import { FIRST_ENTRANCE, MORE_DOORS } from '../../shared/dungeon-doors'
   import type { Position } from '../../shared/game'
   import { coloursFor, type Companion } from '../../shared/group'
-  import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, type Point } from '../../shared/geo'
+  import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, YARDS_PER_UNIT, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import { coins } from '../../shared/items'
@@ -47,7 +48,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, inRoute, noRoute, type Route, type Stop } from '../../shared/route'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -55,7 +56,7 @@
   import { deathPlaces, type Death, type Place as DeathPlace } from '../../shared/death'
   import { feet } from './feet.svelte'
   import { kept as keptByApp } from './kept.svelte'
-  import { ARRIVE, pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, yardsBetween, type SavedPin } from '../../shared/saved'
+  import { pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, type SavedPin } from '../../shared/saved'
   import { markPart, sendState, type GameMark, type Inbox, type Pin } from '../../shared/send'
   import { companionPin, pin, pinSize, playerPin } from './marks'
   import { mapLook, objectives, questPin } from './packs.svelte'
@@ -187,7 +188,7 @@
       const reached = (continent: Continent, at: Point): boolean => {
         if (continent !== here.continent) return false
         const key = keyOf(continent, at)
-        if (yardsBetween(at, here.units) <= ARRIVE) return away.has(key)
+        if (wayOf(at, here.units).yards <= ARRIVE) return away.has(key)
         away.add(key)
         return false
       }
@@ -1557,13 +1558,13 @@
   // The objectives' areas, when they are drawn as areas: traced again only when the quests or the continent change.
   const areas = $derived.by(() => {
     if (objectives.look !== 'areas') return []
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     return objectiveAreas(quests.flatMap((p) => (p.type === 'objective' && zones.get(p.area)?.rect ? [{ p, ...unitsOfPlace(zones.get(p.area)!.rect!, p.x, p.y) }] : [])), AREA_REACH, AREA_CELL)
   })
   let front = $state<string | null>(null) // the quest picked, or pointed at, in the Now column: its pins in front of the rest
   $effect(() => {
     for (const group of Object.values(questLayers)) group.clearLayers()
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     const lit = (quests: string[]): number => (front === null || quests.includes(front) ? 1 : DIM)
     // From far the pins to take, and those to hand in, that would lie on each other are one, in their middle: it names them all, and a click goes near enough to tell them apart.
     const far = zoom < PIN_ZOOM ? zoom : null
@@ -1765,7 +1766,7 @@
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
   const laid = $derived.by((): { pin: FixedPin; at: L.LatLng; zone: GameMap }[] => {
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     return fixed.flatMap((p) => {
       const zone = zones.get(p.area)
       return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []

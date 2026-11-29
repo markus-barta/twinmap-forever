@@ -68,7 +68,7 @@ export function places(poi: Table, overlays: Table, arts: Table, areas: Table, m
  * The kinds of name on the map, the most important first, and the zooms each shows at (from, up
  * to but not). The continent has no name on it: the whole of it is on show, and its button says which.
  */
-export const NAME_TIERS = {
+const NAME_TIERS = {
   region: [0, 5],
   town: [4, 8],
   poi: [5, 99],

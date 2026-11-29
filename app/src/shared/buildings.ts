@@ -55,7 +55,7 @@ export const dungeonFolder = (map: number): string => `i${map}`
 
 /** Pixels a building's radius is on the view when it comes on show, and those under which it goes again: smaller, it is left to the picture of the ground, where the game has it painted. */
 export const SHOW_PX = 14
-export const HIDE_PX = 11
+const HIDE_PX = 11
 
 /**
  * The buildings on show from a camera (M23-F3), by their place in the list: those on the ground the view shows (within

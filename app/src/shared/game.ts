@@ -72,7 +72,7 @@ export interface Far {
   r: number
 }
 
-export interface ProtocolMismatch {
+interface ProtocolMismatch {
   addon: number
   app: number
   /** Which of the two is behind. */

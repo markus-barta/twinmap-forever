@@ -20,10 +20,7 @@
 -- no creature of the world: none of it is written.
 local _, ns = ...
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
-local function Str(v) if type(v) == "string" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Try, Num, Str = ns.Try, ns.Num, ns.Str
 
 local written = {} -- "npc 1234" -> true: once a session
 local TYPES = { Beast = 1, Dragonkin = 2, Demon = 3, Elemental = 4, Giant = 5, Undead = 6, Humanoid = 7, Critter = 8, Mechanical = 9, ["Not specified"] = 10, Totem = 11, ["Non-combat Pet"] = 12, ["Gas Cloud"] = 13, ["Wild Pet"] = 14, Aberration = 15 }

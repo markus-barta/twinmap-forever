@@ -108,7 +108,7 @@ export function floorsAt(floors: Floors, x: number, z: number, open = false, bui
 }
 
 /** Of the heights under a place, the nearest to a height; with none under it, of those a few yards round it. null where there is none. */
-export function floorNear(floors: Floors, x: number, z: number, high: number, open = false): number | null {
+function floorNear(floors: Floors, x: number, z: number, high: number, open = false): number | null {
   for (const [dx, dz] of ROUND) {
     const all = floorsAt(floors, x + dx, z + dz, open)
     if (all.length) return all.reduce((a, b) => (Math.abs(b - high) < Math.abs(a - high) ? b : a))

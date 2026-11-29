@@ -51,7 +51,7 @@ const FILL = 8, COAST = 5, BAND = 6
 /** In chunks: how far out the open sea keeps its drawing before it fades to one colour, the map's ground beyond the tiles. */
 const REACH = 24
 /** The closest zoom of the tiles over the cities. */
-export const CITY_ZOOM = 7
+const CITY_ZOOM = 7
 /** The most square yards a city's map covers. */
 const CITY = 2.5e6
 /** How wide the torn frame of a zone's picture, which is never shown. */

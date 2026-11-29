@@ -48,9 +48,9 @@ export interface FeedbackSent {
 }
 
 /** Where Send delivers a message: server/src/index.ts, which files it for the developer to read. */
-export const SEND_TO = 'https://api.twinmap.app/feedback'
+const SEND_TO = 'https://api.twinmap.app/feedback'
 export const LONGEST_MESSAGE = 5000 // characters, as the server allows
-export const LONGEST_LOG = 50_000 // characters, as the server allows (LONGEST.log in server/src/index.ts): the latest are sent
+const LONGEST_LOG = 50_000 // characters, as the server allows (LONGEST.log in server/src/index.ts): the latest are sent
 
 /**
  * Sends what the player wrote. Gives null when it is delivered, else the words to show them.

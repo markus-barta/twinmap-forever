@@ -23,12 +23,12 @@ export const LINE = { weapons: 6, class: 7, armour: 8, secondary: 9, languages: 
 
 /** A spell: name, rank as the game words it ("Rank 2", "Passive", "" for none), its picture's file (0 none), school mask
  * (1 physical, 2 holy, 4 fire, 8 nature, 16 frost, 32 shadow, 64 arcane). */
-export type SpellFact = [string, string, number, number]
+type SpellFact = [string, string, number, number]
 /** A skill line: name, picture's file, category (LINE), parent line (0 none). */
-export type LineFact = [string, number, number, number]
+type LineFact = [string, number, number, number]
 /** An ability of a line: spell, skill it is yellow from, grey from (0 and 0: no colours), the line its skill-ups go to (0 none),
  * the heading of a profession's window it comes under (0 none). */
-export type Ability = [number, number, number, number, number]
+type Ability = [number, number, number, number, number]
 
 export interface SpellFacts {
   format: number

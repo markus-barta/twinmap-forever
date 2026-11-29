@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import type { Far, Position } from '../shared/game'
-import { inPiece, roomPixels, type Interiors, type Piece } from '../shared/inside'
+import { inPiece, ROOM_PIXELS_PER_YARD as PIXELS_PER_YARD, roomPixels, type Interiors, type Piece } from '../shared/inside'
 import { facingOf, levelsOf, LIT, locate, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
 import { ROOM_VIEWS } from '../shared/room-views'
 import { pictureOfBlock } from '../shared/pixels'
@@ -14,7 +14,6 @@ import { BLOCK_YARDS } from '../shared/world'
 import { INTERIORS_FILE } from './interiors'
 
 const AROUND = 160 // yards of nothing kept around the rooms: the minimap sees that far past the last wall
-const PIXELS_PER_YARD = 2 // of a room's picture
 const MOST_GROUND = 36e6 // square yards of open ground kept as a picture: more is a whole land, not a dungeon
 
 /**

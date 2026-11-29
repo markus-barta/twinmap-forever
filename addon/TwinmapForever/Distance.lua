@@ -25,8 +25,7 @@ local LOST = 4 -- places in a row missing by more than GOOD: start again
 local FAST = 40 -- yards a second: a faster move between two places is a jump, not a run
 local TRIES = 5 -- censuses with no place before it gives up for the session
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
+local Try = ns.Try
 local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v == v then return v end end
 
 local running, broken, yielded

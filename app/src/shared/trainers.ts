@@ -41,7 +41,7 @@ const float = (bits: number): number => {
 export const CLASS_IDS: Record<string, number> = { WARRIOR: 1, PALADIN: 2, HUNTER: 3, ROGUE: 4, PRIEST: 5, SHAMAN: 7, MAGE: 8, WARLOCK: 9, DRUID: 11 }
 
 /** A spell of a class: number, level, name, rank (0 none), races (0 all), 1 when a talent must be taken first, picture. */
-export type ClassSpell = [number, number, string, number, number, 0 | 1, number]
+type ClassSpell = [number, number, string, number, number, 0 | 1, number]
 
 export interface TrainerFacts {
   format: number

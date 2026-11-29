@@ -12,7 +12,7 @@ import ko from './ko'
 import zh from './zh'
 
 /** A text that changes with a number, `count` among its values: the forms Intl.PluralRules names for the language. */
-export type Plural = { other: string } & Partial<Record<Intl.LDMLPluralRule, string>>
+type Plural = { other: string } & Partial<Record<Intl.LDMLPluralRule, string>>
 export interface Table {
   [key: string]: string | Plural | Table
 }

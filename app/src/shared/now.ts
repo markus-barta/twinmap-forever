@@ -1,16 +1,13 @@
 // The Now panel: every quest of the log, the nearest first, and who is near. Every row has a place; how far and which way are worked out again with each
 // reading of the position, while the order of the rows changes at most every few seconds.
-import { UNITS_PER_BLOCK, unitsOfPlace, type Point } from './geo'
+import { unitsOfPlace, YARDS_PER_UNIT, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
 import type { LogQuest, QuestPin } from './quests'
 import { serves, type FixedPin, type ServiceLayer } from './services'
-import { BLOCK_YARDS } from './world'
 import { t, type Key } from './i18n'
 
-const YARDS_PER_UNIT = BLOCK_YARDS / UNITS_PER_BLOCK
-
 /** What a row is, which gives it its colour: a quest to take or to hand in, something to find, a service. */
-export type RowTone = 'quest' | 'objective' | 'service'
+type RowTone = 'quest' | 'objective' | 'service'
 export interface NowRow {
   /** The same from one reading to the next: the row keeps its place by it. */
   key: string
@@ -37,7 +34,9 @@ export function wayOf(from: Point, to: Point): { yards: number; turn: number } {
 }
 
 const far = (from: Point, row: NowRow): number => Math.hypot(row.at.x - from.x, row.at.y - from.y)
-const zonesByArea = (maps: GameMap[]): Map<number, GameMap> => new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent !== null).map((m) => [m.area, m]))
+/** The zone maps that have a place on a continent, by their area: of one continent, or of both. */
+export const zonesByArea = (maps: GameMap[], continent?: Continent): Map<number, GameMap> =>
+  new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && (continent === undefined ? m.continent !== null : m.continent === continent)).map((m) => [m.area, m]))
 
 /** A quest of the log with no pin on a map the app has: in a dungeon, or one Questie cannot place. */
 export type PlacelessRow = Omit<NowRow, 'continent' | 'at'>

@@ -2,18 +2,13 @@
 // next, and shown on the map as a layer of their own. A pin set in the game with Alt and a click is
 // temporary until it is saved: it goes once the character gets there.
 import { t } from './i18n'
-import { unitsOfPlace, UNITS_PER_BLOCK, type Point } from './geo'
+import { samePoint, unitsOfPlace, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
 import { zoneAt } from './point-label'
 import { stopFrom, type Stop } from './route'
-import { BLOCK_YARDS } from './world'
 
 /** A saved pin is a point as a stop of the route is: a name, a place, and the same place as the game names it. temp: until the character gets there. */
 export type SavedPin = Stop & { temp?: true }
-
-/** Yards from a point at which the character is there: as the addon's arrow counts it. */
-export const ARRIVE = 15
-export const yardsBetween = (a: Point, b: Point): number => (Math.hypot(a.x - b.x, a.y - b.y) * BLOCK_YARDS) / UNITS_PER_BLOCK
 
 export const MAX_PINS = 200
 const NAME_MAX = 60
@@ -32,9 +27,8 @@ export function savedFrom(saved: string | null): SavedPin[] {
   }
 }
 
-const same = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 /** Which of the pins is on this very point, or -1. */
-export const savedAt = (pins: SavedPin[], continent: Continent, at: Point): number => pins.findIndex((p) => p.continent === continent && same(p.at, at))
+export const savedAt = (pins: SavedPin[], continent: Continent, at: Point): number => pins.findIndex((p) => p.continent === continent && samePoint(p.at, at))
 
 const named = (name: string): string => name.trim().slice(0, NAME_MAX)
 

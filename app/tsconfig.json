@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "types": [
@@ -15,6 +16,7 @@
   },
   "include": [
     "src",
-    "electron.vite.config.ts"
+    "electron.vite.config.ts",
+    "../server/prices"
   ]
 }

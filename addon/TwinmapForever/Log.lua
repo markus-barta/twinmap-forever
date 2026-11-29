@@ -16,13 +16,9 @@ local _, ns = ...
 
 local MOST, LARGEST = 10, 200000 -- same as server/src/index.ts
 
-ns.receivers = ns.receivers or {}
-
 local id, began, entries, size
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
+local Try, Num = ns.Try, ns.Num
 
 -- The game's number of the dungeon or raid the character is in; nil in the open world.
 function ns.Inside()

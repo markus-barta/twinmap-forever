@@ -10,7 +10,7 @@ import { navFrom } from '../shared/nav-data'
 import { plan, type PlanLeg, type PlanWork, type Where } from '../shared/plan'
 import type { Travel } from '../shared/services'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
-import { readAddonNav, shortestPathFolder, walker, type Tracker, type Walker, type Yards } from './walk'
+import { readAddonNav, shortestPathFolder, walker, type Tracker, type Walker } from './walk'
 
 const { gameFolder, shipped } = workerData as { gameFolder: string | null; shipped: string }
 const finders = new Map<number, Walker | null>()

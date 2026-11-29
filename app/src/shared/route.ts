@@ -1,11 +1,10 @@
 // The route: stops the player chose on the map, in the order to walk them, and what the band of the
 // next stop says about the one ahead.
-import { UNITS_PER_BLOCK, unitsOfRect, type Point } from './geo'
+import { samePoint, unitsOfRect, YARDS_PER_UNIT, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
 import { wayOf } from './now'
 import { secondsFor, wayTo, type Pace } from './point-label'
 import { nearestOnFoot } from './walk'
-import { BLOCK_YARDS } from './world'
 
 export interface Stop {
   name: string
@@ -27,7 +26,8 @@ export interface Route {
 }
 
 export const MAX_STOPS = 30
-const ARRIVE = 15 // yards from a stop at which the character is there
+/** Yards from a point at which the character is there: as the addon's arrow counts it. */
+export const ARRIVE = 15
 
 export const noRoute = (): Route => ({ stops: [], next: 0, sent: false })
 
@@ -55,9 +55,8 @@ export function routeFrom(saved: string | null): Route {
   }
 }
 
-const same = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 /** Whether a point is already a stop still to walk. */
-export const inRoute = (route: Route, continent: Continent, at: Point): boolean => route.stops.some((s, i) => i >= route.next && s.continent === continent && same(s.at, at))
+export const inRoute = (route: Route, continent: Continent, at: Point): boolean => route.stops.some((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
 
 /** A stop more, at the end. A route already walked to its end starts anew with it. */
 export function addStop(route: Route, stop: Stop): Route {
@@ -119,7 +118,7 @@ export function routeNews(route: Route, maps: GameMap[], t: number): RouteNews |
   for (const stop of route.stops) {
     const zone = stop.pin && maps.find((m) => m.id === stop.pin!.m)
     if (!stop.pin || !zone?.rect) return null
-    const [a, b] = unitsOfRect(zone.rect), near = (ARRIVE / BLOCK_YARDS) * UNITS_PER_BLOCK // the arriving distance, in map units
+    const [a, b] = unitsOfRect(zone.rect), near = ARRIVE / YARDS_PER_UNIT // the arriving distance, in map units
     stops.push({ m: stop.pin.m, x: round(stop.pin.x, 2), y: round(stop.pin.y, 2), rx: round((near / Math.abs(b.x - a.x)) * 100, 3), ry: round((near / Math.abs(b.y - a.y)) * 100, 3), name: stop.name.slice(0, 40) })
   }
   return { t, at: route.next + 1, stops }

@@ -55,6 +55,45 @@ const LOCALE_FILE = 'locale.txt'
 const LFG_DUNGEONS_FILE = 1361033, SKILL_LINE_FILE = 1240935, SPELL_FILE = 1140089
 const IDLE = 50_000 // ms without a picture asked for before the game's archive is let go
 
+/** Facts of the game made once for each build, and again for an older format: written when make gives them. */
+function makeIfOld(file: string, format: number, make: () => unknown): void {
+  let had = 0
+  try {
+    had = (JSON.parse(readFileSync(file, 'utf8')) as { format?: number }).format ?? 0
+  } catch {
+    // Not there yet.
+  }
+  if (had === format) return
+  const facts = make()
+  if (facts) writeFileSync(file, JSON.stringify(facts))
+}
+
+/**
+ * The continents as the buildings and their objects are made from them: each with its WDT and the buildings inside the
+ * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does without.
+ */
+function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[] } {
+  const read = (id: number): Buffer | null => {
+    try {
+      return files.read(id)
+    } catch (e) {
+      if (e instanceof EncryptedFileError) return null
+      throw e
+    }
+  }
+  let caves: Record<string, number[]> = {}
+  try {
+    caves = (JSON.parse(readFileSync(join(folder, CAVES_FILE), 'utf8')) as { worlds: Record<string, number[]> }).worlds
+  } catch {
+    // none known: all drawn whole
+  }
+  const worlds = WORLDS.map((w) => {
+    const wdt = read(w.file)!, list = placedIn(wdt, read)
+    return { name: w.name, wdt, buried: new Set((caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
+  })
+  return { read, worlds }
+}
+
 try {
   const started = Date.now()
   const build = installedBuild(gameFolder)
@@ -232,17 +271,7 @@ try {
   }
   // What the class trainers teach (shared/trainers.ts): made once for each build, and again for an older format.
   try {
-    const trainersFile = join(folder, TRAINERS_FILE)
-    let format = 0
-    try {
-      format = (JSON.parse(readFileSync(trainersFile, 'utf8')) as { format?: number }).format ?? 0
-    } catch {
-      // Not there yet.
-    }
-    if (format !== TRAINERS_FORMAT) {
-      const facts = trainerFacts(open())
-      if (facts) writeFileSync(trainersFile, JSON.stringify(facts))
-    }
+    makeIfOld(join(folder, TRAINERS_FILE), TRAINERS_FORMAT, () => trainerFacts(open()))
   } catch {
     // The trainer panel goes without the game's lists; tried again at the next start.
   }
@@ -279,49 +308,19 @@ try {
   // The spells of the game, for the panels of what a character knows (shared/spells.ts): once for each build, and again for an
   // older format. After the map is ready, which they would hold back a few seconds; the panels ask until the file is there.
   try {
-    const spellsFile = join(folder, SPELLS_FILE)
-    let format = 0
-    try {
-      format = (JSON.parse(readFileSync(spellsFile, 'utf8')) as { format?: number }).format ?? 0
-    } catch {
-      // Not there yet.
-    }
-    if (format !== SPELLS_FORMAT) {
-      const facts = spellFacts(open())
-      if (facts) writeFileSync(spellsFile, JSON.stringify(facts))
-    }
+    makeIfOld(join(folder, SPELLS_FILE), SPELLS_FORMAT, () => spellFacts(open()))
   } catch {
     // Professions names no recipe; tried again at the next start.
   }
   // The talent trees (shared/talents.ts), the same way: once for each build and again for an older format.
   try {
-    const talentsFile = join(folder, TALENTS_FILE)
-    let format = 0
-    try {
-      format = (JSON.parse(readFileSync(talentsFile, 'utf8')) as { format?: number }).format ?? 0
-    } catch {
-      // Not there yet.
-    }
-    if (format !== TALENTS_FORMAT) {
-      const facts = talentFacts(open())
-      if (facts) writeFileSync(talentsFile, JSON.stringify(facts))
-    }
+    makeIfOld(join(folder, TALENTS_FILE), TALENTS_FORMAT, () => talentFacts(open()))
   } catch {
     // Talents draws no tree; tried again at the next start.
   }
   // The game's lights by the hour of its day (shared/light.ts), for the 3D view, the same way.
   try {
-    const lightFile = join(folder, LIGHT_FILE)
-    let format = 0
-    try {
-      format = (JSON.parse(readFileSync(lightFile, 'utf8')) as { format?: number }).format ?? 0
-    } catch {
-      // Not there yet.
-    }
-    if (format !== LIGHT_FORMAT) {
-      const facts = lightFacts(open())
-      if (facts) writeFileSync(lightFile, JSON.stringify(facts))
-    }
+    makeIfOld(join(folder, LIGHT_FILE), LIGHT_FORMAT, () => lightFacts(open()))
   } catch {
     // The view keeps the light of today; tried again at the next start.
   }
@@ -371,22 +370,8 @@ try {
   try {
     if (!buildingsMade(folder, WORLDS.map((w) => w.name))) {
       const files = open()
-      // a file the server has sent no key for is a building the view does without
-      const read = (id: number): Buffer | null => {
-        try {
-          return files.read(id)
-        } catch (e) {
-          if (e instanceof EncryptedFileError) return null
-          throw e
-        }
-      }
-      // the buildings inside the ground (caves.json, by their place in the list of interiors.ts): their halls are the pictures of the rooms
-      let caves: Record<string, number[]> = {}
-      try {
-        caves = (JSON.parse(readFileSync(join(folder, CAVES_FILE), 'utf8')) as { worlds: Record<string, number[]> }).worlds
-      } catch {
-        // none known: all drawn whole
-      }
+      // the buildings inside the ground: their halls are the pictures of the rooms
+      const { read, worlds } = continentsOf(files, folder)
       // what each liquid of the buildings is, by its name in the game's table, as for the ground; without the table, all water
       const liquids = new Map<number, number>()
       try {
@@ -394,15 +379,7 @@ try {
       } catch {
         // all water
       }
-      const made = makeBuildings(
-        WORLDS.map((w) => {
-          const wdt = read(w.file)!, list = placedIn(wdt, read)
-          return { name: w.name, wdt, buried: new Set((caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
-        }),
-        read,
-        folder,
-        (type) => liquids.get(type) ?? WATER,
-      )
+      const made = makeBuildings(worlds, read, folder, (type) => liquids.get(type) ?? WATER)
       parentPort?.postMessage({ buildings: { ...made, seconds: (Date.now() - buildingsStarted) / 1000 } })
     }
   } catch (e) {
@@ -427,30 +404,9 @@ try {
   const propsStarted = Date.now()
   try {
     if (!propsMade(folder, WORLDS.map((w) => w.name))) {
-      const files = open()
-      const read = (id: number): Buffer | null => {
-        try {
-          return files.read(id)
-        } catch (e) {
-          if (e instanceof EncryptedFileError) return null
-          throw e
-        }
-      }
       // the buildings inside the ground, as for the buildings: their copies are cut as they are
-      let caves: Record<string, number[]> = {}
-      try {
-        caves = (JSON.parse(readFileSync(join(folder, CAVES_FILE), 'utf8')) as { worlds: Record<string, number[]> }).worlds
-      } catch {
-        // none known
-      }
-      const made = makeProps(
-        WORLDS.map((w) => {
-          const wdt = read(w.file)!, list = placedIn(wdt, read)
-          return { name: w.name, wdt, buried: new Set((caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
-        }),
-        read,
-        folder,
-      )
+      const { read, worlds } = continentsOf(open(), folder)
+      const made = makeProps(worlds, read, folder)
       parentPort?.postMessage({ buildings: { props: made, seconds: (Date.now() - propsStarted) / 1000 } })
     }
   } catch (e) {

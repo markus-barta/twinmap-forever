@@ -19,7 +19,7 @@ const DIM_OVER = 1.5 // times the distance of the point looked at, past it, over
 const GAP = 6 // px between two names
 const EDGE = 14 // px a name keeps from the edge of the view, as on the 2D map
 
-export interface Name3d {
+interface Name3d {
   tier: NameTier
   text: string
   /** In yards, as the view counts them. */

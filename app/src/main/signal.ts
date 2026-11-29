@@ -10,7 +10,8 @@
 // its interface. Nothing else writes the slots any more: they are made for such an addon alone, and
 // taken away once the addon beside them needs none (removeSlots).
 // Slots adapted from wow-ai, Copyright (c) 2026 chelinho139, MIT License: full text in THIRD-PARTY-LICENSES.
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { writeAtomic } from './atomic.ts' // with its extension: the addon's tests run this file in Node as it is
 import { link } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
@@ -151,11 +152,6 @@ function writeSignal(dir: string, n: number, payload?: Uint8Array): void {
   }
 }
 
-function atomicWrite(file: string, content: string): void {
-  writeFileSync(file + '.tmp', content)
-  renameSync(file + '.tmp', file)
-}
-
 // The slots are code the game runs: only data comes out of here, and no text can leave its string.
 function toLua(v: unknown): string {
   if (typeof v === 'string') return '"' + Array.from(Buffer.from(v), (b) => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : '\\' + String(b).padStart(3, '0'))).join('') + '"'
@@ -167,7 +163,7 @@ function toLua(v: unknown): string {
 }
 
 /** What the addon says it has, on the strip: the history it follows, the number of the last send, and how far a send in pieces has come. */
-export interface Heard {
+interface Heard {
   id: string
   seq: number
   /** The send being taken in pieces, and the last piece held. */
@@ -323,7 +319,7 @@ function pump(addons: string, box: Outbox): number {
     if (bytes.length <= CAPACITY) {
       if (written.get(addons) === news) return 1
       box.mark = nextMark(box.mark)
-      atomicWrite(outboxFile(addons), JSON.stringify(box))
+      writeAtomic(outboxFile(addons), JSON.stringify(box))
       writeSignal(join(addons, SIGNAL), box.mark, bytes)
       written.set(addons, news)
       return 1
@@ -338,7 +334,7 @@ function pump(addons: string, box: Outbox): number {
   const head = `#${box.id} ${sending.seq} ${i} ${sending.pieces.length}\n`
   if (written.get(addons) === head) return sending.pieces.length
   box.mark = nextMark(box.mark)
-  atomicWrite(outboxFile(addons), JSON.stringify(box))
+  writeAtomic(outboxFile(addons), JSON.stringify(box))
   writeSignal(join(addons, SIGNAL), box.mark, Buffer.concat([Buffer.from(head), sending.pieces[i - 1]!]))
   written.set(addons, head)
   return sending.pieces.length
@@ -354,7 +350,7 @@ export function send(addons: string, changed: Record<string, unknown>): { seq: n
   if (!channelInstalled(addons)) throw new Error('the channel is not installed')
   const box = readOutbox(addons)
   change(box, changed, box.seq + 1)
-  atomicWrite(outboxFile(addons), JSON.stringify(box))
+  writeAtomic(outboxFile(addons), JSON.stringify(box))
   return { seq: box.seq, pieces: pump(addons, box), bytes: Buffer.byteLength(JSON.stringify(changed)) }
 }
 
@@ -371,7 +367,7 @@ export function hear(addons: string, heard: Heard): void {
       box.floor = Math.max(box.floor, seq)
     }
   }
-  if (!same) atomicWrite(outboxFile(addons), JSON.stringify(box))
+  if (!same) writeAtomic(outboxFile(addons), JSON.stringify(box))
   pump(addons, box)
 }
 
@@ -390,10 +386,10 @@ export function sendOld(addons: string, changed: Record<string, unknown>): { seq
   box.id = randomBytes(4).toString('hex')
   delete box.heard
   // The number first: a send cut short here is then a missed one, which a slot makes good.
-  atomicWrite(outboxFile(addons), JSON.stringify(box))
+  writeAtomic(outboxFile(addons), JSON.stringify(box))
   // The slots before the signal: a new number must find the news there.
   const lua = `TwinmapForeverInbox = ${toLua({ seq, parts: box.parts })}\n`
-  for (let i = 1; i <= SLOTS; i++) if (existsSync(slotToc(addons, i))) atomicWrite(slotFile(addons, i), lua)
+  for (let i = 1; i <= SLOTS; i++) if (existsSync(slotToc(addons, i))) writeAtomic(slotFile(addons, i), lua)
   // prev: an addon that missed a send must not apply this one alone, so it loads a slot instead.
   const news = Buffer.from(JSON.stringify({ seq, prev, parts: changed }))
   const inFont = news.length <= CAPACITY

@@ -27,9 +27,9 @@ const TAB_ORDER = 3, TAB_CLASSES = 5, TAB_ICON = 7
 const TAB = 4000, STEP = 600, COLUMNS = 4, ROWS = 7
 
 /** A talent: its node (as the addon sends it), tab (0 to 2), row (0 to 6), column (0 to 3), most ranks, name, picture's file. */
-export type TalentFact = [number, number, number, number, number, string, number]
+type TalentFact = [number, number, number, number, number, string, number]
 /** A tree: the classes it is for (mask, 1 << class number - 1); its tabs (name, picture's file); talents; arrows (from, to). */
-export type TreeFact = { classes: number; tabs: [string, number][]; talents: TalentFact[]; arrows: [number, number][] }
+type TreeFact = { classes: number; tabs: [string, number][]; talents: TalentFact[]; arrows: [number, number][] }
 
 export interface TalentFacts {
   format: number

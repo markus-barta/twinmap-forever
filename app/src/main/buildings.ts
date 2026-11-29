@@ -21,7 +21,8 @@
 //
 // Coordinates of a building's file: yards, x east, y up, z south, as the 3D view (terrain3d.ts) has them for a
 // building not turned; standing, it is turned by its turn round y, scaled, and moved to x, y, z.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlpCutout } from '../shared/blp'
@@ -387,8 +388,7 @@ export function makeBuildings(
       radius: Object.fromEntries([...new Set(list.map((p) => p.name))].map((f) => [f, radius.get(f)!])),
     }
     mkdirSync(join(folder, w.name), { recursive: true })
-    writeFileSync(lists[k]! + '.part', JSON.stringify(out))
-    renameSync(lists[k]! + '.part', lists[k]!)
+    writeAtomic(lists[k]!, JSON.stringify(out))
     placed += list.length
   })
   return { files: made, placed, converted: true }

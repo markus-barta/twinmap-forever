@@ -2,7 +2,8 @@
 // (shared/inside.ts, buriedBuildings), from the rooms the converter kept (interiors.ts) and the
 // heights of the terrain (heights.ts). Kept beside them as caves.json, by continent, for the layer
 // that shows them from outside. Made once a build, in a second or two.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { SIDE, STEP, unpackHeights } from '../shared/heights'
@@ -52,8 +53,7 @@ export function makeCaves(base: string, inside: Interiors): Record<string, numbe
     const groundAt = groundOf(folder)
     worlds[world.continent] = buriedBuildings(map.pieces, groundAt)
   }
-  writeFileSync(file + '.part', JSON.stringify({ version: CAVES_VERSION, worlds }))
-  renameSync(file + '.part', file)
+  writeAtomic(file, JSON.stringify({ version: CAVES_VERSION, worlds }))
   return worlds
 }
 
@@ -95,7 +95,6 @@ export function makeUnder(base: string, inside: Interiors, caves: Record<string,
       })
       .sort((a, b) => a[0] - b[0])
   }
-  writeFileSync(file + '.part', JSON.stringify({ version: UNDER_VERSION, grid, worlds }))
-  renameSync(file + '.part', file)
+  writeAtomic(file, JSON.stringify({ version: UNDER_VERSION, grid, worlds }))
   return worlds
 }

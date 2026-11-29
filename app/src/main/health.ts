@@ -9,7 +9,7 @@
 // Every error line goes into the app's own record too, whatever the choice.
 import { randomBytes } from 'node:crypto'
 
-export const ERRORS_TO = 'https://api.twinmap.app/errors'
+const ERRORS_TO = 'https://api.twinmap.app/errors'
 const MOST_LINES = 20, LONGEST_LINE = 300 // as the server takes them
 const MOST_TIMES = 10_000 // looks timed in a report: two hours at two a second
 const EVERY = 30 * 60_000 // ms between two reports

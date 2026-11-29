@@ -22,7 +22,7 @@ export interface QuestieShown {
   active: ActiveQuest[]
 }
 /** A quest in the log. */
-export interface ActiveQuest {
+interface ActiveQuest {
   id: number
   /** Ready to hand in. */
   done: boolean
@@ -48,7 +48,7 @@ export interface QuestPin {
 }
 
 /** Objectives laid as one pin: where, which, what they ask for, the quests they are for, and whether they are lit. */
-export interface ObjectiveGroup<T> {
+interface ObjectiveGroup<T> {
   x: number
   y: number
   of: T[]
@@ -74,7 +74,7 @@ export function objectiveGroups<T extends { x: number; y: number; p: QuestPin }>
 
 type Spot = { x: number; y: number }
 /** Where a quest's objectives are, as the game's map draws an area: rings of points (an area may be in pieces, and have holes). */
-export interface ObjectiveArea {
+interface ObjectiveArea {
   quest: string
   rings: Spot[][]
 }

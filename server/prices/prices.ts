@@ -12,6 +12,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { DayFile as Day, HoursFile as Hours, Listing as ListingFile, Point } from '../../app/src/shared/ah'
 
 const REGIONS = ['eu', 'us', 'kr', 'tw'] // every region Forever is played in; China has an API of its own
 const RULESET = 1 // every ruleset lists the same houses with the same auctions (seen 21 November 2026)
@@ -24,13 +25,8 @@ export interface Auction {
   buyout?: number
   unit_price?: number
 }
-/** Per key, prices in copper each and how many at that price, cheapest first. */
-export type Listing = Record<string, [number, number][]>
-/** Per key: lowest, typical (the median of what is on sale, by count), how many. */
-export type Point = [number, number, number]
-export interface Hours { hours: string[]; keys: Record<string, (Point | null)[]> }
-/** Per key: lowest of the day, mean typical, mean count, hours seen. */
-export interface Day { day: string; hours: string[]; keys: Record<string, [number, number, number, number]> }
+/** Per key, prices in copper each and how many at that price, cheapest first. The files written are the app's types (shared/ah.ts). */
+export type Listing = ListingFile['items']
 
 export const keyOf = (item: Auction['item']): string => (item.bonus_lists?.length ? `${item.id}:${item.bonus_lists.join('.')}` : String(item.id))
 
@@ -128,7 +124,7 @@ export async function again(send: () => Promise<Response>, tries = 3, wait = 200
   }
 }
 
-export function r2(account: string, id: string, secret: string, bucket = 'twinmap-prices'): Store {
+function r2(account: string, id: string, secret: string, bucket = 'twinmap-prices'): Store {
   const url = (key: string) => `https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`
   const sign = (method: string, key: string, headers: Record<string, string> = {}, body?: string) => signed({ method, url: url(key), headers, body, id, secret, region: 'auto', now: new Date() })
   return {
@@ -159,7 +155,7 @@ async function token(id: string, secret: string): Promise<string> {
   if (!r.ok) throw new Error(`Battle.net token: ${r.status}`)
   return ((await r.json()) as { access_token: string }).access_token
 }
-async function api(region: string, bearer: string, path: string, wait: number): Promise<{ json: { auctions?: Auction[] & { id?: number; name?: string }[] }; modified: string }> {
+async function api<T>(region: string, bearer: string, path: string, wait: number): Promise<{ json: T; modified: string }> {
   const r = await again(() => fetch(`https://${region}.api.blizzard.com${path}?namespace=dynamic-forever-${region}&locale=en_US`, { headers: { authorization: `Bearer ${bearer}` } }), 3, wait)
   if (!r.ok) throw new Error(`${region} ${path}: ${r.status}`)
   return { json: (await r.json()) as never, modified: new Date(r.headers.get('last-modified') ?? Date.now()).toISOString() }
@@ -174,10 +170,10 @@ interface Index { region: string; made: string; houses: { id: number; name: stri
 export async function region(name: string, bearer: string, store: Store, log: (line: string) => void, wait = 2000): Promise<number> {
   const old = JSON.parse((await store.get(`prices/${name}/index.json`)) ?? 'null') as Index | null
   const seen = new Map(old?.houses.map((h) => [h.id, h]))
-  const { json } = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/`, wait)
+  const { json } = await api<{ auctions?: { id: number; name: string }[] }>(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/`, wait)
   const houses: Index['houses'] = []
   let failed = 0
-  for (const h of (json.auctions ?? []) as unknown as { id: number; name: string }[]) {
+  for (const h of json.auctions ?? []) {
     const was = seen.get(h.id)
     try {
       const kept = await house(name, h, was, bearer, store, log, wait)
@@ -195,9 +191,9 @@ export async function region(name: string, bearer: string, store: Store, log: (l
 type House = Index['houses'][number]
 /** One house: its new snapshot written to the store, and what the index says of it; null when it has nothing on sale. */
 async function house(name: string, h: { id: number; name: string }, was: House | undefined, bearer: string, store: Store, log: (line: string) => void, wait: number): Promise<House | null> {
-  const sold = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}`, wait)
+  const sold = await api<{ auctions?: Auction[] }>(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}`, wait)
   if (was && was.snapshot === sold.modified) { log(`${name} ${h.id} unchanged since ${sold.modified}`); return was }
-  const commodities = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}/commodities`, wait)
+  const commodities = await api<{ auctions?: Auction[] }>(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}/commodities`, wait)
   const listing = listingOf([...(sold.json.auctions ?? []), ...(commodities.json.auctions ?? [])])
   const items = Object.keys(listing).length
   if (!items) { log(`${name} ${h.id} empty`); return null }
@@ -205,7 +201,7 @@ async function house(name: string, h: { id: number; name: string }, was: House |
   const hours = nextHours(JSON.parse((await store.get(`${base}/hours.json`)) ?? 'null'), at, listing)
   const dayFile = nextDay(JSON.parse((await store.get(`${base}/${day}.json`)) ?? 'null'), day, at, listing)
   const files: [string, string][] = [
-    [`${base}.json`, JSON.stringify({ region: name, house: h.id, name: h.name, snapshot: at, items: listing })],
+    [`${base}.json`, JSON.stringify({ region: name, house: h.id, name: h.name, snapshot: at, items: listing } satisfies ListingFile)],
     [`${base}/hours.json`, JSON.stringify(hours)],
     [`${base}/${day}.json`, JSON.stringify(dayFile)],
   ]

@@ -23,11 +23,11 @@ export const RULESETS: { id: number; key: 'normal' | 'pvp' | 'roleplay' | 'rolep
  * Everlook (Blackwater). From the game's AuctionHouseRedirect, design/bnet/catalogo.md; Hardcore
  * (4) is closed. Written here by hand: changed by hand if Blizzard changes it.
  */
-export const HOUSES: Record<number, [number, number, number]> = { 1: [110, 113, 116], 2: [111, 114, 117], 3: [119, 120, 121], 4: [112, 115, 118], 15: [123, 124, 125] }
+const HOUSES: Record<number, [number, number, number]> = { 1: [110, 113, 116], 2: [111, 114, 117], 3: [119, 120, 121], 4: [112, 115, 118], 15: [123, 124, 125] }
 
 /** A for the Alliance, H for the Horde, N for the neutral house. */
 export type Side = 'A' | 'H' | 'N'
-export const SIDES = { A: 'alliance', H: 'horde', N: 'neutral' } as const
+const SIDES = { A: 'alliance', H: 'horde', N: 'neutral' } as const
 export const sideName = (s: Side): string => t(`auction.side.${SIDES[s]}`)
 
 export interface House {
@@ -118,7 +118,7 @@ export interface HoursFile {
   keys: Record<string, (Point | null)[]>
 }
 /** Of one key in one day: lowest of the day, mean typical, mean count, hours seen. */
-export type DayPoint = [number, number, number, number]
+type DayPoint = [number, number, number, number]
 /** prices/<region>/<house>/<YYYY-MM-DD>.json. */
 export interface DayFile {
   day: string
@@ -202,7 +202,7 @@ export interface AhNames {
 }
 
 /** The names, from the game's tables. */
-export function ahNames(classes: Table, subs: Table, bonus: Table, descriptions: Table): AhNames {
+function ahNames(classes: Table, subs: Table, bonus: Table, descriptions: Table): AhNames {
   const out: AhNames = { classes: {}, subs: {}, suffixes: {} }
   const text = (t: Table['rows'][number], field: number): string => {
     try {
@@ -333,7 +333,7 @@ export interface Category {
 }
 
 /** The category keys of an item, from the widest: class, subclass, and the slot of armour. */
-export function categoryKeys(item: Pick<AhItem, 'cls' | 'sub' | 'slot'>): string[] {
+function categoryKeys(item: Pick<AhItem, 'cls' | 'sub' | 'slot'>): string[] {
   const keys = [`${item.cls}`, `${item.cls}.${item.sub}`]
   if (item.cls === 4 && SLOTS[item.slot]) keys.push(`${item.cls}.${item.sub}.${item.slot === 20 ? 5 : item.slot}`)
   return keys
@@ -463,7 +463,7 @@ export function homeOf(hints: HouseHints | null | undefined): Home | null {
 export const sellsAt = (home: Home, house: House): boolean => home.region === house.region && home.ruleset === house.ruleset && (house.side === 'N' || house.side === home.side)
 
 /** The side of a race, by the game's token of it (Sheet.lua, who.race); undefined for a race not known here. */
-export function sideOfRace(race: unknown): 'A' | 'H' | undefined {
+function sideOfRace(race: unknown): 'A' | 'H' | undefined {
   if (typeof race !== 'string') return undefined
   if (['Human', 'Dwarf', 'NightElf', 'Gnome', 'Draenei', 'Worgen', 'HighElf'].includes(race)) return 'A'
   if (['Orc', 'Scourge', 'Tauren', 'Troll', 'BloodElf', 'Goblin'].includes(race)) return 'H'

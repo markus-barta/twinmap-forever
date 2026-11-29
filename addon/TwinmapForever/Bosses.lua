@@ -14,11 +14,7 @@ local _, ns = ...
 local KEPT = 2 * 60 * 60 -- seconds
 local Now = time or GetTime
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
-local function Str(v) if type(v) == "string" and not IsSecret(v) then return v end end
+local Try, Num, Str = ns.Try, ns.Num, ns.Str
 
 -- The map of the instance the character is in, or nothing in the open world.
 local function Instance()

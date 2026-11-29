@@ -1,7 +1,8 @@
 // Where things stand over the game's ground on the continents (shared/stands.ts, M23-F4), made once per build of the
 // game from the ground of the 3D view (heights.ts) and the walking grid shipped with the app (walk.ts): a few seconds a
 // continent.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { BLOCK_ZOOM, unpackLevels } from '../shared/levels'
@@ -62,8 +63,7 @@ export function makeStands(folder: string, worlds: readonly { name: string; cont
   for (const w of worlds) {
     const found = walk(w.continent), made: Stands = { ...(found ? standsOfWorld(join(folder, w.name), found) : { format: FORMAT, cells: 1, blocks: {} }), grid }
     const file = join(folder, w.name, STANDS_FILE)
-    writeFileSync(file + '.part', JSON.stringify(made))
-    renameSync(file + '.part', file)
+    writeAtomic(file, JSON.stringify(made))
     cells += Object.values(made.blocks).reduce((n, b) => n + b.length / 2, 0)
   }
   return cells

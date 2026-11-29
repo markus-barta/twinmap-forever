@@ -5,7 +5,7 @@
 // Away from it they go again. How it looks and every number here were chosen by the user on the
 // prototype design/terrain3d/inside.html and are written in design/ui.md, section 4.
 import * as THREE from 'three'
-import { rockCut, roomPixels, ROCK_SLOPE, type Piece, type UnderRoom } from '../../shared/inside'
+import { rockCut, ROOM_PIXELS_PER_YARD, roomPixels, ROCK_SLOPE, type Piece, type UnderRoom } from '../../shared/inside'
 import { inflated, type Terrain } from './terrain3d'
 import { TILES } from './web'
 
@@ -19,7 +19,7 @@ const EARTH = [0.42, 0.36, 0.29] as const // as the screen shows it
 /** Yards round a room within which the ground counts as its roof, fading. */
 const ROOF_EDGE = 12
 /** Yards round a room within which the ground can open at all: its roof seen aslant. */
-export const ROOF_REACH = 400
+const ROOF_REACH = 400
 /** Yards between two rooms of a building that lie over one another at one height: else their pictures flicker. */
 const APART = 0.3
 /** Yards a floor must be over the one beside it for a wall between them: less is one hall in two pictures, each with its own height. */
@@ -245,8 +245,8 @@ export class Inside3d {
     b.rooms.forEach((r, i) => {
       const dxt = pictures[i],
         p = r.piece,
-        w = p.width * 2,
-        h = p.height * 2
+        w = p.width * ROOM_PIXELS_PER_YARD,
+        h = p.height * ROOM_PIXELS_PER_YARD
       if (!dxt || dxt.length !== (w * h) / 2) return
       const pixels = roomPixels(dxt, w, h),
         cos = Math.cos(p.angle),

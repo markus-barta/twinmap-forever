@@ -17,7 +17,7 @@ export interface Sheet {
 export type Sheets = Record<string, Sheet>
 
 /** What the strip says: the pieces newer than what the app holds. */
-export interface SheetNews {
+interface SheetNews {
   key: string
   code: string
   rev: number

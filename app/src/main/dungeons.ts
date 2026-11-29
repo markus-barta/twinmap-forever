@@ -18,7 +18,8 @@
 // objects that stand on it:
 //   i<map>/under.json    { rule: ROCK_RULE, rooms }: of its pieces (interiors.json) those inside the ground, [index, floor,
 //                        yards of ground over it, 1 in rock]
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { dungeonFolder, type Placed } from '../shared/buildings'
 import { groundTextures } from '../shared/ground'
@@ -40,7 +41,7 @@ import { makeProps, PROPS_FILE } from './props'
 
 export const UNDER_FILE = 'under.json'
 /** Which rule told the rooms in rock (shared/inside.ts, inRock): a dungeon made with another is made again. 2: M23-F30 with ROCK_UNDER; 3: NOT_IN_ROCK. */
-export const ROCK_RULE = 3
+const ROCK_RULE = 3
 
 /**
  * The dungeon a path asks something made here of, by the game's number of its map; null for any other path. Its list
@@ -155,8 +156,7 @@ export function dungeonMaker(files: () => ClientFiles, folder: string, table: (b
         })
         if (cutRound.length) cut = (u, v) => rockCut(cutRound, u, v)
         const file = join(folder, name, UNDER_FILE)
-        writeFileSync(file + '.part', JSON.stringify({ rule: ROCK_RULE, rooms: under }))
-        renameSync(file + '.part', file)
+        writeAtomic(file, JSON.stringify({ rule: ROCK_RULE, rooms: under }))
       }
       // the objects first: the list of the buildings, written last, is what the view waits for
       makeProps([{ name, wdt, buried: rooms ?? 'all', rooms: pieces, ...(cut ? { cut } : {}) }], read, folder)

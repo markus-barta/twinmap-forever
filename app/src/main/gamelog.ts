@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const LOG_TO = 'https://api.twinmap.app/log'
+const LOG_TO = 'https://api.twinmap.app/log'
 const LARGEST = 200_000 // bytes of a session the server takes
 const REMEMBERED = 500 // sessions known as sent: an account keeps ten in its file
 const LOOK_EVERY = 5000 // ms between two looks at whether the game wrote its files
