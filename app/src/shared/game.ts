@@ -107,6 +107,9 @@ export function protocolMismatch(addon: number, automaticUpdates = true): Protoc
 export function createGame(automaticUpdates = true): { state: GameState; feed: (reading: Reading, now?: number) => void } {
   const state: GameState = { sections: {}, updatedAt: {}, protocol: null, blocks: 0, lost: 0, corrupt: 0 }
   const pending = new Map<string, { version: number; parts: Map<number, string> }>()
+  // The text of each section as it last came: sent again the same (the addon repeats some every few seconds), the
+  // section stays the very object it was, so whoever holds it sees nothing changed by its reference alone (M25-F4).
+  const texts = new Map<string, string>()
   let lastId: number | null = null
   let lastKey = ''
   let foreign = { protocol: -1, times: 0 }
@@ -145,11 +148,16 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
 
     let json = ''
     for (let part = 1; part <= reading.total; part++) json += section.parts.get(part) ?? ''
+    if (texts.get(reading.section) === json) {
+      state.updatedAt[reading.section] = now
+      return
+    }
     try {
       const data: unknown = JSON.parse(json)
       if (typeof data !== 'object' || data === null) throw new Error('not an object')
       state.sections[reading.section] = data
       state.updatedAt[reading.section] = now
+      texts.set(reading.section, json)
     } catch {
       state.corrupt++ // every block passed its checksum, yet the whole does not read: parts of two versions
     }

@@ -1230,13 +1230,15 @@
   function onFrame(drew: boolean): void {
     if (drew) watchSpeed()
     if (counting) count()
-    pins3d!.draw()
-    // The names: off with their layer; clear of the buttons and of the arrow, where it is on this view.
-    const me = map!.hasLayer(arrow) ? pins3d!.spot(arrow.getLatLng()) : null
-    names3d!.draw(layers.zones && !inside ? [...avoid3d, ...(me ? [{ left: me.x - 18, top: me.y - 18, right: me.x + 18, bottom: me.y + 18 }] : [])] : null)
-    if (labelled) {
-      const spot = spotOf(at(labelled.units))
-      if (spot.x !== labelled.spot.x || spot.y !== labelled.spot.y) labelled.spot = spot
+    // The pins, the names and the label only when the view or a pin changed (or now and then): a still view does not work.
+    if (pins3d!.frame(drew)) {
+      // The names: off with their layer; clear of the buttons and of the arrow, where it is on this view.
+      const me = map!.hasLayer(arrow) ? pins3d!.spot(arrow.getLatLng()) : null
+      names3d!.draw(layers.zones && !inside ? [...avoid3d, ...(me ? [{ left: me.x - 18, top: me.y - 18, right: me.x + 18, bottom: me.y + 18 }] : [])] : null)
+      if (labelled) {
+        const spot = spotOf(at(labelled.units))
+        if (spot.x !== labelled.spot.x || spot.y !== labelled.spot.y) labelled.spot = spot
+      }
     }
     tying ||= window.setTimeout(() => {
       tying = 0
@@ -1315,7 +1317,7 @@
       }
       // The view looks the way the 2D map is turned; the 2D map under it lies north up meanwhile, as its pins are copied from it.
       const azimuth = (map.getBearing() * Math.PI) / 180
-      threeD = true
+      threeD = hidden2d = true
       map.setBearing(0)
       for (const layer of shown) layer.remove()
       terrain.show(folder!, !!inside)
@@ -1337,7 +1339,7 @@
     mapAsTheView()
     // The 2D map turned as the view was looking.
     map.setBearing((((terrain.looking().azimuth * 180) / Math.PI) % 360 + 360) % 360)
-    threeD = false
+    threeD = hidden2d = false
     for (const layer of shown) layer.addTo(map)
     terrain.stop()
     terrain.heading = null
@@ -1508,7 +1510,13 @@
       sight.disconnect()
       sized.disconnect()
       clearTimeout(laying)
+      clearTimeout(tying)
       cancelAnimationFrame(gliding)
+      // The 3D view goes with the map: its loop stopped and its WebGL let go. A map that comes back makes its own.
+      terrain?.dispose()
+      pins3d?.clear()
+      names3d?.clear()
+      compass?.dispose()
       map = undefined
       made.remove()
     }
@@ -1743,9 +1751,13 @@
     }
     return picture
   }
+  // Under the 3D view the 2D map is not seen and its canvas is left blank (pins3d.ts paints the pins again from their
+  // layers); back in 2D, drawFixed runs again (its effect reads threeD) and they are painted. A plain flag, not threeD:
+  // read while Leaflet paints, inside whatever effect moved the map, a state would tie that effect to the 3D view.
+  let hidden2d = false
   const FixedPinMark = L.CircleMarker.extend({
     _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement } }) {
-      if (this._empty()) return
+      if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
   }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
@@ -1814,7 +1826,7 @@
     }
   }
   $effect(() => {
-    void [laid, inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, threeD, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 

@@ -55,10 +55,22 @@
   // it was (keptSections), so what is worked out from it does not change at every snapshot.
   let link = $state.raw<LinkSnapshot | null>(null)
   let now = $state(Date.now())
-  // A listener must give nothing back: what it returns is copied across to the preload script, and a state object cannot be.
-  window.twinmap.onLink((snapshot) => {
+  // Hidden (minimized, or covered by the game: Chromium says so), the window keeps only the last snapshot and takes it when
+  // it shows again: nobody sees a map drawn meanwhile. It still says it took each, so main sends at the same pace.
+  let held: LinkSnapshot | null = null
+  const take = (snapshot: LinkSnapshot): void => {
     link = keptSections(link, snapshot)
     now = Date.now()
+  }
+  // A listener must give nothing back: what it returns is copied across to the preload script, and a state object cannot be.
+  window.twinmap.onLink((snapshot) => {
+    held = document.visibilityState === 'hidden' ? snapshot : null
+    if (!held) take(snapshot)
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' || !held) return
+    take(held)
+    held = null
   })
   // The pins of the quests Questie shows: they come when they change, not with every reading.
   let quests = $state.raw<QuestPin[]>([])

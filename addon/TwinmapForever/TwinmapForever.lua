@@ -22,6 +22,13 @@ local DEFAULTS = {
 }
 ns.DEFAULTS = DEFAULTS
 
+-- The instance the character is in, as the game tells it: its name, its kind ("none" in the open world, "party",
+-- "raid", "pvp"...) and the game's number of its map. Every file asks here, each with its own test of the kind.
+function ns.Instance()
+  local ok, name, kind, _, _, _, _, _, id = pcall(GetInstanceInfo)
+  if ok then return name, kind, id end
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()

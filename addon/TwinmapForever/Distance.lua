@@ -229,7 +229,7 @@ end
 
 local function Read(now)
   if not StillOurs() then
-    yielded = select(8, Try(GetInstanceInfo))
+    yielded = select(3, ns.Instance())
     return Stop(true)
   end
   local d = Try(C_Navigation.GetDistance)
@@ -281,7 +281,7 @@ end
 local function Wanted()
   if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS then return false end
   if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetDistance) then return false end
-  local _, kind, _, _, _, _, _, map = Try(GetInstanceInfo)
+  local _, kind, map = ns.Instance()
   if kind ~= "party" and kind ~= "raid" then
     yielded = nil
     return false
@@ -298,12 +298,14 @@ local function Start(now)
   Begin(now)
 end
 
-local lookedAt = 0
+local sinceLook = 1
 local frame = CreateFrame("Frame")
-frame:SetScript("OnUpdate", function()
+frame:SetScript("OnUpdate", function(_, elapsed)
+  sinceLook = sinceLook + elapsed
+  if sinceLook < 1 and not running then return end -- the game is asked nothing between two looks
   local now = GetTime()
-  if now - lookedAt >= 1 then
-    lookedAt = now
+  if sinceLook >= 1 then
+    sinceLook = 0
     local wanted = Wanted()
     if wanted and not running then Start(now) elseif running and not wanted then Stop() end
   end

@@ -88,11 +88,14 @@ export function releasesIn(lang: string, english: Release[], news: Record<string
  * The releases to show: since, the version the player last saw them at ('' when not known, as for one who updated from before this
  * window: then only this version), up to this one; or every release with 'all' (Settings, What's new).
  */
-export function newsFor(lang: string, since: string | 'all', version: string, english = releasesOf(changelog), news = NEWS): Release[] {
+export function newsFor(lang: string, since: string | 'all', version: string, english = ENGLISH, news = NEWS): Release[] {
   const all = releasesIn(lang, english, news)
   if (since === 'all') return all
   return all.filter((r) => !after(r.version, version) && (since === '' ? r.version === version : after(r.version, since)))
 }
+
+// The CHANGELOG read once: the window asks for the news again whenever setup comes.
+const ENGLISH = releasesOf(changelog)
 
 /** The files of news/, by version. */
 const NEWS: Record<string, News> = Object.fromEntries(

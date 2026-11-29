@@ -326,20 +326,22 @@ export function partAt(boxes: Box[], { u, v }: Yards): number {
 /**
  * The pixels of a room's picture from its DXT1 blocks: red, green, blue and whether it is solid.
  * In a block whose first color is not the greater, the fourth choice is see-through: that is how
- * the game cuts the shape of a room out of its square picture.
+ * the game cuts the shape of a room out of its square picture. Blocks the picture is too short
+ * for, and pixels past its edges, stay see-through.
  */
 export function roomPixels(dxt: Uint8Array, width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
   const view = new DataView(dxt.buffer, dxt.byteOffset, dxt.byteLength), rgba = new Uint8ClampedArray(width * height * 4)
   const color = (c: number): number[] => [(((c >> 11) & 31) * 255) / 31, (((c >> 5) & 63) * 255) / 63, ((c & 31) * 255) / 31]
   for (let by = 0, p = 0; by < height; by += 4) {
     for (let bx = 0; bx < width; bx += 4, p += 8) {
+      if (p + 8 > dxt.byteLength) return rgba
       const c0 = view.getUint16(p, true), c1 = view.getUint16(p + 2, true), a = color(c0), b = color(c1), choice = view.getUint32(p + 4, true)
       const four = c0 > c1
         ? [a, b, a.map((x, i) => (2 * x + b[i]!) / 3), a.map((x, i) => (x + 2 * b[i]!) / 3)]
         : [a, b, a.map((x, i) => (x + b[i]!) / 2), null]
       for (let i = 0; i < 16; i++) {
-        const c = four[(choice >>> (i * 2)) & 3]
-        if (c) rgba.set([c[0]!, c[1]!, c[2]!, 255], ((by + (i >> 2)) * width + bx + (i & 3)) * 4)
+        const c = four[(choice >>> (i * 2)) & 3], x = bx + (i & 3), y = by + (i >> 2)
+        if (c && x < width && y < height) rgba.set([c[0]!, c[1]!, c[2]!, 255], (y * width + x) * 4)
       }
     }
   }

@@ -92,4 +92,4 @@ local function BuildQuestie()
 end
 
 -- Every five seconds: a quest finished changes its pin in the app well within fifteen.
-ns.sections[#ns.sections + 1] = { name = "questie", period = 5, build = BuildQuestie, spread = true }
+ns.sections[#ns.sections + 1] = { name = "questie", period = 5, build = BuildQuestie, spread = true, idle = function() return not QuestieLoader end }

@@ -144,6 +144,9 @@ for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "LOOT
   pcall(frame.RegisterEvent, frame, event)
 end
 frame:SetScript("OnEvent", function(_, event)
+  -- The log off, the game is asked nothing. The quests' objectives are read from the first update after it is on: a
+  -- step made in that very update has nothing to be told from, and is not written down.
+  if not ns.Logging() then return end
   if talking[event] then
     Talk(event)
   elseif event == "PLAYER_TARGET_CHANGED" then

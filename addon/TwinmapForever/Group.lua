@@ -62,7 +62,7 @@ local function Say(now)
   local text, wait
   if map then
     text, wait = ("1 %d %.2f %.2f"):format(map, x, y), SAY_EVERY
-  elseif here and select(8, Try(GetInstanceInfo)) == here.i then
+  elseif here and select(3, ns.Instance()) == here.i then
     text, wait = ("2 %d %.1f %.1f %d"):format(here.i, here.x, here.y, Num(here.l) or 0), SAY_INSIDE
     if text == said and now < saidAt + SAY_AGAIN then return end
     said = nil
@@ -75,12 +75,12 @@ end
 local frame = CreateFrame("Frame")
 -- The group hears where the character is whatever the strip does: paused, it still does. Looked at
 -- twice a second, as the section "group" was before.
-local sayAt = 0
-frame:SetScript("OnUpdate", function()
-  local now = GetTime()
-  if not ns.ready or now < sayAt then return end
-  sayAt = now + 0.5
-  Say(now)
+local sinceSay = 0.5
+frame:SetScript("OnUpdate", function(_, elapsed)
+  sinceSay = sinceSay + elapsed
+  if not ns.ready or sinceSay < 0.5 then return end
+  sinceSay = 0
+  Say(GetTime())
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")

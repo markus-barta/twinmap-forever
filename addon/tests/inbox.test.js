@@ -236,6 +236,25 @@ test('text stays text whatever it holds, in one font and in pieces', () => {
   assert.equal(part(addon, 'parts.pin.name'), name + '!');
 });
 
+test('a full font is measured 200 letters a frame at most, and arrives whole', () => {
+  const { addon } = world();
+  // Every letter measured on the inbox's text, counted by frame.
+  addon.lua(`local make = UIParent.CreateFontString
+    function UIParent:CreateFontString(...)
+      local s = make(self, ...)
+      local set = s.SetText
+      function s:SetText(t) LETTERS = LETTERS + 1 return set(self, t) end
+      return s
+    end
+    LETTERS, MOST = 0, 0`);
+  const frames = (n) => addon.lua(`for _ = 1, ${n} do LETTERS = 0; T_run(1 / 60); MOST = math.max(MOST, LETTERS) end`);
+  frames(60);
+  assert.equal(send({ big: 'x'.repeat(950) }).pieces, 1);
+  for (let i = 0; i < 40; i++) (frames(15), hearNow());
+  assert.equal(part(addon, '#parts.big'), '950');
+  assert.equal(addon.lua('return MOST'), '200');
+});
+
 test('after a /reload the news is still there, reading goes on from the next name and no slot is spent', () => {
   const { addon, enter, got } = world('pin');
   send({ pin: { name: 'Kept' } });

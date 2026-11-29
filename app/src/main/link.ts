@@ -12,6 +12,7 @@ import { startInside, type Inside, type InsideReport } from './minimap'
 
 // Tuning knobs.
 const READ_EVERY = 15 // ms: a block stays up 50 ms, so it is seen about three times
+const IDLE_EVERY = 500 // ms between looks at a minimized game's window, or at a recorded session while paused
 const FIND_EVERY = 3000 // ms between looks for the game's window while it is not open
 const EDGE_KEPT = 5000 // ms without a strip before the edges of the window are read in turn again, one a read
 // The edges the addon may draw on, in the order they are tried: top and bottom first, where most players keep it.
@@ -102,13 +103,14 @@ export function startLink(
     looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now)
   }
 
-  const timer = setInterval(() => {
+  // Gives how long until the next tick: the strip is read every READ_EVERY only while there is one to read.
+  const tick = (): number => {
     const now = Date.now()
     if (replay) {
-      if (paused) return
+      if (paused) return IDLE_EVERY
       const row = replay()
       status = 'open'
-      if (!row) return
+      if (!row) return READ_EVERY
       reads++
       game.feed(decodeRow(row), now)
       // In a trial the minimap is cut from the window TWINMAP_WINDOW names by its title, as the portrait is.
@@ -118,37 +120,44 @@ export function startLink(
         const place = walk.filter((p) => p.ms <= now - walkFrom).at(-1) ?? null
         found = place && (found && found.u === place.u && found.v === place.v ? found : { u: place.u, v: place.v, facing: place.facing, level: place.level, ...(place.open ? { open: true } : {}), at: now })
       }
-      return
+      return READ_EVERY
     }
     if (hwnd === null) {
-      if (now < lookAgainAt) return
+      if (now < lookAgainAt) return lookAgainAt - now
       lookAgainAt = now + FIND_EVERY
       hwnd = findGameWindow()
-      if (hwnd === null) return
+      if (hwnd === null) return FIND_EVERY
     }
     const state = windowState(hwnd)
     if (state === 'gone') {
       hwnd = null
       status = 'closed'
-      return
+      return READ_EVERY
     }
     status = state
-    if (state === 'minimized') return
+    if (state === 'minimized') return IDLE_EVERY
 
     if (paused) {
       if (now >= pausedAt + PAUSED_FOR) {
-        if (now < pausedAt + PAUSED_EVERY) return
+        if (now < pausedAt + PAUSED_EVERY) return pausedAt + PAUSED_EVERY - now
         pausedAt = now
       }
     }
-    if (waiting) return
+    if (waiting) return READ_EVERY
     if (now - edgeSeenAt > EDGE_KEPT) edge = EDGES[(EDGES.indexOf(edge) + 1) % EDGES.length]!
     waiting = true
     const window = hwnd
     void readRowLater(window, edge)
       .then((row) => row && hwnd === window && onRow(window, row, Date.now()))
       .finally(() => (waiting = false))
-  }, READ_EVERY)
+    return READ_EVERY
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const again = (ms: number): void => {
+    clearTimeout(timer)
+    timer = setTimeout(() => again(tick()), ms)
+  }
+  again(READ_EVERY)
 
   // A row read off the game's window: what the strip on it says.
   const onRow = (hwnd: WindowHandle, row: Buffer, now: number): void => {
@@ -193,6 +202,7 @@ export function startLink(
       paused = on
       if (on) pausedAt = 0
       else resumedAt = Date.now()
+      if (timer !== undefined) again(0) // read at once, not at the end of the paused wait
     },
     inside: () => inside.report(),
     // A rectangle of the game's window, told in pixels of the game: only what the game itself shows there, never a window over it.
@@ -201,6 +211,9 @@ export function startLink(
       const window = hwnd ?? (replay && process.env.TWINMAP_WINDOW ? findWindow(process.env.TWINMAP_WINDOW) : null)
       return window === null ? null : readRect(window, Math.round(x * stretch), Math.round(y * stretch), Math.round(width * stretch), Math.round(height * stretch), true)
     },
-    stop: () => clearInterval(timer),
+    stop() {
+      clearTimeout(timer)
+      timer = undefined
+    },
   }
 }

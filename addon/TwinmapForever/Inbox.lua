@@ -26,6 +26,8 @@ local POLL, POLL_INSIDE, POLL_PIECES = 5, 1.5, 1
 -- 15 November 2026, in a fight too): it is asked again every frame.
 local GIVE_UP, PROBE_WAIT = 8, 2
 local MAX_FAILS = 3
+local LETTERS_A_FRAME = 200 -- letters of a font measured in one frame at most: a full font takes 6
+local LOOK = 0.25           -- seconds between two looks at whether a read is due
 
 -- Who takes each part of the news: ns.receivers.name = function(value, part, again), value nil for a
 -- part taken away. Called at login with what was last received (again true: nothing new came), and it
@@ -102,7 +104,7 @@ ns.receivers.latest = function(version)
 end
 
 local text, reading
-local fails, acc = 0, POLL
+local fails, acc, look = 0, POLL, 0
 
 -- The addon changed the point followed (a click, a stop of the route reached): the app plans the way there and sends
 -- it, so the next read comes 2 seconds from now (M24-F7), and the journey in some 3 seconds rather than up to 7.
@@ -120,28 +122,36 @@ local function DataWidth(i)
 end
 
 -- What the font carries: a byte in the width of each data letter. The first two say how wide 0 and
--- 255 are, then length and sum, then the text. Anything that does not add up is no data.
-local function ReadData()
-  local w0, w255 = DataWidth(0), DataWidth(1)
-  if not (w0 and w255) or w255 <= w0 then return nil end
+-- 255 are (measured with the number), then length and sum, then the text. Anything that does not add
+-- up is no data. A text is measured LETTERS_A_FRAME letters a frame at most, the font kept on the
+-- text meanwhile: the whole of a full font in one frame is a hitch the player sees. data: the read
+-- under way, { w0, w255, len, want, sum, at, bytes }. Gives back the text once read whole, nil before
+-- and for no data (data.failed).
+local function ReadData(data)
   local function Byte(i)
     local w = DataWidth(i + 2)
-    local v = w and math.floor((w - w0) / (w255 - w0) * 255 + 0.5)
+    local v = w and math.floor((w - data.w0) / (data.w255 - data.w0) * 255 + 0.5)
     return v and v >= 0 and v <= 255 and v or nil
   end
-  local h1, h2, h3, h4 = Byte(0), Byte(1), Byte(2), Byte(3)
-  if not (h1 and h2 and h3 and h4) then return nil end
-  local len = h1 * 256 + h2
-  if len < 1 or len > DATA_LETTERS - 6 then return nil end
-  local bytes, sum = {}, 0
-  for i = 1, len do
-    local v = Byte(i + 3)
-    if not v then return nil end
-    bytes[i] = string.char(v)
-    sum = (sum * 31 + v) % 65536
+  local budget = LETTERS_A_FRAME
+  if not data.len then
+    local h1, h2, h3, h4 = Byte(0), Byte(1), Byte(2), Byte(3)
+    budget = budget - 4
+    data.len, data.want = h1 and h2 and h1 * 256 + h2, h3 and h4 and h3 * 256 + h4
+    if not (data.len and data.want) or data.len < 1 or data.len > DATA_LETTERS - 6 then data.failed = true return end
+    data.sum, data.at, data.bytes = 0, 0, {}
   end
-  if sum ~= h3 * 256 + h4 then return nil end
-  return table.concat(bytes)
+  for _ = 1, math.min(budget, data.len - data.at) do
+    local i = data.at + 1
+    local v = Byte(i + 3)
+    if not v then data.failed = true return end
+    data.bytes[i] = string.char(v)
+    data.sum = (data.sum * 31 + v) % 65536
+    data.at = i
+  end
+  if data.at < data.len then return end
+  if data.sum ~= data.want then data.failed = true return end
+  return table.concat(data.bytes)
 end
 
 -- News as the app writes it: { id, seq, parts } with "from", the send it goes on top of, or "all".
@@ -192,12 +202,13 @@ end
 -- two data letters that say how wide 0 and 255 are, 51,000 units apart: measured on B and C, 500
 -- apart, half a pixel was 1.3% and A read one number off (48 as 47, at an interface scale of 1.2).
 -- The letter of 0 is as wide as the A of number 0.
+-- Also the widths of the data letters of 0 and 255, for ReadData.
 local function ReadNumber()
   local a, b, c, d0, d255 = Width("A"), Width("B"), Width("C"), DataWidth(0), DataWidth(1)
   if not (a and b and c and d0 and d255) or d255 <= d0 then return nil end
   local perUnit = (d255 - d0) / (255 * D_STEP)
   if math.abs(perUnit * EM / SIZE - 1) > 0.2 or math.abs((b - c) / perUnit - (B_WIDTH - C_WIDTH)) > 100 then return nil end
-  return math.floor((a - d0) / perUnit / A_STEP + 0.5)
+  return math.floor((a - d0) / perUnit / A_STEP + 0.5), d0, d255
 end
 
 local function Failed()
@@ -209,6 +220,7 @@ end
 
 local bank -- the names this run of the game has
 local seen  -- the number of the font last taken in
+local data  -- the text of a font being measured (ReadData)
 
 -- Until SetFont says yes the font is still loading and the text measures the previous one.
 -- The text is set anyway: that is what asks the game to go on loading it.
@@ -218,21 +230,27 @@ local function Attempt()
     -- The last name of the bank, read for nothing but being there: the app made the names past
     -- OLD_BANK later, and a game that was running then does not have them until it starts again.
     if ok and assigned then
-      bank, reading, acc = BANK - 1, nil, POLL -- and the first read at the next frame
+      bank, reading, acc, look = BANK - 1, nil, POLL, 0 -- and the first read at the next frame
     elseif reading.waited > PROBE_WAIT then
-      bank, reading, acc = OLD_BANK, nil, POLL
+      bank, reading, acc, look = OLD_BANK, nil, POLL, 0
     end
     return
   end
-  local number = ReadNumber()
+  local number, w0, w255 = ReadNumber()
   if not (ok and assigned) then return end
   if not number then return Failed() end
   reading, fails, ns.signal = nil, 0, "reading"
   if number == seen then return end
-  local data = ReadData()
-  if not data then return end -- the read fell in the middle of a write: the next one has it
-  seen = number
-  local news = data:sub(1, 1) == "#" and Piece(data) or Decode(data)
+  data = { number = number, w0 = w0, w255 = w255 } -- measured from the next frame on
+end
+
+-- The text of the font under way, some letters a frame; what it says taken in once read whole.
+local function Continue()
+  local said = ReadData(data)
+  if data.failed then data = nil return end -- the read fell in the middle of a write: the next one has it
+  if not said then return end
+  seen, data = data.number, nil
+  local news = said:sub(1, 1) == "#" and Piece(said) or Decode(said)
   if news then Take(news) end
 end
 
@@ -270,15 +288,18 @@ frame:SetScript("OnEvent", function()
 end)
 frame:SetScript("OnUpdate", function(_, elapsed)
   if not started or (ns.signal ~= "waiting" and ns.signal ~= "reading") then return end
+  if data then return Continue() end
   if reading then
     reading.waited = reading.waited + elapsed
     Attempt()
     if reading and reading.waited > GIVE_UP then Failed() end
     return
   end
-  acc = acc + elapsed
-  local ok, _, kind = pcall(GetInstanceInfo)
-  if acc >= (ns.pieces and POLL_PIECES or ok and (kind == "party" or kind == "raid") and POLL_INSIDE or POLL) then
+  acc, look = acc + elapsed, look - elapsed
+  if look > 0 then return end
+  look = LOOK
+  local _, kind = ns.Instance()
+  if acc >= (ns.pieces and POLL_PIECES or (kind == "party" or kind == "raid") and POLL_INSIDE or POLL) then
     acc = 0
     BeginRead()
   end

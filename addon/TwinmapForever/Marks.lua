@@ -57,6 +57,9 @@ function ns.EachMark(fn)
   if target and not met then fn(target, true, false, false) end
 end
 
+-- Whether there is any flag of a mark to draw, before the point followed.
+function ns.AnyMark() return next(marks) ~= nil or next(fresh) ~= nil end
+
 local function Remove(flag)
   if flag.id then
     New()[flag.id], fresh[flag.id] = nil, nil

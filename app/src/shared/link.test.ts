@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { t } from './i18n'
 import { protocolMismatch, type GameState } from './game'
-import { experience, keptSections, linkStatus, LOST_AFTER, type LinkSnapshot } from './link'
+import { experience, forWindow, keptSections, linkKey, linkStatus, LOST_AFTER, WINDOW_SECTIONS, type LinkSnapshot } from './link'
 
 const NOW = 1_000_000
 const link = (game: LinkSnapshot['game'], state: Partial<GameState> = {}, seconds = 600): LinkSnapshot => ({
@@ -102,4 +104,30 @@ test('a section that has not arrived again stays the same object, one that arriv
   expect(kept.state.sections.kills).toBe(next.state.sections.kills)
   expect(kept.seconds).toBe(next.seconds)
   expect(keptSections(null, next)).toBe(next)
+})
+
+test('the window and the phones get the sections the window reads, and only those', () => {
+  // Every section the window's code reads (and linkStatus, which it runs): one more read there and this list must have it too.
+  const files = [join(__dirname, 'link.ts'), ...readdirSync(join(__dirname, '../renderer/src'), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.(svelte|ts)$/.test(f.name) && !f.name.endsWith('.test.ts')).map((f) => join(f.parentPath, f.name))]
+  const read = new Set<string>()
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8')
+    expect(text, file).not.toMatch(/state\.sections\??\.?\[/) // a section asked for by a name worked out: the list could not know it
+    for (const [, name] of text.matchAll(/state\.sections\??\.(\w+)/g)) read.add(name!)
+  }
+  expect([...read].sort()).toEqual([...WINDOW_SECTIONS].sort())
+  expect(WINDOW_SECTIONS).toEqual(['char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time'])
+
+  const all = { pos: { x: 1 }, char: { level: 24 }, sheet: { p: {} }, questie: [], quests: {}, model: {} }
+  const told = forWindow(link('open', { sections: all, updatedAt: { pos: 1, char: 2, sheet: 3, questie: 4, quests: 5, model: 6 } }))
+  expect(Object.keys(told.state.sections).sort()).toEqual(['char', 'pos'])
+  expect(told.state.sections.pos).toBe(all.pos)
+  expect(told.state.updatedAt).toEqual({ pos: 1, char: 2, sheet: 3, questie: 4, quests: 5, model: 6 }) // when anything came: linkStatus
+})
+
+test('a snapshot is worth sending when a section came or the link changed, not for its clock', () => {
+  const base = link('open', heard(1000))
+  expect(linkKey({ ...base, seconds: 999, reads: 12345, cpu: 3.2 })).toBe(linkKey(base))
+  for (const other of [link('open', heard(500)), link('minimized', heard(1000)), { ...base, paused: true }, { ...base, resumedAt: NOW }, { ...base, inside: { why: 'no rooms' } }])
+    expect(linkKey(other)).not.toBe(linkKey(base))
 })

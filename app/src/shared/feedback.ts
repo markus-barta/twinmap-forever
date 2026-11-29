@@ -50,6 +50,7 @@ export interface FeedbackSent {
 /** Where Send delivers a message: server/src/index.ts, which files it for the developer to read. */
 export const SEND_TO = 'https://api.twinmap.app/feedback'
 export const LONGEST_MESSAGE = 5000 // characters, as the server allows
+export const LONGEST_LOG = 50_000 // characters, as the server allows (LONGEST.log in server/src/index.ts): the latest are sent
 
 /**
  * Sends what the player wrote. Gives null when it is delivered, else the words to show them.
@@ -63,7 +64,7 @@ export async function sendFeedback(sent: unknown, log: () => string, to: string 
     message,
     email: typeof email === 'string' ? email.trim() : '',
     details: typeof details === 'string' ? details.slice(0, LONGEST) : '',
-    log: withLog === true ? log() : '',
+    log: withLog === true ? log().slice(-LONGEST_LOG) : '',
   }
   try {
     const answer = await fetch(to, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })

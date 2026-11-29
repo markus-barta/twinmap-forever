@@ -11,6 +11,7 @@ import { COLOURS } from './look'
 import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
+type Sorted = { markers: L.Marker[]; marks: L.CircleMarker[]; lines: L.Polyline[] }
 type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number }
 /** A line that is a flight: on the 3D view an arc through the air from end to end, not a line along the ground. */
 export const ARC = { arc: true } as L.PolylineOptions
@@ -84,10 +85,16 @@ const CROWD = 1.5,
  */
 const OFF_FLOOR = 0.45
 const thinned = (s: Spot, crowd = CROWD): number => s.shows * Math.max(0, Math.min(1, 2 - s.away / crowd))
+/** Milliseconds after which all is painted again with nothing seen changing: what changes unseen (a hill looked at again, a picture come, a name measured). */
+const AGAIN_MS = 250
 
 export class Pins3d {
   private canvas = document.createElement('canvas')
-  private copies = new Map<L.Marker, { from: HTMLElement; copy: HTMLElement }>()
+  private copies = new Map<L.Marker, { from: HTMLElement; copy: HTMLElement; at: L.LatLng }>()
+  // The layers of the map by kind, as they were added: made again when one comes or goes, not walked at every draw.
+  private sorted: Sorted | null = null
+  private stale = true
+  private drawnAt = 0
   private painted: { layer: L.CircleMarker; x: number; y: number; r: number }[] = []
   private lines = new Map<string, Spot[]>() // the points of the lines of this frame
   private down: { x: number; y: number } | null = null
@@ -109,6 +116,7 @@ export class Pins3d {
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
     this.tip.style.cssText = 'left:0;top:0;z-index:200000;visibility:hidden'
     host.append(this.canvas, this.tip)
+    map.on('layeradd layerremove', () => ((this.sorted = null), (this.stale = true)))
     // The arrow is a body in the scene, under this layer: a hole is kept in the layer where it is, so that no pin and no line
     // lies over it, as none does on the 2D map.
     // ponytail: the hole is round and cuts whatever is there, a tooltip too. A second scene drawn over this layer if a cut pin ever looks wrong.
@@ -146,7 +154,23 @@ export class Pins3d {
     return null
   }
 
-  draw(): void {
+  /**
+   * At every frame of the view. The arrow is told where it is; the rest is painted again only when the view was drawn
+   * again (moved), a pin came, went or moved, or now and then: a still view does not work. True when it was.
+   */
+  frame(moved: boolean): boolean {
+    if (this.map.hasLayer(this.arrow)) {
+      const ll = this.arrow.getLatLng()
+      this.body.set(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.heading(), this.arrow.options.opacity ?? 1, this.floor())
+    } else this.body.hide()
+    if (!moved && !this.stale && performance.now() - this.drawnAt < AGAIN_MS && !this.sorted?.markers.some((m) => this.copies.get(m)?.at !== m.getLatLng() || this.copies.get(m)?.from !== m.getElement())) return false
+    this.draw()
+    return true
+  }
+
+  private draw(): void {
+    this.stale = false
+    this.drawnAt = performance.now()
     const { width: w, height: h } = this.terrain.size,
       ratio = devicePixelRatio
     if (this.canvas.width !== Math.round(w * ratio) || this.canvas.height !== Math.round(h * ratio)) {
@@ -157,25 +181,31 @@ export class Pins3d {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, w, h)
     this.painted = []
-    const lines: L.Polyline[] = [],
-      marks: L.CircleMarker[] = [],
-      seen = new Set<L.Marker>()
-    let me = false
-    this.map.eachLayer((layer) => {
-      if (layer === this.arrow) {
-        // The arrow: not a copy, the body in the scene.
-        const ll = this.arrow.getLatLng()
-        this.body.set(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.heading(), this.arrow.options.opacity ?? 1, this.floor())
-        me = true
-      } else if (layer instanceof L.Marker) this.copy(layer, seen)
-      else if (layer instanceof L.CircleMarker) marks.push(layer)
-      else if (layer instanceof L.Polyline) lines.push(layer)
-    })
-    if (!me) this.body.hide()
+    if (!this.sorted) {
+      // The arrow is not among them: it is the body in the scene (frame). The names of places are not pins.
+      const sorted: Sorted = (this.sorted = { markers: [], marks: [], lines: [] })
+      this.map.eachLayer((layer) => {
+        if (layer === this.arrow) return
+        if (layer instanceof L.Marker) {
+          const el = layer.getElement()
+          if (el && !el.classList.contains('place')) sorted.markers.push(layer)
+        } else if (layer instanceof L.CircleMarker) sorted.marks.push(layer)
+        else if (layer instanceof L.Polyline) sorted.lines.push(layer)
+      })
+    }
+    const seen = new Set<L.Marker>()
+    for (const marker of this.sorted.markers) this.copy(marker, seen)
     const step = this.terrain.looking().seen / POINTS_A_VIEW
     this.lines.clear()
-    for (const line of lines) this.paintLine(ctx, line, step)
-    for (const mark of marks) this.paintMark(ctx, mark, w, h, ratio)
+    for (const line of this.sorted.lines) this.paintLine(ctx, line, step)
+    // A pin past the fog, or far enough to be faded out, is not looked for on the ground: spot() would say it does not show.
+    const c = this.terrain.camera.position,
+      reach = this.terrain.reach,
+      crowded = Math.min(reach, 2 * CROWD * this.terrain.looked)
+    for (const mark of this.sorted.marks) {
+      const ll = mark.getLatLng()
+      if (Math.hypot(ll.lng * YARDS_PER_UNIT - c.x, -ll.lat * YARDS_PER_UNIT - c.z) < ((mark.options as Painted).picture ? crowded : reach)) this.paintMark(ctx, mark, w, h, ratio)
+    }
     ctx.globalAlpha = 1
     for (const [marker, c] of this.copies) {
       if (seen.has(marker)) continue
@@ -194,14 +224,17 @@ export class Pins3d {
     else this.tip.replaceChildren(says.cloneNode(true))
     const off = L.point(from.options.offset ?? [0, 0])
     this.tipped = { marker, dx: off.x, dy: off.y }
+    this.stale = true
   }
   private untip(): void {
     this.tipped = null
+    this.stale = true
     this.tip.style.visibility = 'hidden'
   }
 
   /** Nothing over the view: it is off. */
   clear(): void {
+    this.stale = true
     for (const c of this.copies.values()) c.copy.remove()
     this.copies.clear()
     this.untip()
@@ -226,10 +259,10 @@ export class Pins3d {
       copy.addEventListener('mouseenter', () => this.tipOf(marker))
       copy.addEventListener('mouseleave', () => this.tipped?.marker === marker && this.untip())
       this.host.append(copy)
-      this.copies.set(marker, (c = { from, copy }))
+      this.copies.set(marker, (c = { from, copy, at: marker.getLatLng() }))
     }
     seen.add(marker)
-    const ll = marker.getLatLng(),
+    const ll = (c.at = marker.getLatLng()),
       x = ll.lng * YARDS_PER_UNIT,
       z = -ll.lat * YARDS_PER_UNIT,
       door = from.classList.contains('door'),

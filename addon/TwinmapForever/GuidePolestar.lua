@@ -110,22 +110,22 @@ ns.GuideSource({
       Try(P().On, msg, function() changed("live") end)
     end
   end,
+  -- The guide's head and the steps to read, each then read with step(): a few a frame (Guide.lua).
   guide = function()
     local g = E().GetGuide()
     if type(g) ~= "table" or g.id == nil then return nil end
-    local steps = {}
-    for _, s in ipairs(Shown()) do
-      local view = Try(E().GetStepView, s.i, true)
-      if type(view) == "table" then
-        steps[#steps + 1] = { n = s.n, title = Text(view.title) or ("#" .. s.n), note = Text(view.note), why = view.status == "na" and Text(view.why) or nil, lines = Lines(view), at = At(view) }
-      end
-    end
     -- The category, as the guide's choice lists it, when the guide does not carry it.
     local group = Text(g.category)
     for _, h in ipairs(not group and Try(P().Guides and P().Guides.List) or {}) do
       if type(h) == "table" and h.id == g.id then group = Text(h.category) break end
     end
-    return { id = tostring(g.id), title = Text(g.title) or tostring(g.id), group = group, steps = steps }
+    return { id = tostring(g.id), title = Text(g.title) or tostring(g.id), group = group, shown = Shown() }
+  end,
+  step = function(s)
+    local view = Try(E().GetStepView, s.i, true)
+    if type(view) == "table" then
+      return { n = s.n, title = Text(view.title) or ("#" .. s.n), note = Text(view.note), why = view.status == "na" and Text(view.why) or nil, lines = Lines(view), at = At(view) }
+    end
   end,
   live = function()
     local e = E()

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -6,7 +6,7 @@ import { t } from '../shared/i18n'
 import type { LinkStatus } from '../shared/link'
 import { setupComplete, setupPages, timeLeft, type SetupStatus, pageOf } from '../shared/setup'
 import type { TilesStatus } from '../shared/tiles-status'
-import { addonVersion, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
+import { addonHearsFonts, addonVersion, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 
 const folder = (): string => mkdtempSync(join(tmpdir(), 'twinmap-setup-'))
 const addons = (game: string, ...names: string[]): void => {
@@ -152,4 +152,18 @@ test('the language asked is kept between runs', () => {
   expect(readSettings(file)).toEqual({ setupDone: true, langAsked: true, lang: 'frFR' })
   writeSettings(file, { lang: 'pseudo-ko' }) // a pseudo-language of a script, for trials
   expect(readSettings(file)).toEqual({ lang: 'pseudo-ko' })
+})
+
+test('the .toc is read again once the addon is updated, and the addon gone is gone', () => {
+  const game = folder(), toc = join(game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever', 'TwinmapForever.toc')
+  addons(game, 'TwinmapForever')
+  writeFileSync(toc, '## Version: 1.0.0\r\n')
+  expect([addonVersion(game), addonHearsFonts(game)]).toEqual(['1.0.0', false])
+  writeFileSync(toc, '## Version: 1.0.1\r\n')
+  utimesSync(toc, new Date(), new Date(Date.now() + 5000)) // the same size: the time on disk tells
+  expect(addonVersion(game)).toBe('1.0.1')
+  writeFileSync(toc, '## Version: 1.2.0\r\n## X-Channel: 2\r\n')
+  expect([addonVersion(game), addonHearsFonts(game)]).toEqual(['1.2.0', true])
+  rmSync(toc)
+  expect([addonVersion(game), addonHearsFonts(game)]).toEqual([null, false])
 })

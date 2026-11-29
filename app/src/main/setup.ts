@@ -1,6 +1,6 @@
 // What the first run needs to know: where the game is, whether the addon is in it, whether Questie
 // is. Here the app only looks: the addon comes from CurseForge. What it writes next to the addon is in signal.ts.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, type SetupStatus } from '../shared/setup'
 import { ZOOMS } from '../shared/window'
@@ -95,23 +95,28 @@ export function writeSettings(file: string, settings: Settings): void {
   }
 }
 
+// The addon's .toc, asked every second or two: read again only when its time or size on disk changed.
+let toc: { file: string; stamp: string; text: string | null } | null = null
+function tocOf(gameFolder: string): string | null {
+  const file = join(gameFolder, ...ADDONS, 'TwinmapForever', 'TwinmapForever.toc')
+  try {
+    const { mtimeMs, size } = statSync(file), stamp = `${mtimeMs} ${size}`
+    if (toc?.file !== file || toc.stamp !== stamp) toc = { file, stamp, text: readFileSync(file, 'utf8') }
+    return toc.text
+  } catch {
+    return null
+  }
+}
+
 /** Whether the addon in a game folder takes its news from the fonts alone ("X-Channel: 2" in its .toc); one from before it wants the slots too. */
 export function addonHearsFonts(gameFolder: string): boolean {
-  try {
-    return /^##\s*X-Channel:\s*2\s*$/m.test(readFileSync(join(gameFolder, ...ADDONS, 'TwinmapForever', 'TwinmapForever.toc'), 'utf8'))
-  } catch {
-    return false
-  }
+  return /^##\s*X-Channel:\s*2\s*$/m.test(tocOf(gameFolder) ?? '')
 }
 
 /** The version of the Twinmap Forever addon in a game folder, as its .toc says; null when it is not there. */
 export function addonVersion(gameFolder: string): string | null {
-  try {
-    const toc = readFileSync(join(gameFolder, ...ADDONS, 'TwinmapForever', 'TwinmapForever.toc'), 'utf8')
-    return /^##\s*Version:\s*(.+)$/m.exec(toc)?.[1]?.trim() ?? 'unknown'
-  } catch {
-    return null
-  }
+  const text = tocOf(gameFolder)
+  return text === null ? null : (/^##\s*Version:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? 'unknown')
 }
 
 export function setupStatus(gameFolder: string | null, settings: Settings, version: string): SetupStatus {

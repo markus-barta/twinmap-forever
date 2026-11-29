@@ -161,7 +161,7 @@ local function BuildPos()
   if Try(IsMounted) == true then out.mount = true end
   -- Inside a dungeon, a raid or a battleground: which one. It travels with the position, so the
   -- app never holds the place of one moment with the instance of another.
-  local name, kind, _, _, _, _, _, id = Try(GetInstanceInfo)
+  local name, kind, id = ns.Instance()
   watching = kind == "party" or kind == "raid"
   Widen(watching)
   Remind(watching)
@@ -259,29 +259,31 @@ ns.sections = SECTIONS -- other files add their own
 -- Strip
 ---------------------------------------------------------------------------
 
+-- The bytes of a block go straight into its cells, the checksum summed on the way: one table a block, its cells.
+local POW2 = { [0] = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 }
+local head = {} -- the header of the block being encoded, filled again for each
 local function Encode(id, payload)
   local len = #payload
-  local bytes = { MAGIC1, MAGIC2, ns.PROTOCOL, math.floor(id / 256) % 256, id % 256, math.floor(len / 256) % 256, len % 256 }
-  for i = 1, len do bytes[#bytes + 1] = payload:byte(i) end
-  local s1, s2 = 0, 0
-  for i = 3, #bytes do
-    s1 = (s1 + bytes[i]) % 255
-    s2 = (s2 + s1) % 255
-  end
-  bytes[#bytes + 1] = s1
-  bytes[#bytes + 1] = s2
-
-  local cells, acc, nbits = {}, 0, 0
-  for i = 1, #bytes do
-    acc = acc * 256 + bytes[i]
+  head[1], head[2], head[3], head[4], head[5], head[6], head[7] = MAGIC1, MAGIC2, ns.PROTOCOL, math.floor(id / 256) % 256, id % 256, math.floor(len / 256) % 256, len % 256
+  local cells, n, acc, nbits, s1, s2 = {}, 0, 0, 0, 0, 0
+  for k = 1, len + 9 do
+    local b
+    if k <= 7 then b = head[k] elseif k <= len + 7 then b = payload:byte(k - 7) elseif k == len + 8 then b = s1 else b = s2 end
+    if k >= 3 and k <= len + 7 then -- the checksum covers protocol to payload
+      s1 = (s1 + b) % 255
+      s2 = (s2 + s1) % 255
+    end
+    acc = acc * 256 + b
     nbits = nbits + 8
     while nbits >= 3 do
       nbits = nbits - 3
-      cells[#cells + 1] = math.floor(acc / 2 ^ nbits) % 8
-      acc = acc % 2 ^ nbits
+      local p = POW2[nbits]
+      n = n + 1
+      cells[n] = math.floor(acc / p) % 8
+      acc = acc % p
     end
   end
-  if nbits > 0 then cells[#cells + 1] = (acc * 2 ^ (3 - nbits)) % 8 end
+  if nbits > 0 then cells[n + 1] = (acc * POW2[3 - nbits]) % 8 end
   return cells
 end
 
@@ -526,7 +528,8 @@ local function Tick(now, combat)
     if s.combat or not combat then
       if not s.work and now >= (s.nextAt or 0) then
         s.nextAt = now + s.period
-        if s.spread then
+        if s.idle and s.idle() then -- nothing to read now (no guide addon, no Questie): no build begun
+        elseif s.spread then
           s.work = coroutine.create(function()
             local value = s.build()
             coroutine.yield()
@@ -591,7 +594,6 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     if cutFor then Recut() end
     cutFor = ns.db.position
   end
-  if watching and Covered() then coveredAt = GetTime() end
   if not startAt then return end
   if ns.db.paused or ns.linkPaused then
     if not paused then
@@ -601,6 +603,7 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     end
     return
   end
+  if watching and Covered() then coveredAt = GetTime() end
   if paused then -- back on: nothing went out meanwhile, so everything is sent again
     paused = false
     for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end

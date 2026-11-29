@@ -52,7 +52,7 @@ local function Build()
   if not d or d.aliveAt then d = {} end
   if ns.db then ns.db.dead = d end
   local ghost = Try(UnitIsGhost, "player") == true
-  local _, kind, _, _, _, _, _, id = Try(GetInstanceInfo)
+  local _, kind, id = ns.Instance()
   if not ghost and (kind == "party" or kind == "raid") and Num(id) then d.inst = id end
   if ghost then
     local now = GetTime()

@@ -105,6 +105,28 @@ test('in a dungeon with rooms over rooms the minimap tells the level the charact
   expect(look(0, 1304, 2302)).toMatchObject({ level: 0 })
 })
 
+test('a room whose picture is shorter than its piece is laid whole, and the place in it is found', () => {
+  // Rooms of blocks of random greys, a DXT block (2 yards) each. The middle one wants 67 x 67 pixels but its
+  // picture is 64 x 64 (two rooms of Blackwing Lair and Caverns of Time are so): it is read at its own size.
+  let seed = 5
+  const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  const picture = (side: number): Uint8Array => {
+    const dxt = new Uint8Array((side / 4) * (side / 4) * 8)
+    for (let block = 0; block < (side / 4) ** 2; block++) if (next() > 0.3) dxt.set([0, Math.floor(16 + next() * 200), 0, 0, 0, 0, 0, 0], block * 8) // first colour the greater: the block all of it
+    return dxt
+  }
+  const piece = (file: number, u: number, side: number): Piece => ({ file, u, v: 300, width: side, height: side, angle: 0, bottom: 0, top: 5, building: 0, room: file, level: 0 })
+  const pictures = new Map([[1, picture(80)], [2, picture(64)], [3, picture(80)]])
+  const rooms = [piece(1, 440, 40), piece(2, 500, 33.5), piece(3, 560, 40)]
+  const mosaic = mosaicOfPieces(rooms, (file) => pictures.get(file) ?? null)!
+  // Its far corner too: a picture read at the size the piece wants would leave it out.
+  const lit = (u: number, v: number): number => mosaic.grey[(v - mosaic.v0) * mosaic.width + (u - mosaic.u0)]!
+  expect([0, 1, 2, 3].some((d) => lit(516 - d, 316 - d) > 0)).toBe(true)
+  const inside = startInside(() => 'anywhere', () => [mosaic])
+  const found = inside.look({ inst: { id: 469, kind: 'raid', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }, () => shown(mosaic, 505, 305), 3000)!
+  expect(Math.hypot(found.u - 505, found.v - 305)).toBeLessThanOrEqual(1.5)
+})
+
 test('a dungeon with one level tells none', () => {
   const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
   const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }

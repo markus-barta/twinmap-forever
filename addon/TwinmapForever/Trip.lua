@@ -34,6 +34,7 @@ local ahead   -- off the line: the nearest place of the line ahead, { leg, i, k 
 local version = 0 -- a new trip or a new place on it: the drawings are made again
 local frozen = false
 local mapFrame, miniFrame, mapDashes, miniDashes, mapKey, miniKey = nil, nil, {}, {}, nil, nil
+local mapDrawn = false -- some dash of the trip is on the world map
 
 local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) then return v end end
 
@@ -185,7 +186,7 @@ function ns.TripTurn()
     if leg.c == c then
       for i = at.i + 1, #leg.pts do
         local p = leg.pts[i]
-        if Yards(p, { x, y }) > TURN then return { c, p[1], p[2] }, leg.along[#leg.pts] - leg.along[i] end
+        if (p[1] - x) ^ 2 + (p[2] - y) ^ 2 > TURN * TURN then return { c, p[1], p[2] }, leg.along[#leg.pts] - leg.along[i] end
       end
     end
     if at.leg == #trip.legs then return end
@@ -248,7 +249,8 @@ local function InRect(ax, ay, bx, by, x0, y0, x1, y1)
   if Edge(-dx, ax - x0) and Edge(dx, x1 - ax) and Edge(-dy, ay - y0) and Edge(dy, y1 - ay) and t0 < t1 then return t0, t1 end
 end
 
--- A view to draw in: Place(north, west) -> x, y on the frame or nil; Keep(ax, ay, bx, by) -> up to two parts of that way
+-- A view to draw in: Place(continent, north, west, point) -> x, y on the frame or nil, point the leg's own when it is one
+-- (its place on a map is found once); Keep(ax, ay, bx, by) -> up to two parts of that way
 -- to draw, as fractions; Paint(n, ax, ay, bx, by, colour, alpha) draws the n-th dash; most: dashes at most; size: points
 -- of the interface in units of the frame.
 local function Stroke(view, n)
@@ -265,7 +267,7 @@ local function Stroke(view, n)
       local s -- how far along the dashes, in points of the interface
       for i = from.i + 1, #leg.pts do
         local p = leg.pts[i]
-        local qx, qy = view.Place(leg.c, p[1], p[2])
+        local qx, qy = view.Place(leg.c, p[1], p[2], p)
         if px and qx then
           local len = math.sqrt((qx - px) ^ 2 + (qy - py) ^ 2)
           local step = leg.along[i] - (i == from.i + 1 and yards or leg.along[i - 1])
@@ -313,25 +315,37 @@ local function Dash(pool, frame, n)
   return d
 end
 
+-- A dash keeps how thick, which colour and whether shown it was last painted: only its ends move as the character walks.
 local function Painter(pool, frame, anchor, size, flip)
   return function(n, ax, ay, bx, by, colour, alpha)
     local d = Dash(pool, frame, n)
-    d.edge:SetThickness(EDGE * size)
-    d.edge:SetColorTexture(0, 0, 0, alpha)
-    d.core:SetThickness(CORE * size)
-    d.core:SetColorTexture(colour[1], colour[2], colour[3], alpha)
-    for _, line in ipairs({ d.edge, d.core }) do
-      line:SetStartPoint(anchor, frame, ax, flip * ay)
-      line:SetEndPoint(anchor, frame, bx, flip * by)
-      line:SetShown(true)
+    if d.size ~= size or d.colour ~= colour or d.alpha ~= alpha then
+      d.size, d.colour, d.alpha = size, colour, alpha
+      d.edge:SetThickness(EDGE * size)
+      d.edge:SetColorTexture(0, 0, 0, alpha)
+      d.core:SetThickness(CORE * size)
+      d.core:SetColorTexture(colour[1], colour[2], colour[3], alpha)
+    end
+    d.edge:SetStartPoint(anchor, frame, ax, flip * ay)
+    d.edge:SetEndPoint(anchor, frame, bx, flip * by)
+    d.core:SetStartPoint(anchor, frame, ax, flip * ay)
+    d.core:SetEndPoint(anchor, frame, bx, flip * by)
+    if not d.on then
+      d.on = true
+      d.edge:SetShown(true)
+      d.core:SetShown(true)
     end
   end
 end
 
 local function HideFrom(pool, n)
   for i = n + 1, #pool do
-    pool[i].edge:SetShown(false)
-    pool[i].core:SetShown(false)
+    local d = pool[i]
+    if d.on then
+      d.on = false
+      d.edge:SetShown(false)
+      d.core:SetShown(false)
+    end
   end
 end
 
@@ -365,9 +379,10 @@ local function DrawMap()
   if not (world and world.IsShown and world:IsShown() and world.GetCanvas and world.GetMapID and C_Map and C_Map.GetMapPosFromWorldPos) then return end
   local map, canvas = world:GetMapID(), world:GetCanvas()
   if type(map) ~= "number" or not canvas then return end
+  local on = Active()
+  if not on and not mapDrawn then return end -- nothing drawn, nothing to draw
   local w, h = canvas:GetWidth(), canvas:GetHeight()
   local size = 1 / math.max(world.GetCanvasScale and world:GetCanvasScale() or 1, 0.01)
-  local on = Active()
   local key = ("%d %s %s %s %d %s"):format(map, w, h, size, version, tostring(on))
   if key == mapKey then return end
   mapKey = key
@@ -381,8 +396,14 @@ local function DrawMap()
   local n = 0
   if on then
     n = Stroke({
-      Place = function(c, north, west)
-        local x, y = MapPos(c, north, west, map)
+      Place = function(c, north, west, p)
+        local x, y
+        if p and p.onMap == map then
+          x, y = p.mapX, p.mapY
+        else
+          x, y = MapPos(c, north, west, map)
+          if p then p.onMap, p.mapX, p.mapY = map, x, y end
+        end
         if x then return x * w, y * h end
       end,
       Keep = function(ax, ay, bx, by) return InRect(ax, ay, bx, by, 0, 0, w, h) end,
@@ -392,11 +413,14 @@ local function DrawMap()
   end
   HideFrom(mapDashes, n)
   mapFrame:SetShown(n > 0)
+  mapDrawn = n > 0
 end
 
 local function DrawMini()
   if not (Minimap and Minimap.GetWidth) then return end
-  local on, c, north, west = Active(), Here()
+  local on = Active()
+  if not on and miniKey == "off" then return end -- nothing drawn, nothing to draw
+  local c, north, west = Here()
   local facing = GetPlayerFacing and Num(GetPlayerFacing())
   local radius = C_Minimap and C_Minimap.GetViewRadius and Num(C_Minimap.GetViewRadius())
   if not radius or radius <= 0 then radius = (ACROSS[(Num(Minimap:GetZoom()) or 0) + 1] or ACROSS[1]) / 2 end

@@ -60,6 +60,14 @@ test('Send delivers the message with the details, and the log only when asked fo
   })
 })
 
+test('a log longer than the server takes (LONGEST.log) is sent as its latest lines, not refused', async () => {
+  await withServer(() => ({ status: 201 }), async (to, got) => {
+    const log = 'an old line\n' + 'x'.repeat(50_000)
+    expect(await sendFeedback({ message: 'It stopped', withLog: true }, () => log, to)).toBeNull()
+    expect(got[0]!.log).toBe('x'.repeat(50_000))
+  })
+})
+
 test('an empty or oversized message is refused here, and nothing is sent', async () => {
   await withServer(() => ({ status: 201 }), async (to, got) => {
     for (const message of ['', '   ', undefined, 42, 'x'.repeat(5001)]) expect(await sendFeedback({ message }, () => '', to)).toEqual(expect.any(String))

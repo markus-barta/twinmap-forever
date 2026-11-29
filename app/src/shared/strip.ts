@@ -130,14 +130,43 @@ const WIDTHS = [3840, 3440, 3200, 2880, 2560, 2048, 1920, 1768, 1680, 1600, 1440
 const HEIGHTS = [2160, 1600, 1440, 1200, 1080, 1050, 1024, 992, 960, 900, 864, 800, 768, 720, 600]
 const LENGTHS = [...new Set([...WIDTHS, ...HEIGHTS])].sort((a, b) => b - a)
 
+// The pixel of a row stretched to wide pixels that holds most of cell i of a row the game drew cells wide.
+const pixelOf = (i: number, cells: number, wide: number): number => Math.min(wide - 1, Math.round(((i + 0.5) * wide) / cells - 0.5))
+
 /** The row as the game drew it, cells pixels wide: for each cell, the pixel of the stretched row that holds most of it. */
 function unstretched(row: Uint8Array, cells: number): Uint8Array {
   const wide = row.length >> 2, out = new Uint8Array(cells * 4)
   for (let i = 0; i < cells; i++) {
-    const x = Math.min(wide - 1, Math.round(((i + 0.5) * wide) / cells - 0.5))
-    out.set(row.subarray(x * 4, x * 4 + 4), i * 4)
+    const x = pixelOf(i, cells, wide) * 4
+    out[i * 4] = row[x]!
+    out[i * 4 + 1] = row[x + 1]!
+    out[i * 4 + 2] = row[x + 2]!
   }
   return out
+}
+
+// The first cells of every strip, from its magic bytes 0xC7 0x1B: on (1) or off (0) for red, green and blue.
+const MAGIC = [6, 1, 6, 1, 5].map((v) => [(v >> 2) & 1, (v >> 1) & 1, v & 1])
+
+/**
+ * Whether the first cells of the row, read at that width, may be the magic bytes, as drawn or in negative: in each
+ * channel every cell that is on brighter than every cell that is off, whatever the middle the whole row gives. A row
+ * with no strip fails here, without the whole row unstretched and read.
+ */
+function mayStart(row: Uint8Array, cells: number): boolean {
+  const wide = row.length >> 2
+  let drawn = true, negative = true
+  for (let c = 0; c < 3; c++) {
+    let onLo = 255, onHi = 0, offLo = 255, offHi = 0
+    for (let i = 0; i < MAGIC.length; i++) {
+      const value = row[pixelOf(i, cells, wide) * 4 + 2 - c]!
+      if (MAGIC[i]![c]) (onLo = Math.min(onLo, value)), (onHi = Math.max(onHi, value))
+      else (offLo = Math.min(offLo, value)), (offHi = Math.max(offHi, value))
+    }
+    drawn &&= onLo > offHi
+    negative &&= offLo > onHi
+  }
+  return drawn || negative
 }
 
 /**
@@ -148,12 +177,14 @@ function unstretched(row: Uint8Array, cells: number): Uint8Array {
  */
 export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; drew?: number } {
   const wide = row.length >> 2
-  for (const cells of [drew ?? wide, wide, ...LENGTHS]) {
-    if (cells > wide || cells < 1) continue
-    const reading = decodeRow(cells === wide ? row : unstretched(row, cells))
-    if (reading.kind === 'block') return { reading, drew: cells }
+  let asIs: Reading | undefined // the row as it is, read once
+  const first = drew ?? wide
+  for (const [i, cells] of [first, wide, ...LENGTHS].entries()) {
+    if (cells > wide || cells < 1 || (i > 0 && cells === first)) continue
+    const reading = cells === wide ? (asIs ??= decodeRow(row)) : mayStart(row, cells) ? decodeRow(unstretched(row, cells)) : null
+    if (reading?.kind === 'block') return { reading, drew: cells }
   }
-  return { reading: decodeRow(row) }
+  return { reading: asIs ?? decodeRow(row) }
 }
 
 /**

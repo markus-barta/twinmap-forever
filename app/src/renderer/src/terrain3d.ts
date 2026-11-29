@@ -604,22 +604,25 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
    * yards, whatever the ground there (a flight's arc, pins3d.ts; a pin of a dungeon on its floor: under
    * the ground, which is open over the rooms, it is seen through the opening, not hidden by it).
    */
+  private spotAt = new THREE.Vector3() // spot() asked for a thousand pins at a draw: no new vectors each time
+  private spotOn = new THREE.Vector3()
   spot(x: number, z: number, lift = 0, above = false, high?: number): { x: number; y: number; shows: number; away: number } {
     const fog = this.scene.fog as THREE.Fog,
       out = Math.hypot(x - this.camera.position.x, z - this.camera.position.z) >= fog.far, // past the fog: the ground is not looked for
       ground = out || high !== undefined ? NaN : above ? this.groundAt(x, z) : this.standAt(x, z),
       inRoom = !out && high === undefined && !above && (this.inside?.floorAt(x, z)?.open ?? 0) > 0.5,
-      p = new THREE.Vector3(x, high ?? (Number.isFinite(ground) ? ground : 0) + lift, z),
+      p = this.spotAt.set(x, high ?? (Number.isFinite(ground) ? ground : 0) + lift, z),
       far = out ? Infinity : p.distanceTo(this.camera.position)
-    const on = p.clone().project(this.camera),
-      at = { x: ((on.x + 1) / 2) * this.width, y: ((1 - on.y) / 2) * this.height }
+    const on = this.spotOn.copy(p).project(this.camera),
+      sx = ((on.x + 1) / 2) * this.width,
+      sy = ((1 - on.y) / 2) * this.height
     const away = far / this.eye.distanceTo(this.controls.target)
-    if (on.z > 1 || far >= fog.far) return { ...at, shows: 0, away }
+    if (on.z > 1 || far >= fog.far) return { x: sx, y: sy, shows: 0, away }
     const clear = Math.min(1, (fog.far - far) / (fog.far - fog.near)),
-      off = at.x < -OFF || at.y < -OFF || at.x > this.width + OFF || at.y > this.height + OFF // off the view: no hill looked for
+      off = sx < -OFF || sy < -OFF || sx > this.width + OFF || sy > this.height + OFF // off the view: no hill looked for
     // a pin of the dungeon on its floor in a room under the ground: the ground is open over the rooms and does not hide it
     const sunk = high !== undefined && this.bare && !off && this.groundAt(x, z) > high + 2
-    return { ...at, shows: off || inRoom || sunk || !this.behindHill(p) ? clear : clear * HIDDEN, away }
+    return { x: sx, y: sy, shows: off || inRoom || sunk || !this.behindHill(p) ? clear : clear * HIDDEN, away }
   }
 
   /** The height spot() puts a point of the ground at, in yards (0 where there is no ground). */

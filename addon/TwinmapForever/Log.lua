@@ -26,7 +26,7 @@ local function Num(v) if type(v) == "number" and not (issecretvalue and issecret
 
 -- The game's number of the dungeon or raid the character is in; nil in the open world.
 function ns.Inside()
-  local _, kind, _, _, _, _, _, map = Try(GetInstanceInfo)
+  local _, kind, map = ns.Instance()
   return (kind == "party" or kind == "raid") and Num(map) or nil
 end
 

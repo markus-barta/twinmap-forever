@@ -54,7 +54,7 @@ test('a continent gets its heights and its relief, down to the tile of the whole
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
-})
+}, 30_000) // a whole continent on a busy CI runner: 8 s seen against the default 5
 
 test('the relief and the parchment are served from their folders, and nothing beside them', () => {
   const base = join(tmpdir(), 'build')

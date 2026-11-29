@@ -34,6 +34,24 @@ export function keptSections(before: LinkSnapshot | null, next: LinkSnapshot): L
   return { ...next, state: { ...is, sections } }
 }
 
+/** The sections the window reads (App.svelte, and linkStatus): the only ones sent to it and to the phones. Main keeps the rest (sheet, questie, quests, model). */
+export const WINDOW_SECTIONS = ['char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time']
+
+/** The snapshot as the window and the phones get it: only the sections they read; when each section came stays whole, for linkStatus. */
+export function forWindow(link: LinkSnapshot): LinkSnapshot {
+  const all = link.state.sections, sections: GameState['sections'] = {}
+  for (const name of WINDOW_SECTIONS) if (name in all) sections[name] = all[name]
+  return { ...link, state: { ...link.state, sections } }
+}
+
+/**
+ * What a snapshot says that the one before may not have: a section that came, the game's window, the pause, why the place is
+ * not known inside. Seconds, reads and cpu are not in it: they change at every snapshot, and the heartbeat carries them.
+ */
+export function linkKey(link: LinkSnapshot): string {
+  return JSON.stringify([link.state.updatedAt, link.game, link.paused, link.resumedAt, link.inside?.why, link.screenRecording, link.state.protocol?.addon])
+}
+
 /** How the link is, for the top row: a word, its colour, and a sentence for the map when the player has something to do. */
 export interface LinkStatus {
   kind: 'paused' | 'connected' | 'combat' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'update-app' | 'update-addon'

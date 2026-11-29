@@ -63,6 +63,18 @@ test('a room picture decodes with its shape cut out', () => {
   expect(rgba.filter((_, i) => i % 4 === 3 && rgba[i] === 255).length).toBe(17)
 })
 
+test('a room picture shorter than its size, or not a multiple of 4 wide, decodes what it has', () => {
+  // One red block for a picture of 8 x 4: the second block is missing and stays see-through.
+  const red = new Uint8Array([0x00, 0xf8, 0x00, 0x00, 0, 0, 0, 0])
+  const short = roomPixels(red, 8, 4)
+  expect([...short.slice(0, 4)]).toEqual([255, 0, 0, 255])
+  expect(short.filter((_, i) => i % 4 === 3 && short[i] === 255).length).toBe(16)
+  // 6 x 6 from four blocks: the pixels past the edges are not written into the next row, nor past the end.
+  const odd = roomPixels(new Uint8Array([...red, ...red, ...red, ...red]), 6, 6)
+  expect(odd.length).toBe(6 * 6 * 4)
+  expect(odd.filter((_, i) => i % 4 === 3 && odd[i] === 255).length).toBe(36)
+})
+
 test('the bosses killed are those the addon tells of this map, by name however written', () => {
   const section = { map: 34, list: ['Targorr the Dread', "Rhahk'Zor", 7] }
   expect([...killedIn(section, 34)]).toEqual(['targorr the dread', 'rhahk zor'])

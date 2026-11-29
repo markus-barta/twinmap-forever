@@ -92,14 +92,12 @@ local function Here()
   if Num(north) and Num(west) and facing then return continent, north, west, facing end
 end
 
--- How far a place is, in yards, and which way: radians to the left of where the character faces.
-local function ReadingAt(continent, north, west)
-  local here, myNorth, myWest, facing = Here()
+-- How far a place is from the character's (Here), in yards, and which way: radians to the left of where it faces.
+local function ReadingAt(here, myNorth, myWest, facing, continent, north, west)
   if not north or not myNorth or here ~= continent then return end
   local dn, dw = north - myNorth, west - myWest
   return math.sqrt(dn * dn + dw * dw), atan2(dw, dn) - facing
 end
-local function Reading(point) return ReadingAt(ns.WorldOf(point)) end
 
 local function NewArrow()
   local f = CreateFrame("Frame", "TwinmapForeverArrow", UIParent)
@@ -141,56 +139,92 @@ local function NewArrow()
   return f
 end
 
+-- The arrow is turned 20 times a second: each of its parts is told only what changed since. was: what it was told.
+local was = {}
+local function Shown(on)
+  if was.up ~= on then
+    was.up = on
+    if on then arrow:Show() else arrow:Hide() end
+  end
+end
+
 -- Turns the arrow to the left by so many radians, in gold when near; nil puts the ring in its place.
 local function Turn(turn, near)
-  arrow.art:SetShown(turn ~= nil)
-  arrow.noWay:SetShown(turn == nil)
+  if was.way ~= (turn ~= nil) then
+    was.way = turn ~= nil
+    arrow.art:SetShown(was.way)
+    arrow.noWay:SetShown(not was.way)
+  end
   if not turn then return end
   local tint = near and GOLD or IVORY
-  arrow.art:SetVertexColor(tint[1], tint[2], tint[3])
-  arrow.art:SetRotation(turn)
+  if was.tint ~= tint then
+    was.tint = tint
+    arrow.art:SetVertexColor(tint[1], tint[2], tint[3])
+  end
+  if was.turn ~= turn then
+    was.turn = turn
+    arrow.art:SetRotation(turn)
+  end
 end
 
 local function Point()
   local point = ns.Target()
   if not point then
-    if arrow then arrow:Hide() end
+    if arrow then Shown(false) end
     return
   end
   arrow = arrow or NewArrow()
-  local yards, turn = Reading(point)
+  local here, myNorth, myWest, facing = Here()
+  local yards, turn = ReadingAt(here, myNorth, myWest, facing, ns.WorldOf(point))
   if yards and yards <= ARRIVE and not targets.route then
     ns.Say("arrow.arrived", { name = point.name })
-    arrow:Hide()
+    Shown(false)
     return ns.Forget()
   end
   -- Shortest Path guides to this very point, with its own arrow and line: ours stays out of the way.
-  if ns.Guiding and ns.Guiding() then return arrow:Hide() end
+  if ns.Guiding and ns.Guiding() then return Shown(false) end
   -- On the journey the app planned: to its next turn, hidden on a flight.
   local shown = yards
   local way, rest
   if ns.TripTurn then way, rest = ns.TripTurn() end
-  if way == "taxi" then return arrow:Hide() end
+  if way == "taxi" then return Shown(false) end
   if way then
-    local wayYards, wayTurn = ReadingAt(way[1], way[2], way[3])
+    local wayYards, wayTurn = ReadingAt(here, myNorth, myWest, facing, way[1], way[2], way[3])
     if wayYards then shown, turn = wayYards + rest, wayTurn end
   end
-  arrow.name:SetText(point.name)
-  -- Under the name: how far, and on a route which stop of how many.
-  local far = shown and ns.T("arrow.yards", { yards = math.floor(shown + 0.5) }) or ns.L["arrow.noWay"]
-  if targets.route and ns.RouteAt then
-    local route, index = ns.RouteAt()
-    if route then far = ns.T("arrow.stopOf", { far = far, index = index, count = #route.stops }) end
+  if was.name ~= point.name then
+    was.name = point.name
+    arrow.name:SetText(point.name)
+  end
+  -- Under the name: how far, and on a route which stop of how many. Written again only when one of them changed.
+  local rounded = shown and math.floor(shown + 0.5)
+  local route, index
+  if targets.route and ns.RouteAt then route, index = ns.RouteAt() end
+  local count = route and #route.stops or 0
+  if was.yards ~= rounded or was.index ~= index or was.count ~= count or not was.far then
+    was.yards, was.index, was.count = rounded, index, count
+    local far = rounded and ns.T("arrow.yards", { yards = rounded }) or ns.L["arrow.noWay"]
+    if route then far = ns.T("arrow.stopOf", { far = far, index = index, count = count }) end
+    if was.far ~= far then
+      was.far = far
+      arrow.far:SetText(far)
+    end
   end
   local color = yards and WHITE or GREY
-  arrow.far:SetText(far)
-  arrow.far:SetTextColor(color[1], color[2], color[3])
+  if was.color ~= color then
+    was.color = color
+    arrow.far:SetTextColor(color[1], color[2], color[3])
+  end
   Turn(turn, yards and yards <= NEAR)
-  arrow:Show()
+  Shown(true)
 end
 
--- The flags near enough, on the minimap: north is up, unless the minimap turns with the character.
+-- The flags near enough, on the minimap: north is up, unless the minimap turns with the character. A flag is moved,
+-- tinted and shown only when that changed.
+local shownMinis = 0
+local miniWas = {} -- for each flag on the minimap: { gold, x, y, up } as last told
 local function Minis()
+  if shownMinis == 0 and not (ns.Target() or ns.AnyMark()) then return end -- no flag shown, none to show
   local n = 0
   local here, myNorth, myWest, facing = Here()
   if Minimap and Minimap.GetWidth and myNorth then
@@ -206,18 +240,35 @@ local function Minis()
       if dn * dn + dw * dw > radius * radius * 0.85 then return end -- inside the round edge, with the flag whole
       local x, y = -dw * cos + dn * sin, dw * sin + dn * cos
       n = n + 1
-      local flag = minis[n] or ns.NewFlag(Minimap, false)
-      minis[n] = flag
-      flag.mini, flag.name = true, mark.name
-      ns.TintFlag(flag, followed)
-      flag:SetScale(MINI_SIZE)
-      flag:ClearAllPoints()
-      flag:SetPoint("CENTER", Minimap, "CENTER", x / radius * half / MINI_SIZE, y / radius * half / MINI_SIZE)
-      flag:SetFrameLevel(Minimap:GetFrameLevel() + 5)
-      flag:Show()
+      local flag, was = minis[n], miniWas[n]
+      if not flag then
+        flag, was = ns.NewFlag(Minimap, false), {}
+        minis[n], miniWas[n] = flag, was
+        flag.mini = true
+        flag:SetScale(MINI_SIZE)
+        flag:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+      end
+      flag.name = mark.name
+      if was.gold ~= followed then
+        was.gold = followed
+        ns.TintFlag(flag, followed)
+      end
+      x, y = x / radius * half / MINI_SIZE, y / radius * half / MINI_SIZE
+      if was.x ~= x or was.y ~= y then
+        was.x, was.y = x, y
+        flag:SetPoint("CENTER", Minimap, "CENTER", x, y)
+      end
+      if not was.up then
+        was.up = true
+        flag:Show()
+      end
     end)
   end
-  for i = n + 1, #minis do minis[i]:Hide() end
+  for i = n + 1, shownMinis do
+    miniWas[i].up = false
+    minis[i]:Hide()
+  end
+  shownMinis = n
 end
 
 local sinceTurn, sinceMini = 0, 0

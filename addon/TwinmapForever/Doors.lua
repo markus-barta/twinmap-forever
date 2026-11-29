@@ -11,6 +11,7 @@ local last, acc = nil, 0
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function()
+  if not ns.Logging() then last = nil return end
   local map = ns.Inside()
   if map and last then ns.Log("door", map, unpack(last)) end
   last = nil -- a login or a portal: the place of before is no door

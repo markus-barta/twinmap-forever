@@ -32,7 +32,14 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
   for (const p of pieces) {
     const dxt = pictureOf(p.file)
     if (!dxt) continue
-    const w = Math.round(p.width * PIXELS_PER_YARD), h = Math.round(p.height * PIXELS_PER_YARD), rgba = roomPixels(dxt, w, h)
+    let w = Math.round(p.width * PIXELS_PER_YARD), h = Math.round(p.height * PIXELS_PER_YARD), across = PIXELS_PER_YARD, down = PIXELS_PER_YARD
+    // A picture smaller than its piece (two rooms in some five thousand) covers it all the same: read at its own size, as the 2D map does.
+    if (dxt.length < Math.ceil(w / 4) * Math.ceil(h / 4) * 8) {
+      w = Math.max(1, Math.round(Math.sqrt((dxt.length * 2 * p.width) / p.height)))
+      h = Math.max(1, Math.round((dxt.length * 2) / w))
+      ;(across = w / p.width), (down = h / p.height)
+    }
+    const rgba = roomPixels(dxt, w, h)
     const r = Math.ceil(reach(p)) + 1, name = `${p.building}.${p.room}`
     if (owner && !roomOf.has(name)) roomOf.set(name, rooms.push(name))
     const mine = roomOf.get(name) ?? 0
@@ -40,7 +47,7 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
       for (let u = Math.floor(p.u) - r; u < Math.floor(p.u) + r; u++) {
         const in_ = inPiece(p, u + 0.5, v + 0.5)
         if (!in_) continue
-        const i = (Math.min(h - 1, Math.floor(in_[1] * PIXELS_PER_YARD)) * w + Math.min(w - 1, Math.floor(in_[0] * PIXELS_PER_YARD))) * 4
+        const i = (Math.min(h - 1, Math.floor(in_[1] * down)) * w + Math.min(w - 1, Math.floor(in_[0] * across))) * 4
         if (!rgba[i + 3]) continue
         const g = Math.round(rgba[i]! * 0.299 + rgba[i + 1]! * 0.587 + rgba[i + 2]! * 0.114), at = (v - v0) * width + (u - u0)
         grey[at] = g
@@ -176,6 +183,22 @@ export interface InsideReport {
 }
 
 /**
+ * The pictures of a dungeon with their levels made ready for the search (levelsOf), made on a thread of
+ * their own (minimap-worker.ts): none when the folder has no insides, or the thread fails.
+ */
+async function levelsMadeApart(folder: string, id: number): Promise<Levels[]> {
+  if (!existsSync(join(folder, INTERIORS_FILE))) return []
+  // Imported when first needed: the thread's own file imports this one.
+  const { default: startMinimapWorker } = await import('./minimap-worker?nodeWorker')
+  return new Promise((resolve) => {
+    const worker = startMinimapWorker({ workerData: { folder, id } })
+    worker.once('message', (floors: Levels[]) => (resolve(floors), void worker.terminate()))
+    worker.once('error', () => resolve([]))
+    worker.once('exit', () => resolve([]))
+  })
+}
+
+/**
  * Follows the character inside dungeons. look() is called with the latest position the addon sent
  * and a way to cut a square from the game's window; it reads the screen only while the addon says
  * the character is inside (readsMinimap), and gives the place found, or null.
@@ -185,12 +208,15 @@ export interface InsideReport {
  * it may have, around the place of a moment ago; the one of a moment ago stays unless another is
  * clearly more like. With no place known the whole dungeon is looked through, one picture at one
  * width each time (half a second of work each: all at once would stop the reading of the strip).
+ * mosaics: the pictures made right there, for the tests; without it they are made on a thread of their own.
  */
-export function startInside(tilesFolder: () => string | null, mosaics: (folder: string, id: number) => Mosaic[] = mosaicsOf): { report: () => { report: InsideReport; seen: Box | null } | null; look: (pos: Position | undefined, cut: (x: number, y: number, size: number) => Box | null, now: number) => Inside | null } {
+export function startInside(tilesFolder: () => string | null, mosaics?: (folder: string, id: number) => Mosaic[]): { report: () => { report: InsideReport; seen: Box | null } | null; look: (pos: Position | undefined, cut: (x: number, y: number, size: number) => Box | null, now: number) => Inside | null } {
   let dungeon = 0, floors: Levels[] = [], views: Record<string, string> | undefined
   let last: (Inside & { at: number; picture: number; across: number }) | null = null
   let lookedAt = 0, searchedAt = 0, lostTries = 0
   let report: InsideReport | null = null, seen: Box | null = null, foundAt = 0, enteredAt = 0
+  // The pictures of the last dungeon entered, made apart and kept when the character leaves it: going back in costs nothing.
+  let made: { folder: string; id: number; floors?: Levels[] } | null = null
   return {
     report: () => report && { report, seen },
     look(pos, cut, now) {
@@ -200,7 +226,7 @@ export function startInside(tilesFolder: () => string | null, mosaics: (folder: 
       if (!mini && pos?.inst && (pos.inst.kind === 'party' || pos.inst.kind === 'raid')) report = { dungeon: pos.inst.id, pictures: floors.length, why: !told ? 'no minimap told' : told.turns ? 'minimap turns' : 'zoom not known', zoom: told?.zoom, size: told?.size }
       else if (!mini) report = null
       if (!mini || !pos?.inst) {
-        // Outside: nothing is read, and what was known of the last dungeon is let go.
+        // Outside: nothing is read, and the place known in the last dungeon is let go (its pictures stay, for going back in).
         dungeon = 0
         floors = []
         last = null
@@ -210,14 +236,31 @@ export function startInside(tilesFolder: () => string | null, mosaics: (folder: 
       if (now - lookedAt < EVERY) return fresh()
       lookedAt = now
       if (pos.inst.id !== dungeon) {
-        dungeon = pos.inst.id
+        const id = pos.inst.id, folder = tilesFolder()
+        dungeon = id
         last = null
         foundAt = 0
         enteredAt = now
-        const folder = tilesFolder()
-        floors = (folder ? mosaics(folder, dungeon) : []).map(levelsOf)
-        views = ROOM_VIEWS[dungeon]
+        floors = []
+        views = ROOM_VIEWS[id]
+        if (folder && mosaics) {
+          try {
+            floors = mosaics(folder, id).map(levelsOf)
+          } catch {
+            // no pictures: the window says so
+          }
+        } else if (folder && made?.folder === folder && made.id === id) floors = made.floors ?? []
+        else if (folder) {
+          const making: NonNullable<typeof made> = { folder, id }
+          made = making
+          void levelsMadeApart(folder, id).catch((): Levels[] => []).then((ready) => {
+            making.floors = ready
+            if (dungeon === id && made === making) floors = ready
+          })
+        }
       }
+      // The pictures still being made: nothing to look for, nor to say yet.
+      if (!floors.length && made?.id === dungeon && !made.floors) return (report = null), null
       const widths = widthsOf(mini)
       const far = pos.inst.far
       const said = { dungeon, pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far && [far.x, far.y, far.z, far.r].every(Number.isFinite) ? { far: { x: far.x, y: far.y, z: far.z, r: far.r } } : {}) }

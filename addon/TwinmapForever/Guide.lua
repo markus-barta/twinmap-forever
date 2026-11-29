@@ -21,7 +21,9 @@
 -- Section "guides": the guides the addon offers, for the app's choice: { src, list = { { id, title, group, lo, hi } } }.
 local _, ns = ...
 
-local WHOLE_EVERY = 60  -- seconds: the guide is read again and sent if it changed, and sent anyway
+local WHOLE_EVERY = 60  -- seconds: the guide is sent again as it was last read, changed or not
+local READ_EVERY = 300  -- seconds: the guide is read again with no word from the addon
+local STEPS_A_FRAME = 20 -- steps of the guide read in one frame
 local LIVE_EVERY = 15   -- seconds: the step read again with no word from the addon
 local GUIDES_EVERY = 120
 
@@ -73,7 +75,11 @@ end
 local function BuildGuide()
   local s = Source()
   if not s then return end
-  if not Due(guideSection, "guide", WHOLE_EVERY) then return end
+  if not Due(guideSection, "guide", READ_EVERY) then
+    -- Sent again as it was read when its refresh is due: nothing acks it. Read again only when it changed.
+    if whole and GetTime() >= (guideSection.sentAt or 0) + guideSection.refresh then return whole end
+    return
+  end
   local head = { src = s.name, v = Try(s.version) }
   local missing = Try(s.missing)
   if type(missing) == "table" and #missing > 0 then
@@ -93,7 +99,14 @@ local function BuildGuide()
   for _, c in ipairs({ "prev", "next", "skip", "unskip", "complete", "goto", "guide" }) do
     if s.commands and s.commands[c] and Try(s.can, c) ~= false then cmds[#cmds + 1] = c end
   end
-  whole = { src = s.name, v = head.v, id = g.id, title = g.title, group = g.group, cmds = cmds, steps = g.steps or {} }
+  -- The steps, STEPS_A_FRAME a frame: the build runs in a coroutine of its own (spread, Strip.lua), which waits here.
+  local steps = {}
+  local co, main = coroutine.running()
+  for k, entry in ipairs(type(g.shown) == "table" and g.shown or {}) do
+    steps[#steps + 1] = Try(s.step, entry)
+    if k % STEPS_A_FRAME == 0 and co and not main then coroutine.yield() end
+  end
+  whole = { src = s.name, v = head.v, id = g.id, title = g.title, group = g.group, cmds = cmds, steps = steps }
   dirty.live = true
   return whole
 end
@@ -120,6 +133,8 @@ end
 
 -- spread: the whole guide is long to read and to write, so the two go in frames of their own (Strip.lua).
 guideSection.build, liveSection.build, listSection.build = BuildGuide, BuildLive, BuildGuides
+local function NoSource() return Source() == nil end -- nothing to begin a long build for
+guideSection.idle, listSection.idle = NoSource, NoSource
 ns.sections[#ns.sections + 1] = guideSection
 ns.sections[#ns.sections + 1] = liveSection
 ns.sections[#ns.sections + 1] = listSection

@@ -22,7 +22,7 @@ local function Str(v) if type(v) == "string" and not IsSecret(v) then return v e
 
 -- The map of the instance the character is in, or nothing in the open world.
 local function Instance()
-  local _, kind, _, _, _, _, _, id = Try(GetInstanceInfo)
+  local _, kind, id = ns.Instance()
   if Str(kind) and kind ~= "none" then return Num(id) end
 end
 

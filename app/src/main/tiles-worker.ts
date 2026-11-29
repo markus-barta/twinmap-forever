@@ -3,6 +3,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { parentPort, workerData } from 'node:worker_threads'
 import { GAME_NAMES_FILE, pairNames, wingNames } from '../shared/game-names'
 import { DUNGEON_PINS } from '../shared/dungeon-pins'
@@ -51,6 +53,7 @@ const KEYS_FILE = 'keys.json'
 const LOCALE_FILE = 'locale.txt'
 // The game's tables of the dungeons as its finder names them, of the skills, and of the spells (their rank, as Journeyman).
 const LFG_DUNGEONS_FILE = 1361033, SKILL_LINE_FILE = 1240935, SPELL_FILE = 1140089
+const IDLE = 50_000 // ms without a picture asked for before the game's archive is let go
 
 try {
   const started = Date.now()
@@ -87,9 +90,17 @@ try {
     for (const world of WORLDS) rmSync(parchmentFolder(join(folder, world.name)), { recursive: true, force: true })
   }
   // The game's archive is opened only when there is something to convert: it takes half a second
-  // and a few hundred megabytes, and on most starts the tiles are already there.
-  let client: ClientFiles | undefined
+  // and a few hundred megabytes, and on most starts the tiles are already there. Once the making is
+  // done it is let go after 50 seconds without a picture asked for, and opened again for the next.
+  // A thread with nothing to do collects no garbage by itself: it is told to, or the memory stays taken.
+  let client: ClientFiles | undefined, making = true, idle: ReturnType<typeof setTimeout> | undefined
   const open = (): ClientFiles => (client ??= openClientFiles(gameFolder, keys, locale))
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc') as () => void
+  const rest = (): void => {
+    clearTimeout(idle)
+    idle = setTimeout(() => making || ((client = maps = undefined), collect()), IDLE)
+  }
   // The picture of an item, or of a spell by its file, when a screen asks for one the folder does not have yet (item-icons.ts).
   // Asked while the map is being made, it is answered once the making is done.
   const table = (b: Buffer) => readTable(b, (keyName) => open().opens(keyName))
@@ -98,7 +109,10 @@ try {
   const dungeonWorld = (map: number): number | null => dungeonWorldFile((maps ??= table(open().read(MAP_FILE, true)!)), map)
   const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table) }
   parentPort?.on('message', (asked: { kind?: unknown; id?: unknown }) => {
-    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon') && typeof asked.id === 'number') parentPort?.postMessage({ asked: `${asked.kind}/${asked.id}`, made: makers[asked.kind](asked.id) })
+    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon') && typeof asked.id === 'number') {
+      parentPort?.postMessage({ asked: `${asked.kind}/${asked.id}`, made: makers[asked.kind](asked.id) })
+      rest()
+    }
   })
   const progress = (percent: number): void => {
     if (Math.floor(percent) !== told) tell({ state: 'converting', percent: Math.floor(percent) })
@@ -457,6 +471,8 @@ try {
         // The map shows its tiles; tried again at the next start.
       }
     }
+    making = false
+    rest()
   })()
 } catch (e) {
   tell({ state: 'failed', message: e instanceof Error ? e.message : String(e) })
