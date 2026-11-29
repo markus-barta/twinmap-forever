@@ -182,9 +182,11 @@ export default {
     pins: 'My pins',
     quests: 'Quests',
     nearby: 'Nearby',
+    // Under the quests of the log, in the Quests band, folded on its own: the quests to take in the zone the character is in.
+    availableHere: 'Available here',
     // The word of a row, in its second cell: short.
     handIn: 'Hand in',
-    // After the name of a quest in its row, small and purple, never cut: the level from which it gives less XP (the next or the one after). {level}: a number.
+    // On hover over the row of a quest whose XP is purple: the level from which it gives less XP (the next or the one after). {level}: a number.
     lessXpAt: 'less XP at {level}',
     // The same where it gives less XP already.
     lessXp: 'less XP',

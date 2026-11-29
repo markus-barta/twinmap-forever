@@ -11,7 +11,7 @@ import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type Por
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEMS_FILE } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { logFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
@@ -165,7 +165,7 @@ function numbered<E>(): { add: (waiting: E) => number; take: (id: number) => E |
 function startQuests(
   gameFolder: string | null,
   tell: (status: QuestsStatus) => void,
-): { show: (section: unknown, log?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
+): { show: (section: unknown, log?: unknown, objectives?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
   const NONE: ItemSources = { sold: [], drops: [], found: [] }
   const ALL = (asks: Ask[]): Promise<boolean[]> => Promise.resolve(asks.map(() => true))
   if (!gameFolder) return { show: () => {}, search: () => Promise.resolve([]), sources: () => Promise.resolve(NONE), placed: ALL, stop: () => {} }
@@ -195,13 +195,13 @@ function startQuests(
   })
   let last = ''
   return {
-    // log: the game's own log, which the addon sends where Questie is not running.
-    show: (section, log) => {
-      const told = JSON.stringify([section ?? null, log ?? null])
+    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is.
+    show: (section, log, objectives) => {
+      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null])
       if (told === last) return
       last = told
-      const own = section ? null : logFrom(log)
-      post(own ? { log: own } : { shown: shownFrom(section) })
+      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
+      post(own ? { log: own, progress, ...(heads && { heads }) } : { shown: shownFrom(section), progress })
     },
     search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
     sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
@@ -1131,9 +1131,9 @@ function createWindow(): void {
         }
       }
     }
-    if ([quests, sections.questie, sections.quests].some((x, i) => x !== questsSeen[i])) {
-      questsSeen = [quests, sections.questie, sections.quests]
-      quests.show(sections.questie, sections.quests)
+    if ([quests, sections.questie, sections.quests, sections.objectives].some((x, i) => x !== questsSeen[i])) {
+      questsSeen = [quests, sections.questie, sections.quests, sections.objectives]
+      quests.show(sections.questie, sections.quests, sections.objectives)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))

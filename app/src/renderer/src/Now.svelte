@@ -7,8 +7,8 @@
   import { TILES } from './web'
   import type { Position } from '../../shared/game'
   import type { GameMap } from '../../shared/maps'
-  import { nearbyRows, nearest, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
-  import { xpDrop, type LogQuest, type QuestPin } from '../../shared/quests'
+  import { availableRows, nearbyRows, nearest, questGroups, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
+  import { questXp, xpDrop, type LogQuest, type QuestPin } from '../../shared/quests'
   import { bandOf, routeNews, type Route, type Stop } from '../../shared/route'
   import { sendState, type Inbox } from '../../shared/send'
   import type { FixedPin } from '../../shared/services'
@@ -22,7 +22,7 @@
   import { kept as keptByApp } from './kept.svelte'
   import type { Alert } from '../../shared/ah'
   import { coins } from '../../shared/items'
-  import { distance, t } from '../../shared/i18n'
+  import { distance, num, t } from '../../shared/i18n'
   import { add, frame, PART_DRAG, section, titleOf } from './frame.svelte'
 
   // onpick: a row was chosen, the map should go there. onpoint: the pointer or the keyboard is on
@@ -105,32 +105,38 @@
   // Inside a dungeon the character has no place on a continent: the column is empty there.
   const me = $derived(pos?.inst ? null : whereIs(maps, pos))
   const around = $derived(nearbyRows(maps, quests, fixed, side))
-  // The level each quest's XP is reckoned at, from its pins: a quest row says when its XP drops (xpDrop).
-  const xpLevels = $derived(new Map(quests.flatMap((p) => Object.entries(p.rewards ?? {}).flatMap(([q, r]) => (r.level && r.xp ? [[q, r.level] as const] : [])))))
-  const dropOf = (row: NowRow): 'less' | number | null => {
-    const level = row.key.startsWith('q:') && xpLevel ? xpLevels.get(row.name) : undefined
-    return level === undefined ? null : xpDrop(level, xpLevel!)
+  // A quest's XP for the character, as the pins' tooltips tell it (none at the level cap), and whether it drops soon (xpDrop).
+  const xpOf = (row: PlacelessRow): number => (row.reward?.xp && row.reward.level && xpLevel !== null ? (xpLevel === undefined ? row.reward.xp : questXp(row.reward.xp, row.reward.level, xpLevel)) : 0)
+  const dropOf = (row: PlacelessRow): 'less' | number | null => (row.reward?.level && xpLevel ? xpDrop(row.reward.level, xpLevel) : null)
+  const dropSaid = (row: PlacelessRow): string => {
+    const drop = dropOf(row)
+    return drop === null ? '' : drop === 'less' ? t('app.now.lessXp') : t('app.now.lessXpAt', { level: drop })
   }
 
   // The rows are ordered by the way on foot, and tell its yards: asked for all of them at once,
   // the quests of this continent and the nearest around as the crow flies.
   const journal = $derived(me ? questRows(log, quests, maps, me.continent, me.at) : { placed: [], placeless: [] as PlacelessRow[] })
   const crowd = $derived(me ? nearest(around, me.continent, me.at, AROUND) : [])
-  const walked = feet(() => (me ? { continent: me.continent, from: me.at, to: [...journal.placed.filter((row) => row.continent === me.continent), ...crowd].map((row) => row.at), reach: REACH } : null))
+  const takes = $derived(me ? availableRows(quests, maps, me.zone.area, me.at) : [])
+  const walked = feet(() => (me ? { continent: me.continent, from: me.at, to: [...journal.placed.filter((row) => row.continent === me.continent), ...crowd, ...takes].map((row) => row.at), reach: REACH } : null))
   // The order of the rows holds for a few seconds; how far and which way follow every reading.
   let here: { rows: NowRow[]; at: number } | null = null
   let near: { rows: NowRow[]; at: number } | null = null
+  let taken: { rows: NowRow[]; at: number } | null = null
   let knew = false
   const lists = $derived.by(() => {
-    if (!me) return ((here = near = null), { here: [], placeless: [] as PlacelessRow[], near: [] })
+    if (!me) return ((here = near = taken = null), { here: [], placeless: [] as PlacelessRow[], near: [], takes: [] })
     // The first answer puts the rows in their order at once, not at the next turn of the few seconds.
-    if (walked.known !== knew) (here = near = null), (knew = walked.known)
+    if (walked.known !== knew) (here = near = taken = null), (knew = walked.known)
     const now = Date.now(), from = me.at, continent = me.continent
     const onFoot = (rows: NowRow[]): NowRow[] => nearestOnFoot(rows, (row) => walked.yards(row.at), (row) => wayOf(from, row.at).yards)
     here = steady(here, [...onFoot(journal.placed.filter((row) => row.continent === continent)), ...journal.placed.filter((row) => row.continent !== continent)], now)
     near = steady(near, onFoot(crowd).slice(0, NEAR), now)
-    return { here: here.rows, placeless: journal.placeless, near: near.rows }
+    taken = steady(taken, onFoot(takes), now)
+    return { here: here.rows, placeless: journal.placeless, near: near.rows, takes: taken.rows }
   })
+  // The log in groups, as the game's log heads them, the zone the character is in first.
+  const groups = $derived(questGroups<PlacelessRow>([...lists.here, ...lists.placeless], me?.zone.name))
   // My pins, the saved ones (not the temporary), the nearest first and those of the other continent last.
   // A click takes the map to one, where its label renames it.
   const keptPins = keptByApp('pins', savedFrom)
@@ -168,7 +174,7 @@
   // The row chosen last keeps its mark, here and on the map, until another is chosen, it is chosen
   // again, it leaves the lists, or it is let go (clicked, below).
   let chosen = $state<string | null>(null)
-  const kept = $derived([...lists.here, ...myPins, ...lists.near].find((row) => row.key === chosen) ?? null)
+  const kept = $derived([...lists.here, ...lists.takes, ...myPins, ...lists.near].find((row) => row.key === chosen) ?? null)
   let over = $state.raw<NowRow | null>(null) // the row under the pointer or the keyboard: it comes first
   $effect(() => onpoint?.(over ?? kept))
   function pick(row: NowRow): void {
@@ -211,21 +217,29 @@
   {#if frame.editing}<button class="block-pull" draggable="true" title={t('app.layout.pull')} aria-label="{t('app.layout.pull')}: {titleOf(part)}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, part)} onclick={() => add(part)}><Glyph name="layout" size={14} /></button>{/if}
 {/snippet}
 
+<!-- A quest's name, and after it its XP, never cut by the dots of a long name: in the purple of the XP bar when it drops
+     soon or has, and when, on hover over the row (dropSaid). -->
+{#snippet named(row: PlacelessRow)}
+  {@const xp = xpOf(row)}
+  {#if xp}<span class="named"><span>{row.name}</span><span class="qxp" class:drop={dropOf(row) !== null}>{t('map.pins.rewardXp', { xp: num(xp) })}</span></span>{:else}<span>{row.name}</span>{/if}
+{/snippet}
+
+{#snippet place(row: NowRow)}
+  <!-- A place on the other continent has no distance to walk: the row still takes the map there. -->
+  <!-- The yards are those on foot where a way is known; the arrow points at the place itself. -->
+  {@const way = row.continent === me!.continent ? { ...wayOf(me!.at, row.at), ...(walked.yards(row.at) === undefined ? {} : { yards: walked.yards(row.at)! }) } : null}
+  {@const said = [dropSaid(row), way ? '' : t('app.now.otherContinent')].filter(Boolean).join('\n')}
+  <button class="row" title={said || undefined} aria-current={row.key === chosen} onclick={() => pick(row)} onpointerenter={() => (over = row)} onpointerleave={() => (over = null)} onfocus={() => (over = row)} onblur={() => (over = null)}>
+    {@render named(row)}
+    <span class="t-{row.tone}">{row.kind}</span>
+    <span class="num">{way ? distance(way.yards) : ''}</span>
+    {#if way}<Glyph name="direction" size={12} turn={way.turn} />{/if}
+  </button>
+{/snippet}
+
 {#snippet rows(list: NowRow[])}
   <div class="rows places">
-    {#each list as row (row.key)}
-      <!-- A place on the other continent has no distance to walk: the row still takes the map there. -->
-      <!-- The yards are those on foot where a way is known; the arrow points at the place itself. -->
-      {@const way = row.continent === me!.continent ? { ...wayOf(me!.at, row.at), ...(walked.yards(row.at) === undefined ? {} : { yards: walked.yards(row.at)! }) } : null}
-      {@const drop = dropOf(row)}
-      <button class="row" title={way ? undefined : t('app.now.otherContinent')} aria-current={row.key === chosen} onclick={() => pick(row)} onpointerenter={() => (over = row)} onpointerleave={() => (over = null)} onfocus={() => (over = row)} onblur={() => (over = null)}>
-        <!-- A quest whose XP drops soon, or has: said after its name in the purple of the XP bar, never cut by the dots of a long name. -->
-        {#if drop === null}<span>{row.name}</span>{:else}<span class="named"><span>{row.name}</span><span class="drop">{drop === 'less' ? t('app.now.lessXp') : t('app.now.lessXpAt', { level: drop })}</span></span>{/if}
-        <span class="t-{row.tone}">{row.kind}</span>
-        <span class="num">{way ? distance(way.yards) : ''}</span>
-        {#if way}<Glyph name="direction" size={12} turn={way.turn} />{/if}
-      </button>
-    {/each}
+    {#each list as row (row.key)}{@render place(row)}{/each}
   </div>
 {/snippet}
 
@@ -290,16 +304,27 @@
   </div></div>
   <div class="block-home"><div class="block surface" use:section={'quests'}>
   {@render handle('quests')}
-  {#if lists.here.length + lists.placeless.length}
+  {#if lists.here.length + lists.placeless.length + lists.takes.length}
     {@render title('quests', t('app.now.quests'), lists.here.length + lists.placeless.length)}
     {#if !folded.quests}
-      {@render rows(lists.here)}
-      <!-- In the log, with no place on the map: in a dungeon, or one Questie cannot place. -->
-      <div class="rows placeless">
-        {#each lists.placeless as row (row.key)}
-          <div class="row"><span>{row.name}</span><span class="t-{row.tone}">{row.kind}</span></div>
+      {#if groups.length}<div class="rows places">
+        {#each groups as group (group.name ?? '')}
+          {#if group.name !== null}<h3 class="group"><span>{group.name}</span><span class="count">{group.rows.length}</span></h3>{/if}
+          {#each group.rows as row (row.key)}
+            <!-- In the log with no place on the map (in a dungeon, or one Questie cannot place): told, not for clicking. -->
+            {#if 'at' in row}{@render place(row as NowRow)}{:else}<div class="row still" title={dropSaid(row) || undefined}>{@render named(row)}<span class="t-{row.tone}">{row.kind}</span></div>{/if}
+          {/each}
         {/each}
-      </div>
+      </div>{/if}
+      {#if lists.takes.length}
+        <!-- Available here: the quests to take in this zone, folded on their own. -->
+        <button class="sub" aria-expanded={!folded.takes} onclick={() => fold('takes')}>
+          {t('app.now.availableHere')}
+          <span class="count">{lists.takes.length}</span>
+          <Glyph name={folded.takes ? 'plus' : 'minus'} size={14} />
+        </button>
+        {#if !folded.takes}{@render rows(lists.takes)}{/if}
+      {/if}
     {/if}
   {:else}
     <p class="block-empty"><b>{t('app.now.quests')}</b> {t('app.now.emptyQuests')}</p>
@@ -363,20 +388,63 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .drop {
+  .qxp {
     flex: none;
     font: var(--t-small);
+    color: var(--text-dim);
+  }
+  .qxp.drop {
     color: var(--xp-top);
   }
-  /* The rows with no place follow the others as one list, and are not for clicking. */
+  /* The legs of the journey follow its title as one list. A quest with no place is not for clicking. */
   .rows:has(+ .placeless) {
     padding-bottom: 0;
   }
   .placeless {
     padding-top: 0;
   }
-  .placeless .row {
+  .placeless .row,
+  .row.still {
     cursor: default;
+  }
+  /* A group of the log: its header as the game words it, and how many quests are under it. */
+  .group {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    height: 24px;
+    margin: 0;
+    padding: 6px 16px 0;
+    font: var(--t-small);
+    color: var(--gold);
+    opacity: 0.85;
+  }
+  .group:first-child {
+    height: 18px;
+    padding-top: 0;
+  }
+  .group .count {
+    margin-left: auto;
+    color: var(--text-dim);
+  }
+  /* Available here: a title of its own under the log, smaller than a band, folded by a click. */
+  .sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 26px;
+    padding: 0 16px;
+    border: 0;
+    border-top: 1px solid #ffffff14;
+    background: none;
+    font: var(--t-body);
+    color: var(--gold);
+    cursor: pointer;
+  }
+  .sub .count {
+    margin-left: auto;
+    color: var(--text);
   }
   /* A leg of the journey: its words, and its time at the right edge. */
   .legs .row {

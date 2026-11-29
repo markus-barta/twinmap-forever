@@ -2,7 +2,7 @@
 // reading of the position, while the order of the rows changes at most every few seconds.
 import { unitsOfPlace, YARDS_PER_UNIT, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
-import type { LogQuest, QuestPin } from './quests'
+import type { LogQuest, QuestPin, QuestReward } from './quests'
 import { serves, type FixedPin, type ServiceLayer } from './services'
 import { t, type Key } from './i18n'
 
@@ -18,6 +18,10 @@ export interface NowRow {
   continent: Continent
   /** Where it is, in map units (geo.ts). */
   at: Point
+  /** A quest's group in Quests (questGroups). */
+  group?: string
+  /** A quest's XP, as QuestieDB has it. */
+  reward?: QuestReward
 }
 
 /** Where the character is, in map units, from what the addon tells: the zone's map and a percent of it. */
@@ -48,6 +52,12 @@ export type PlacelessRow = Omit<NowRow, 'continent' | 'at'>
  */
 export function questRows(log: LogQuest[], pins: QuestPin[], maps: GameMap[], continent: Continent, from: Point): { placed: NowRow[]; placeless: PlacelessRow[] } {
   const zones = zonesByArea(maps), best = new Map<string, NowRow>()
+  // A quest's group: its header in the game's log, else its zone in QuestieDB named as the game's maps name it.
+  const groupOf = (quest: LogQuest): string | undefined => quest.head ?? (quest.zone ? (zones.get(quest.zone) ?? maps.find((m) => m.area === quest.zone))?.name : undefined)
+  const more = (quest: LogQuest): Pick<NowRow, 'group' | 'reward'> => {
+    const group = groupOf(quest)
+    return { ...(group && { group }), ...(quest.level && quest.xp && { reward: { level: quest.level, xp: quest.xp } }) }
+  }
   for (const pin of pins) {
     const zone = zones.get(pin.area)
     if (pin.type === 'available' || !zone) continue
@@ -63,10 +73,40 @@ export function questRows(log: LogQuest[], pins: QuestPin[], maps: GameMap[], co
     const key = `q:${quest.name}`, row = best.get(key)
     if (seen.has(key)) continue // two quests of one name are one row
     seen.add(key)
-    if (!row) placeless.push({ key, name: quest.name, kind: quest.done ? t('app.now.handIn') : t('app.now.objective'), tone: quest.done ? 'quest' : 'objective' })
-    else (row.continent === continent ? near : away).push(row)
+    if (!row) placeless.push({ key, name: quest.name, kind: quest.done ? t('app.now.handIn') : t('app.now.objective'), tone: quest.done ? 'quest' : 'objective', ...more(quest) })
+    else (row.continent === continent ? near : away).push({ ...row, ...more(quest) })
   }
   return { placed: [...near.sort((a, b) => far(from, a) - far(from, b)), ...away], placeless }
+}
+
+// ponytail: the zone the character is in is told by its name, as the game's maps have it; a header of the log worded otherwise
+// in some language comes in its place among the others. Match by QuestieDB's zone too if that is ever seen.
+/**
+ * The quests of the log in groups, as the game's log heads them, each group's rows in the order given (the nearest first):
+ * the group of the zone the character is in first, then the others by their nearest quest; those with no group last, under no title.
+ */
+export function questGroups<R extends PlacelessRow>(rows: R[], here: string | undefined): { name: string | null; rows: R[] }[] {
+  const groups = new Map<string | null, R[]>()
+  for (const row of rows) groups.set(row.group ?? null, [...(groups.get(row.group ?? null) ?? []), row])
+  const rank = (name: string | null): number => (name === null ? 2 : name === here ? 0 : 1)
+  return [...groups].map(([name, rows]) => ({ name, rows })).sort((a, b) => rank(a.name) - rank(b.name))
+}
+
+/** Available here: the quests to take in the zone the character is in, each on the giver nearest to it. */
+export function availableRows(pins: QuestPin[], maps: GameMap[], area: number, from: Point): NowRow[] {
+  const zone = zonesByArea(maps).get(area), best = new Map<string, NowRow>()
+  if (!zone) return []
+  for (const pin of pins) {
+    if (pin.type !== 'available' || pin.area !== area) continue
+    const at = unitsOfPlace(zone.rect!, pin.x, pin.y)
+    for (const quest of pin.quests) {
+      const reward = pin.rewards?.[quest], before = best.get(`q:${quest}`)
+      // The name without the level Questie puts before a quest to take: the XP after it says what matters, and the name keeps its room.
+      const row: NowRow = { key: `q:${quest}`, name: quest.replace(/^\[\d+\] /, ''), kind: t('app.now.quest'), tone: 'quest', continent: zone.continent!, at, ...(reward?.xp && { reward }) }
+      if (!before || far(from, row) < far(from, before)) best.set(row.key, row)
+    }
+  }
+  return [...best.values()]
 }
 
 // The word for each service, in the order they are told when someone offers several.

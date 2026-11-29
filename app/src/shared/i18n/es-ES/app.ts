@@ -122,6 +122,7 @@ export default {
     pins: 'Mis marcas',
     quests: 'Misiones',
     nearby: 'Alrededores',
+    availableHere: 'Disponibles aquí',
     handIn: 'Entregar',
     lessXpAt: 'menos PE en nivel {level}',
     lessXp: 'menos PE',

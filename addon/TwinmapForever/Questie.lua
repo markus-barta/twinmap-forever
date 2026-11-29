@@ -85,6 +85,8 @@ local function BuildQuestie()
     end
   end
   table.sort(out.active, function(a, b) return a.id < b.id end)
+  -- The headers of the game's own log: the app groups the quests as the game does (Quests.lua).
+  out.heads = ns.LogHeads and ns.LogHeads()
   return out
 end
 

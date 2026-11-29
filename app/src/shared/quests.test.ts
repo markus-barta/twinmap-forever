@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest'
-import { objectiveAreas, objectiveGroups, questXp, xpDrop, type ObjectiveKind } from './quests'
+import { objectiveAreas, objectiveGroups, questXp, shownFrom, xpDrop, type ObjectiveKind } from './quests'
+
+test("the headers of the game's log, as the addon sends them: each followed by its quests", () => {
+  expect(shownFrom({ active: [], heads: ['Elwynn Forest', 7, 10, 'Warrior', 20, 3.5, null, 'Westfall'] }).heads).toEqual({ 7: 'Elwynn Forest', 10: 'Elwynn Forest', 20: 'Warrior' })
+  expect(shownFrom({ active: [], heads: [12, 'Elwynn Forest'] }).heads, 'a quest before any header is in none').toEqual({})
+  expect(shownFrom({ active: [] }).heads, 'an addon that tells none').toBeUndefined()
+})
 
 test('objectives near each other that ask for the same thing are one pin; a quest in front is gathered on its own', () => {
   const at = (x: number, kind: ObjectiveKind | undefined, quest: string) => ({ x, y: 0, p: { type: 'objective' as const, area: 1, x: 0, y: 0, kind, name: 'Tar Beast', quests: [quest] } })

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { unitsOfPlace } from './geo'
 import type { GameMap } from './maps'
-import { nearbyRows, nearest, questRows, REORDER_EVERY, steady, wayOf, whereIs, type NowRow } from './now'
+import { availableRows, nearbyRows, nearest, questGroups, questRows, REORDER_EVERY, steady, wayOf, whereIs, type NowRow } from './now'
 import type { QuestPin } from './quests'
 import type { FixedPin } from './services'
 
@@ -57,6 +57,45 @@ test('every quest of the log, however far, each on its nearest pin: the nearest 
   expect(rows.placeless.map((r) => `${r.name} | ${r.kind}`)).toEqual(['In a Dungeon | Objective', 'No Pin, Done | Hand in'])
   // A pin of a quest that is not in the log makes no row.
   expect(questRows([], pins, MAPS, me.continent, me.at)).toEqual({ placed: [], placeless: [] })
+})
+
+test("the log in groups, as the game's log heads them: the zone the character is in first, then by the nearest quest", () => {
+  const pins = [
+    quest('objective', 12, 60, 50, 'Cellar Rat', 'Rats in the Cellar'),
+    quest('objective', 40, 50, 50, 'Road Warden', 'Elsewhere'),
+    quest('objective', 12, 90, 50, 'Kobold', 'A Class Quest'),
+  ]
+  const me = at(1, 50, 50)
+  const log = [
+    { name: 'Rats in the Cellar', done: false, zone: 12, level: 5, xp: 300 }, // no header told: named by its zone in QuestieDB
+    { name: 'Elsewhere', done: false, head: 'Zone 2' },
+    { name: 'A Class Quest', done: false, head: 'Warlock', zone: 12 }, // the header wins over the zone
+    { name: 'In a Dungeon', done: true, head: 'Zone 2' }, // with no place: in its group all the same
+    { name: 'Nowhere', done: false }, // neither: in no group
+  ]
+  const rows = questRows(log, pins, MAPS, me.continent, me.at)
+  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', reward: { level: 5, xp: 300 } })
+  const groups = questGroups([...rows.placed, ...rows.placeless], me.zone.name)
+  expect(groups.map((g) => `${g.name}: ${g.rows.map((r) => r.name).join(', ')}`)).toEqual([
+    'Zone 1: Rats in the Cellar',
+    'Warlock: A Class Quest',
+    'Zone 2: Elsewhere, In a Dungeon',
+    'null: Nowhere',
+  ])
+  // Somewhere else, the zone of the character comes first, the others as they were.
+  expect(questGroups([...rows.placed, ...rows.placeless], 'Zone 2').map((g) => g.name)).toEqual(['Zone 2', 'Zone 1', 'Warlock', null])
+})
+
+test('available here: the quests to take in the zone the character is in, each once on its nearest giver, with its XP', () => {
+  const pins = [
+    { ...quest('available', 12, 60, 50, 'Smith Hale', '[5] A Job', '[7] Two Jobs'), rewards: { '[5] A Job': { level: 5, xp: 250 }, '[7] Two Jobs': { copper: 50 } } },
+    quest('available', 12, 52, 50, 'Hale Junior', '[5] A Job'), // the same quest, nearer
+    quest('available', 40, 50, 50, 'Road Warden', '[9] Next Zone'),
+    quest('turnin', 12, 50, 50, 'Miller Odo', 'A Parcel'),
+  ]
+  const me = at(1, 50, 50), rows = availableRows(pins, MAPS, 12, me.at)
+  expect(rows.map((r) => `${r.key} ${r.name} ${r.kind} ${Math.round(wayOf(me.at, r.at).yards)} ${r.reward?.xp ?? '-'}`).sort()).toEqual(['q:[5] A Job A Job Quest 20 -', 'q:[7] Two Jobs Two Jobs Quest 100 -'])
+  expect(availableRows(pins, MAPS, 99, me.at), 'a zone the app has no map of').toEqual([])
 })
 
 test('who is near: givers of quests and services of the character\'s side, each once, the nearest first', () => {

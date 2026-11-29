@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
-import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestPin, QuestReward } from '../shared/quests'
+import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
@@ -18,7 +18,7 @@ import { gameLocale } from './client-files'
 export const questieFile = (gameFolder: string): string => join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc')
 
 // Field numbers, from QuestieDB's src/meta/*Meta.lua.
-export const QUEST = { name: 1, startedBy: 2, finishedBy: 3, reqLevel: 4, level: 5, triggerEnd: 9, objectives: 10 } as const
+export const QUEST = { name: 1, startedBy: 2, finishedBy: 3, reqLevel: 4, level: 5, triggerEnd: 9, objectives: 10, zoneOrSort: 17 } as const
 export const NPC = { name: 1, spawns: 7, waypoints: 8, zone: 9, friendly: 13, sub: 14, flags: 15 } as const
 export const OBJECT = { name: 1, spawns: 4 } as const
 export const ITEM = { name: 1, npcDrops: 2, objectDrops: 3, vendors: 14 } as const
@@ -507,8 +507,16 @@ export function metWhereQuestieSays(db: Questie, id: number, place: number[], ma
 /** The quests of the log, each by the name its pins carry. */
 export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
   return shown.active.map((q) => {
-    const name = db.get('Quest', q.id, QUEST.name)
-    return { name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }), done: q.done }
+    const name = db.get('Quest', q.id, QUEST.name), zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
+    const [level, xp] = db.xp.get(q.id) ?? []
+    return {
+      name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }),
+      done: q.done,
+      ...(head && { head }),
+      // Under 0 a class, a profession, a holiday: no zone to name it by.
+      ...(typeof zone === 'number' && zone > 0 && { zone }),
+      ...(level && xp && { level, xp }),
+    }
   })
 }
 
@@ -517,7 +525,7 @@ export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
  * many icons and where are Questie's own; QuestieDB gives the names: of the quest, and of who or
  * what stands there.
  */
-export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map()): QuestPin[] {
+export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map(), progress: Record<number, QuestObjective[]> = {}): QuestPin[] {
   type Who = ['Npc' | 'Object', number]
   const text = (v: unknown, or: string): string => (typeof v === 'string' && v ? v : or)
   const named = ([kind, id]: Who): string => text(db.get(kind, id, kind === 'Npc' ? NPC.name : OBJECT.name), kind === 'Npc' ? 'Someone' : 'Something')
@@ -571,6 +579,9 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
       const reward: QuestReward = { ...(xp && xpLevel && xpLevel > 0 && { level: xpLevel, xp }), ...(copper && copper > 0 && { copper }) }
       if (reward.xp || reward.copper) pin.rewards = { ...pin.rewards, [quest]: reward }
+      // How far it is, as the game words it: on what is still to be done.
+      const far = type === 'objective' ? progress[icon.quest] : undefined
+      if (far) pin.objectives = { ...pin.objectives, [quest]: far }
     }
   }
   return [...pins.values()]

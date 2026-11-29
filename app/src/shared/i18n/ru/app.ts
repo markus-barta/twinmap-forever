@@ -133,6 +133,7 @@ export default {
     pins: 'Мои точки',
     quests: 'Задания',
     nearby: 'Рядом',
+    availableHere: 'Доступно здесь',
     handIn: 'Сдать',
     lessXpAt: 'меньше опыта с Ур. {level}',
     lessXp: 'меньше опыта',

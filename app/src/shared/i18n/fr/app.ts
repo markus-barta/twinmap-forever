@@ -120,6 +120,7 @@ export default {
     pins: 'Mes repères',
     quests: 'Quêtes',
     nearby: 'À proximité',
+    availableHere: 'Disponibles ici',
     // The game's "Rendre la quête", cut to its verb: the row already names the quest and the word must stay short.
     handIn: 'Rendre',
     lessXpAt: 'moins d’EXP au niveau {level}',

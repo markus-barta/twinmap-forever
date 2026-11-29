@@ -139,26 +139,27 @@ test('on a window 2560 wide, six hundred icons take under two seconds to cross',
 });
 
 // The game's own log, as either of its two ways tells it: a header, a quest ready to hand in, one
-// with a creature killed and an item still to find, one with nothing the game counts.
+// with a creature killed and an item still to find, and under a second header one with nothing the game counts.
 const LOG = `
   COMPLETE = { [12] = true }
-  ROWS = { { header = true }, { id = 12 }, { id = 102 }, { id = 7 } }
-  OBJECTIVES = { [102] = { { type = "monster", finished = true }, { type = "item", finished = false } }, [12] = { { type = "object", finished = true } }, [7] = { { type = "event", finished = false } } }
+  ROWS = { { header = true, title = "Elwynn Forest" }, { id = 12 }, { id = 102 }, { header = true, title = "Warrior" }, { id = 7 } }
+  OBJECTIVES = { [102] = { { type = "monster", finished = true, text = "Kobold slain: 10/10" }, { type = "item", finished = false, text = "Gnoll Paw: 3/8" } }, [12] = { { type = "object", finished = true, text = "" } }, [7] = { { type = "event", finished = false } } }
 `;
 const MODERN = `
   C_QuestLog = {
     IsComplete = function(id) return COMPLETE[id] == true end,
     GetNumQuestLogEntries = function() return #ROWS end,
-    GetInfo = function(i) return ROWS[i] and { isHeader = ROWS[i].header, questID = ROWS[i].id } end,
+    GetInfo = function(i) return ROWS[i] and { isHeader = ROWS[i].header, questID = ROWS[i].id, title = ROWS[i].title or "A title" } end,
     GetQuestObjectives = function(id) return OBJECTIVES[id] end,
   }
 `;
 const LEGACY = `
   C_QuestLog = { IsComplete = function(id) return COMPLETE[id] == true end, GetQuestObjectives = function(id) return OBJECTIVES[id] end }
   function GetNumQuestLogEntries() return #ROWS end
-  function GetQuestLogTitle(i) return "A title", 5, nil, ROWS[i].header, false, false, 0, ROWS[i].id end
+  function GetQuestLogTitle(i) return ROWS[i].title or "A title", 5, nil, ROWS[i].header, false, false, 0, ROWS[i].id end
 `;
-const TOLD = { log: [{ id: 7, done: false, o: [0, 0] }, { id: 12, done: true, o: [2, 1] }, { id: 102, done: false, o: [1, 1, 3, 0] }] };
+// heads: the headers as the game shows them, each followed by its quests, in the log's order.
+const TOLD = { log: [{ id: 7, done: false, o: [0, 0] }, { id: 12, done: true, o: [2, 1] }, { id: 102, done: false, o: [1, 1, 3, 0] }], heads: ['Elwynn Forest', 12, 102, 'Warrior', 7] };
 
 test('without Questie the game\'s own log goes out: each quest, whether it is done, and its objectives by kind', () => {
   for (const api of [MODERN, LEGACY]) {
@@ -169,11 +170,28 @@ test('without Questie the game\'s own log goes out: each quest, whether it is do
   }
 });
 
+test('how far each quest is goes out as the game words it, with Questie and without; an objective with no words is left out', () => {
+  for (const api of [MODERN, LEGACY, MODERN + QUESTIE.replace(/C_QuestLog = [^\n]+\n/, '') + ICONS]) {
+    const addon = enterWorld(LOG + api);
+    addon.run(12);
+    assert.deepEqual(section(addon, 'objectives'), { q: [[102, 'Kobold slain: 10/10', 1, 'Gnoll Paw: 3/8', 0]] });
+  }
+  const none = enterWorld('C_QuestLog = nil');
+  none.run(12);
+  assert.equal(section(none, 'objectives'), undefined);
+});
+
 test('with Questie running the log is left to it', () => {
   const addon = enterWorld(LOG + MODERN + QUESTIE.replace(/C_QuestLog = [^\n]+\n/, '') + ICONS);
   addon.run(12);
   assert.equal(section(addon, 'quests'), undefined);
-  assert.ok(section(addon, 'questie'));
+  assert.deepEqual(section(addon, 'questie').heads, TOLD.heads);
+});
+
+test('a quest under a header with no title is in no group, nor in the one before', () => {
+  const addon = enterWorld(LOG + MODERN + 'ROWS[4].title = ""');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'quests').heads, ['Elwynn Forest', 12, 102]);
 });
 
 test('a game with no way of telling its log sends none, and one with an empty log says so', () => {

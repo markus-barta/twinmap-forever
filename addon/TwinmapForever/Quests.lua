@@ -9,13 +9,39 @@ local Try, Num = ns.Try, ns.Num
 -- What an objective asks for, as QuestieDB groups them: a creature, an object, an item. 0: anything else.
 local KINDS = { monster = 1, object = 2, item = 3 }
 
--- The quest on a row of the log, by either of the game's two ways of telling it; nil for a header.
-local function QuestAt(i)
+local function Str(v) if type(v) == "string" and v ~= "" and not (issecretvalue and issecretvalue(v)) then return v end end
+
+-- A row of the log, by either of the game's two ways of telling it: the quest's number, or for a header nil, true and its title.
+local function RowAt(i)
   local info = Try(C_QuestLog and C_QuestLog.GetInfo, i)
-  if type(info) == "table" then return not info.isHeader and Num(info.questID) or nil end
+  if type(info) == "table" then
+    if info.isHeader then return nil, true, Str(info.title) end
+    return Num(info.questID)
+  end
   if not GetQuestLogTitle then return nil end
-  local ok, _, _, _, header, _, _, _, id = pcall(GetQuestLogTitle, i)
-  return ok and not header and Num(id) or nil
+  local ok, title, _, _, header, _, _, _, id = pcall(GetQuestLogTitle, i)
+  if not ok then return nil end
+  if header then return nil, true, Str(title) end
+  return Num(id)
+end
+
+-- The headers of the game's log as it shows them (a zone, a class, a profession, in the game's language), each followed by
+-- the numbers of its quests: { "Elwynn Forest", 7, 12, "Warrior", 102 }. nil with no header. A quest the game tells under
+-- no header, or under one with no title, is in none: the app groups it by QuestieDB.
+function ns.LogHeads()
+  local count = C_QuestLog and C_QuestLog.GetNumQuestLogEntries or GetNumQuestLogEntries
+  if not count then return nil end
+  local out, head, open = {}, nil, false
+  for i = 1, Num(Try(count)) or 0 do
+    local id, header, title = RowAt(i)
+    if header then
+      head, open = title, false
+    elseif id and head then
+      if not open then out[#out + 1], open = head, true end
+      out[#out + 1] = id
+    end
+  end
+  return #out > 0 and out or nil
 end
 
 local function BuildQuests()
@@ -27,7 +53,7 @@ local function BuildQuests()
   local rows = Num(Try(count)) or 0
   local log = {}
   for i = 1, rows do
-    local id = QuestAt(i)
+    local id = RowAt(i)
     if id then
       -- Two numbers an objective: its kind, and 1 when it is done.
       local objectives = {}
@@ -41,8 +67,33 @@ local function BuildQuests()
     end
   end
   table.sort(log, function(a, b) return a.id < b.id end)
-  return { log = log }
+  return { log = log, heads = ns.LogHeads() }
 end
 
 -- Every five seconds, as what Questie shows.
 ns.sections[#ns.sections + 1] = { name = "quests", period = 5, build = BuildQuests }
+
+-- How far each quest of the log is, with Questie or without: its objectives as the game words them, in the game's
+-- language and with its count ("Gnoll Paw: 3/8"), each followed by 1 when it is done: { 102, "Gnoll Paw: 3/8", 0 }.
+-- A section of its own, so that a creature slain sends these few words and not Questie's icons again.
+local function BuildObjectives()
+  local count = C_QuestLog and C_QuestLog.GetQuestObjectives and (C_QuestLog.GetNumQuestLogEntries or GetNumQuestLogEntries)
+  if not count then return end
+  local quests = {}
+  for i = 1, Num(Try(count)) or 0 do
+    local id = RowAt(i)
+    local row = { id }
+    for _, objective in ipairs(id and Try(C_QuestLog.GetQuestObjectives, id) or {}) do
+      local text = type(objective) == "table" and ns.Str(objective.text)
+      if text and text ~= "" then
+        row[#row + 1] = text
+        row[#row + 1] = objective.finished and 1 or 0
+      end
+    end
+    if #row > 1 then quests[#quests + 1] = row end
+  end
+  table.sort(quests, function(a, b) return a[1] < b[1] end)
+  return { q = quests }
+end
+
+ns.sections[#ns.sections + 1] = { name = "objectives", period = 5, build = BuildObjectives }

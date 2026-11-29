@@ -124,6 +124,7 @@ export default {
     pins: '我的标记',
     quests: '任务',
     nearby: '附近',
+    availableHere: '此处可接任务',
     // As the game (GS MAP_LEGEND_TURNIN, GS OBJECTIVES_LABEL).
     handIn: '可完成',
     lessXpAt: '等级 {level} 起经验值减少',

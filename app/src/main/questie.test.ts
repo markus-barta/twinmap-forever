@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
-import { logFrom, shownFrom } from '../shared/quests'
+import { logFrom, progressFrom, shownFrom } from '../shared/quests'
 import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
@@ -74,7 +74,7 @@ const shown = (icons: { available?: Icon[]; turnin?: Icon[]; objective?: Icon[] 
 
 test("a quest pin carries what each quest gives: XP from QuestieDB's own files, money from the game's cache of quests", () => {
   // The .toc lists the files of XP, Forever's traces after the classic table: a quest in both takes the traces.
-  const folder = game([...LINES, 'support\\Forever\\QuestXP\\xpDB-classic.lua', 'support\\Forever\\QuestXP\\xpDB-traces.lua'])
+  const folder = game([...LINES, `## X-Quest-7-${QUEST.zoneOrSort}: ${b64(12)}`, `## X-Quest-8-${QUEST.zoneOrSort}: ${b64(-61)}`, 'support\\Forever\\QuestXP\\xpDB-classic.lua', 'support\\Forever\\QuestXP\\xpDB-traces.lua'])
   const xp = join(folder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'support', 'Forever', 'QuestXP')
   mkdirSync(xp, { recursive: true })
   writeFileSync(join(xp, 'xpDB-classic.lua'), 'QuestXP.db = {\n  [7] = {12, 600}, -- Classic: 12: 600\n  [8] = {3, 100},\n}\n')
@@ -97,6 +97,13 @@ test("a quest pin carries what each quest gives: XP from QuestieDB's own files, 
   expect(pins.map((p) => p.rewards)).toEqual([{ '[12] A Parcel for the Miller': { level: 12, xp: 650, copper: 320 } }, { '[3] Rats in the Cellar': { level: 3, xp: 100 } }, undefined])
   // Without the game's cache, the XP alone.
   expect(questPins(db, shown({ available: [[7, 12, 42.5, 65.25]] }))[0]!.rewards).toEqual({ '[12] A Parcel for the Miller': { level: 12, xp: 650 } })
+  // The log: each quest with its XP, its header in the game's log where the addon told it, and its zone in QuestieDB
+  // (none for a class's quest, -61).
+  const log = { ...shown({}, [{ id: 7, targets: [] }, { id: 8, targets: [] }]), heads: { 8: 'Warlock' } }
+  expect(questLog(db, log)).toEqual([
+    { name: 'A Parcel for the Miller', done: false, zone: 12, level: 12, xp: 650 },
+    { name: 'Rats in the Cellar', done: false, head: 'Warlock', level: 3, xp: 100 },
+  ])
 })
 
 test('an icon of a quest on offer is a pin on the same spot, named after who stands there', () => {
@@ -218,6 +225,17 @@ test('the search finds NPCs, quests and items by name, each on a place of the ma
   expect(told('nowhere')).toEqual([])
   expect(told('  ')).toEqual([])
   expect(search(db, index, 'e', 3)).toHaveLength(3)
+})
+
+test('a pin of what is still to find carries how far its quests are, as the game words them; one to take or hand in does not', () => {
+  const db = openQuestie(game(LINES))!
+  const far = progressFrom({ q: [[8, 'Cellar Rat slain: 3/10', 0, 'Rat Tail: 5/5', 1], [7, '', 0], ['x', 'nonsense', 0], [10]] })
+  expect(far).toEqual({ 8: [{ text: 'Cellar Rat slain: 3/10', done: false }, { text: 'Rat Tail: 5/5', done: true }] })
+  const pins = questPins(db, shown({ objective: [[8, 40, 33, 44], [10, 40, 61.5, 30]], turnin: [[8, 12, 42.5, 65.25]] }, [{ id: 8, targets: ['m_103'] }, { id: 10, targets: [] }]), new Map(), far)
+  expect(pins.find((p) => p.name === 'Road Warden')!.objectives).toEqual({ 'Rats in the Cellar': far[8] })
+  expect(pins.filter((p) => p.objectives).length).toBe(1)
+  // An addon older than this sends none: the pins are as before.
+  expect(progressFrom(undefined)).toEqual({})
 })
 
 test('what comes off the strip is checked before it is used', () => {

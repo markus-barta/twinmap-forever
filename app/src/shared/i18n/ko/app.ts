@@ -126,6 +126,7 @@ export default {
     pins: '내 핀',
     quests: '퀘스트',
     nearby: '주변',
+    availableHere: '여기서 가능한 퀘스트',
     // As the game (GS MAP_LEGEND_TURNIN, GS OBJECTIVES_LABEL).
     handIn: '완료',
     lessXpAt: '{level}레벨부터 경험치 감소',

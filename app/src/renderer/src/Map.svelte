@@ -1601,7 +1601,9 @@
     }
     const label = (p: QuestPin, zone: GameMap): void => {
       const units = unitsOfPlace(zone.rect!, p.x, p.y)
-      labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...p.quests.filter((quest) => quest !== p.name)], { zone, place: { x: p.x, y: p.y } })
+      // Under each quest, how far it is as the game words it, a line each as in the game's own tracker.
+      const quests = p.quests.flatMap((quest) => [...(quest !== p.name ? [quest] : []), ...(p.objectives?.[quest] ?? []).map((o) => `- ${o.text}`)])
+      labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...quests], { zone, place: { x: p.x, y: p.y } })
     }
     for (const { p, zone } of alone) {
       if (!zone.rect || p.type === 'objective') continue

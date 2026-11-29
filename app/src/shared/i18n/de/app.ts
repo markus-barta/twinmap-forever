@@ -120,6 +120,7 @@ export default {
     pins: 'Meine Markierungen',
     quests: 'Quests',
     nearby: 'In der Nähe',
+    availableHere: 'Hier verfügbar',
     handIn: 'Abgeben',
     lessXpAt: 'weniger EP ab St. {level}',
     lessXp: 'weniger EP',
