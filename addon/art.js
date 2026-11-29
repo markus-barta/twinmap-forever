@@ -3,6 +3,8 @@
 // Arrow.tga: the arrow pointing up, white with a black edge, tinted ivory or gold in the game.
 // NoWay.tga: a dashed grey ring on a black edge, where the game tells no direction.
 // Both 128 pixels square, drawn at 64 in the game, in units of those 64 from the middle, up being +y.
+// Icon.tga (the icon in the game's AddOns list, named in the .toc) is not drawn here: it is the logo drawn for 16 px,
+// 64 pixels square.
 const fs = require('fs')
 const path = require('path')
 

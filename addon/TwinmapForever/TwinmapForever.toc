@@ -4,6 +4,7 @@
 ## Author: Twinmap contributors
 ## Version: 1.1.0
 ## X-Website: https://twinmap.app
+## IconTexture: Interface\AddOns\TwinmapForever\Icon
 ## X-License: GPL-3.0-only
 ## X-Channel: 2
 ## SavedVariables: TwinmapForeverDB
