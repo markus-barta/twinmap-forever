@@ -2,7 +2,7 @@
 ## Title: Twinmap Forever
 ## Notes: Live map on your second screen. Reads and draws, never plays for you.
 ## Author: Twinmap contributors
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-Website: https://twinmap.app
 ## IconTexture: Interface\AddOns\TwinmapForever\Icon
 ## X-License: GPL-3.0-only

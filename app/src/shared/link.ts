@@ -22,6 +22,18 @@ export interface LinkSnapshot {
   resumedAt?: number
 }
 
+/**
+ * The snapshot with each section that has not arrived again since `before` kept as the very object of `before`. A snapshot
+ * crosses to the window as a copy, every object new: without this every value the window works out from a section changed
+ * at every snapshot, and the map made all its pins again each time (M25-F1).
+ */
+export function keptSections(before: LinkSnapshot | null, next: LinkSnapshot): LinkSnapshot {
+  if (!before) return next
+  const was = before.state, is = next.state, sections = { ...is.sections }
+  for (const key of Object.keys(sections)) if (is.updatedAt[key] !== undefined && is.updatedAt[key] === was.updatedAt[key] && key in was.sections) sections[key] = was.sections[key]
+  return { ...next, state: { ...is, sections } }
+}
+
 /** How the link is, for the top row: a word, its colour, and a sentence for the map when the player has something to do. */
 export interface LinkStatus {
   kind: 'paused' | 'connected' | 'combat' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'update-app' | 'update-addon'

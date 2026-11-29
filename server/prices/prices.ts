@@ -114,13 +114,13 @@ export function signed(o: { method: string; url: string; headers?: Record<string
   return { ...sent, authorization: `AWS4-HMAC-SHA256 Credential=${o.id}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` }
 }
 
-/** A request sent again, after 2 s and then 4 s, when R2 fails it on its side (5xx) or the network does: R2 answers
- *  500 InternalError now and then (22 November 2026), and one failed file stopped the whole hour. */
+/** A request sent again, after 2 s and then 4 s, when R2 or Blizzard fails it on its side (5xx), asks to wait (429) or
+ *  the network fails: R2 answers 500 InternalError now and then (22 November 2026), and one failed file stopped the whole hour. */
 export async function again(send: () => Promise<Response>, tries = 3, wait = 2000): Promise<Response> {
   for (let i = 1; ; i++) {
     try {
       const r = await send()
-      if (r.status < 500 || i === tries) return r
+      if ((r.status < 500 && r.status !== 429) || i === tries) return r
     } catch (e) {
       if (i === tries) throw e
     }
@@ -159,41 +159,73 @@ async function token(id: string, secret: string): Promise<string> {
   if (!r.ok) throw new Error(`Battle.net token: ${r.status}`)
   return ((await r.json()) as { access_token: string }).access_token
 }
-async function api(region: string, bearer: string, path: string): Promise<{ json: { auctions?: Auction[] & { id?: number; name?: string }[] }; modified: string }> {
-  const r = await fetch(`https://${region}.api.blizzard.com${path}?namespace=dynamic-forever-${region}&locale=en_US`, { headers: { authorization: `Bearer ${bearer}` } })
+async function api(region: string, bearer: string, path: string, wait: number): Promise<{ json: { auctions?: Auction[] & { id?: number; name?: string }[] }; modified: string }> {
+  const r = await again(() => fetch(`https://${region}.api.blizzard.com${path}?namespace=dynamic-forever-${region}&locale=en_US`, { headers: { authorization: `Bearer ${bearer}` } }), 3, wait)
   if (!r.ok) throw new Error(`${region} ${path}: ${r.status}`)
   return { json: (await r.json()) as never, modified: new Date(r.headers.get('last-modified') ?? Date.now()).toISOString() }
 }
 
 interface Index { region: string; made: string; houses: { id: number; name: string; snapshot: string; items: number }[] }
 
-/** One region: every house with a new snapshot, written to the store; one line of the log per house. */
-export async function region(name: string, bearer: string, store: Store, log: (line: string) => void): Promise<void> {
+/**
+ * One region: every house with a new snapshot, written to the store; one line of the log per house. A house that
+ * fails keeps in the index what it had there, and the others go on. Gives how many houses failed.
+ */
+export async function region(name: string, bearer: string, store: Store, log: (line: string) => void, wait = 2000): Promise<number> {
   const old = JSON.parse((await store.get(`prices/${name}/index.json`)) ?? 'null') as Index | null
   const seen = new Map(old?.houses.map((h) => [h.id, h]))
-  const { json } = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/`)
+  const { json } = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/`, wait)
   const houses: Index['houses'] = []
+  let failed = 0
   for (const h of (json.auctions ?? []) as unknown as { id: number; name: string }[]) {
-    const sold = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}`)
     const was = seen.get(h.id)
-    if (was && was.snapshot === sold.modified) { houses.push(was); log(`${name} ${h.id} unchanged since ${sold.modified}`); continue }
-    const commodities = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}/commodities`)
-    const listing = listingOf([...(sold.json.auctions ?? []), ...(commodities.json.auctions ?? [])])
-    const items = Object.keys(listing).length
-    if (!items) { log(`${name} ${h.id} empty`); continue }
-    const at = sold.modified, day = at.slice(0, 10), base = `prices/${name}/${h.id}`
-    const hours = nextHours(JSON.parse((await store.get(`${base}/hours.json`)) ?? 'null'), at, listing)
-    const dayFile = nextDay(JSON.parse((await store.get(`${base}/${day}.json`)) ?? 'null'), day, at, listing)
-    const files: [string, string][] = [
-      [`${base}.json`, JSON.stringify({ region: name, house: h.id, name: h.name, snapshot: at, items: listing })],
-      [`${base}/hours.json`, JSON.stringify(hours)],
-      [`${base}/${day}.json`, JSON.stringify(dayFile)],
-    ]
-    for (const [key, body] of files) await store.put(key, body)
-    houses.push({ id: h.id, name: h.name, snapshot: at, items })
-    log(`${name} ${h.id} ${h.name}: snapshot ${at}, ${items} keys; ${files.map(([k, b]) => `${k.split('/').at(-1)} ${Math.round(b.length / 1024)} KB`).join(', ')}; ${hours.hours.length} hours, ${dayFile.hours.length} of the day`)
+    try {
+      const kept = await house(name, h, was, bearer, store, log, wait)
+      if (kept) houses.push(kept)
+    } catch (error) {
+      failed++
+      log(`${name} ${h.id} failed: ${(error as Error).message}`)
+      if (was) houses.push(was)
+    }
   }
   await store.put(`prices/${name}/index.json`, JSON.stringify({ region: name, made: new Date().toISOString(), houses } satisfies Index))
+  return failed
+}
+
+type House = Index['houses'][number]
+/** One house: its new snapshot written to the store, and what the index says of it; null when it has nothing on sale. */
+async function house(name: string, h: { id: number; name: string }, was: House | undefined, bearer: string, store: Store, log: (line: string) => void, wait: number): Promise<House | null> {
+  const sold = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}`, wait)
+  if (was && was.snapshot === sold.modified) { log(`${name} ${h.id} unchanged since ${sold.modified}`); return was }
+  const commodities = await api(name, bearer, `/data/wow/ruleset/${RULESET}/auctions/${h.id}/commodities`, wait)
+  const listing = listingOf([...(sold.json.auctions ?? []), ...(commodities.json.auctions ?? [])])
+  const items = Object.keys(listing).length
+  if (!items) { log(`${name} ${h.id} empty`); return null }
+  const at = sold.modified, day = at.slice(0, 10), base = `prices/${name}/${h.id}`
+  const hours = nextHours(JSON.parse((await store.get(`${base}/hours.json`)) ?? 'null'), at, listing)
+  const dayFile = nextDay(JSON.parse((await store.get(`${base}/${day}.json`)) ?? 'null'), day, at, listing)
+  const files: [string, string][] = [
+    [`${base}.json`, JSON.stringify({ region: name, house: h.id, name: h.name, snapshot: at, items: listing })],
+    [`${base}/hours.json`, JSON.stringify(hours)],
+    [`${base}/${day}.json`, JSON.stringify(dayFile)],
+  ]
+  for (const [key, body] of files) await store.put(key, body)
+  log(`${name} ${h.id} ${h.name}: snapshot ${at}, ${items} keys; ${files.map(([k, b]) => `${k.split('/').at(-1)} ${Math.round(b.length / 1024)} KB`).join(', ')}; ${hours.hours.length} hours, ${dayFile.hours.length} of the day`)
+  return { id: h.id, name: h.name, snapshot: at, items }
+}
+
+/** Every region, one after the other: a region that fails does not stop the ones after it. Gives how many failed, houses and regions. */
+export async function regions(names: string[], bearer: string, store: Store, log: (line: string) => void, wait = 2000): Promise<number> {
+  let failed = 0
+  for (const name of names) {
+    try {
+      failed += await region(name, bearer, store, log, wait)
+    } catch (error) {
+      failed++
+      log(`${name} failed: ${(error as Error).message}`)
+    }
+  }
+  return failed
 }
 
 if (import.meta.main) {
@@ -202,5 +234,6 @@ if (import.meta.main) {
   const store = e.DRY ? folder(e.DRY) : r2(e.R2_ACCOUNT_ID ?? '', e.R2_ACCESS_KEY_ID ?? '', e.R2_SECRET_ACCESS_KEY ?? '')
   if (!e.DRY && (!e.R2_ACCOUNT_ID || !e.R2_ACCESS_KEY_ID || !e.R2_SECRET_ACCESS_KEY)) throw new Error('R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are wanted, or DRY')
   const bearer = await token(e.BNET_CLIENT_ID, e.BNET_CLIENT_SECRET)
-  for (const name of REGIONS) await region(name, bearer, store, (line) => console.log(line))
+  // Something failed: the Action ends red, after doing all it could.
+  if (await regions(REGIONS, bearer, store, (line) => console.log(line))) process.exitCode = 1
 }

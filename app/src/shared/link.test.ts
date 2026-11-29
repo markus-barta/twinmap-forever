@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { t } from './i18n'
 import { protocolMismatch, type GameState } from './game'
-import { experience, linkStatus, LOST_AFTER, type LinkSnapshot } from './link'
+import { experience, keptSections, linkStatus, LOST_AFTER, type LinkSnapshot } from './link'
 
 const NOW = 1_000_000
 const link = (game: LinkSnapshot['game'], state: Partial<GameState> = {}, seconds = 600): LinkSnapshot => ({
@@ -90,4 +90,16 @@ test('paused, the link says so before anything else, and back from a pause it is
   expect(linkStatus(back, NOW)).toMatchObject({ kind: 'waiting', word: 'Connecting' })
   expect(linkStatus(back, NOW + LOST_AFTER).kind).toBe('lost')
   expect(linkStatus({ ...link('open', heard(1000)), resumedAt: NOW - 3000 }, NOW).kind).toBe('connected')
+})
+
+test('a section that has not arrived again stays the same object, one that arrived is the new one', () => {
+  const before = link('open', { sections: { char: { name: 'A', level: 24 }, pos: { x: 1 } }, updatedAt: { char: 5, pos: 7 } })
+  // As the window gets the next snapshot: a copy, every object new; only the position arrived again.
+  const next = link('open', { sections: { char: { name: 'A', level: 24 }, pos: { x: 2 }, kills: { list: [] } }, updatedAt: { char: 5, pos: 9, kills: 9 } })
+  const kept = keptSections(before, next)
+  expect(kept.state.sections.char).toBe(before.state.sections.char)
+  expect(kept.state.sections.pos).toBe(next.state.sections.pos)
+  expect(kept.state.sections.kills).toBe(next.state.sections.kills)
+  expect(kept.seconds).toBe(next.seconds)
+  expect(keptSections(null, next)).toBe(next)
 })

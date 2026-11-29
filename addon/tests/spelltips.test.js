@@ -137,3 +137,19 @@ test("tooltips sent before, put back in the line at a login before the app's wor
   const after = sheets(addon).slice(before).filter((s) => s.p.tips && Object.keys(s.p.tips).length);
   assert.deepEqual(after.map((s) => Object.keys(s.p.tips).length), [], 'tooltips the app holds went again');
 });
+
+test('a skill-up reads no tooltip again; a talent taken reads them again', () => {
+  const addon = enterWorld(`${WORLD}; GAME.skills = { { 136, 40, 120 } }`);
+  addon.run(10);
+  addon.lua('GAME.spellReads = 0; GAME.skills[1][2] = 41');
+  addon.fire('CHAT_MSG_SKILL', 'Your skill in Staves has increased to 41.');
+  addon.fire('SKILL_LINES_CHANGED');
+  addon.run(10);
+  assert.equal(addon.lua('return GAME.spellReads'), '0');
+  assert.deepEqual(sheets(addon).at(-1).p.skills, [[136, 41, 120]], 'the skill itself goes out');
+
+  addon.lua('GAME.talents[105918][1] = 3');
+  addon.fire('TRAIT_CONFIG_UPDATED');
+  addon.run(10);
+  assert.equal(addon.lua('return GAME.spellReads'), '4', 'both spells, and the talent at its new rank and the other one');
+});

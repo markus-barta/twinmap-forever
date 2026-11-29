@@ -65,8 +65,10 @@ end
 
 -- A rare creature targeted in here, as the game classes it, is kept with the kills; and once more when it is seen dead.
 local function Met()
-  local map, guid, class = Instance(), Str(Try(UnitGUID, "target")), Str(Try(UnitClassification, "target"))
-  local npc = map and guid and (class == "rare" or class == "rareelite") and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+  local map = Instance()
+  if not map then return end -- in the open world nothing is kept
+  local guid, class = Str(Try(UnitGUID, "target")), Str(Try(UnitClassification, "target"))
+  local npc = guid and (class == "rare" or class == "rareelite") and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
   if not (npc and ns.db) then return end
   Add(map, "rares", npc)
   if Try(UnitIsDead, "target") == true then Add(map, "slain", npc) end
@@ -82,7 +84,7 @@ frame:SetScript("OnEvent", function(_, event, a, name, _, _, success)
     Killed(name, a)
   elseif event == "ENCOUNTER_END" then
     if Num(success) == 1 then Killed(name, a) end
-  elseif Str(a) and Str(INSTANCE_RESET_SUCCESS) and ns.db and a:find((INSTANCE_RESET_SUCCESS:gsub("%%s", ".+"))) then
+  elseif event == "CHAT_MSG_SYSTEM" and Str(a) and Str(INSTANCE_RESET_SUCCESS) and ns.db and a:find((INSTANCE_RESET_SUCCESS:gsub("%%s", ".+"))) then
     ns.db.kills = nil -- "<dungeon> has been reset."
   end
 end)

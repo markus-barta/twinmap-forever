@@ -66,15 +66,36 @@ local function Key()
 end
 ns.Key = Key -- Portrait.lua says whose picture it is by the same name
 
+-- Whether two pieces hold the same: what their JSON would tell, without writing it.
+local function Same(a, b)
+  if a == b then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  for k, v in pairs(a) do
+    if not Same(v, b[k]) then return false end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then return false end
+  end
+  return true
+end
+
 -- An item's key: its link as "item:ID:enchant:...", with the level and the specialisation of whoever
 -- holds it left out, so that it stays the same as the character grows, and no empty fields at the end.
+-- Worked out once a session for each link.
+local keys = {}
 local function KeyOf(link)
-  local s = Str(link) and link:match("|H(item:[^|]+)|h")
-  if not s then return nil end
-  local f = {}
-  for v in (s .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
-  f[10], f[11] = "", "" -- "item", id, enchant, four gems, suffix, unique, level, specialisation, ...
-  return (table.concat(f, ":"):gsub(":+$", ""))
+  if not Str(link) then return nil end
+  if keys[link] == nil then
+    local s, key = link:match("|H(item:[^|]+)|h"), false
+    if s then
+      local f = {}
+      for v in (s .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
+      f[10], f[11] = "", "" -- "item", id, enchant, four gems, suffix, unique, level, specialisation, ...
+      key = (table.concat(f, ":"):gsub(":+$", ""))
+    end
+    keys[link] = key
+  end
+  return keys[link] or nil
 end
 
 local function Hex(c)
@@ -102,9 +123,9 @@ local function Lines(data)
   return #lines > 0 and lines or nil
 end
 
-local function Meet(key, read)
-  if not key or tipsHave[key] or tipsNew[key] or not C_TooltipInfo then return end
-  local lines = Lines(Try(read))
+local function Meet(key, read, a, b)
+  if not key or tipsHave[key] or tipsNew[key] or not read then return end
+  local lines = Lines(Try(read, a, b))
   if lines then tipsNew[key] = lines else tipsHave[key] = true end -- one with no lines is not asked again this session
 end
 
@@ -118,7 +139,7 @@ local function Container(bag)
     local item = type(info) == "table" and Num(info.itemID)
     if item then
       local key = KeyOf(info.hyperlink)
-      Meet(key, function() return C_TooltipInfo.GetBagItem(bag, slot) end)
+      Meet(key, C_TooltipInfo and C_TooltipInfo.GetBagItem, bag, slot)
       held[#held + 1] = { slot, item, Num(info.stackCount) or 1, key ~= "item:" .. item and key or nil }
     end
   end
@@ -138,7 +159,7 @@ local function Worn()
     if item then
       local now, most = Try(GetInventoryItemDurability, slot)
       local key = KeyOf(Try(GetInventoryItemLink, "player", slot))
-      Meet(key, function() return C_TooltipInfo.GetInventoryItem("player", slot) end)
+      Meet(key, C_TooltipInfo and C_TooltipInfo.GetInventoryItem, "player", slot)
       if key and key ~= "item:" .. item then
         out[#out + 1] = { slot, item, Num(now) or 0, Num(most) or 0, key }
       else
@@ -211,28 +232,57 @@ end
 local PER_FRAME, TRIES = 4, 10
 local spellJobs, spellLater, spellsDue, spellAt = {}, {}, true, 0
 
-local function SpellJobs()
-  local T, jobs = C_TooltipInfo, {}
-  if not T then return jobs end
-  local spells = Spells()
-  for _, spell in ipairs(spells) do
-    if T.GetSpellByID then jobs[#jobs + 1] = { key = "spell:" .. spell, spell = spell, read = function() return T.GetSpellByID(spell) end } end
-  end
+-- The talent trees of the active set, as wow-state reads them in the game: each node shown, with its entry, its rank,
+-- its most ranks and its spell, and the points not spent. Walked once for the sheet and the tooltips both.
+local function Tree()
   local config = C_ClassTalents and Try(C_ClassTalents.GetActiveConfigID)
   local info = config and C_Traits and Try(C_Traits.GetConfigInfo, config)
-  if not (T.GetTraitEntry and type(info) == "table" and type(info.treeIDs) == "table") then return jobs end
+  if type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil end
+  local nodes, spare = {}, 0
   for _, tree in ipairs(info.treeIDs) do
     for _, node in ipairs(Try(C_Traits.GetTreeNodes, tree) or {}) do
       local n = Try(C_Traits.GetNodeInfo, config, node)
-      local entry = type(n) == "table" and n.isVisible ~= false and ((type(n.activeEntry) == "table" and n.activeEntry.entryID) or (type(n.entryIDs) == "table" and n.entryIDs[1]))
-      if entry then
-        local rank, most = Num(n.currentRank or n.ranksPurchased) or 0, Num(n.maxRanks) or 1
-        local e = Try(C_Traits.GetEntryInfo, config, entry)
+      if type(n) == "table" and n.isVisible ~= false then
+        local entry = (type(n.activeEntry) == "table" and n.activeEntry.entryID) or (type(n.entryIDs) == "table" and n.entryIDs[1])
+        local e = entry and Try(C_Traits.GetEntryInfo, config, entry)
         local d = type(e) == "table" and e.definitionID and Try(C_Traits.GetDefinitionInfo, e.definitionID)
-        local spell = type(d) == "table" and Num(d.spellID or d.overriddenSpellID)
-        for r = math.max(rank, 1), math.min(rank + 1, most) do
-          jobs[#jobs + 1] = { key = "talent:" .. node .. ":" .. r, spell = spell, read = function() return T.GetTraitEntry(entry, r) end }
-        end
+        -- currentRank first: ranksPurchased is 0 on a rank given for free.
+        nodes[#nodes + 1] = { node = node, entry = entry, rank = Num(n.currentRank or n.ranksPurchased) or 0, most = Num(n.maxRanks) or 1,
+          spell = type(d) == "table" and Num(d.spellID or d.overriddenSpellID) or nil }
+      end
+    end
+    for _, c in ipairs(Try(C_Traits.GetTreeCurrencyInfo, config, tree, false) or {}) do
+      spare = math.max(spare, type(c) == "table" and Num(c.quantity) or 0)
+    end
+  end
+  return { nodes = nodes, spare = spare }
+end
+
+-- Skills, spells, talents and statistics change seldom and take longer to read: again when the game
+-- says they changed, and every half minute besides. The book and the trees are read once for the sheet
+-- and the tooltips: again when the game says they changed (bookAt nil), or after half a minute.
+local AGAIN = 30
+local slow, slowAt, bookAt = {}, 0, nil
+
+local function Book(now)
+  if bookAt and now - bookAt < AGAIN then return end
+  slow.spells, slow.book = Spells()
+  slow.tree, bookAt = Tree(), now
+end
+
+local function SpellJobs(now)
+  local T, jobs = C_TooltipInfo, {}
+  if not T then return jobs end
+  Book(now)
+  for _, spell in ipairs(slow.spells) do
+    if T.GetSpellByID then jobs[#jobs + 1] = { key = "spell:" .. spell, spell = spell, read = function() return T.GetSpellByID(spell) end } end
+  end
+  if not (T.GetTraitEntry and slow.tree) then return jobs end
+  for _, n in ipairs(slow.tree.nodes) do
+    local entry = n.entry
+    if entry then
+      for r = math.max(n.rank, 1), math.min(n.rank + 1, n.most) do
+        jobs[#jobs + 1] = { key = "talent:" .. n.node .. ":" .. r, spell = n.spell, read = function() return T.GetTraitEntry(entry, r) end }
       end
     end
   end
@@ -249,7 +299,7 @@ end
 local function ReadSpells(now)
   if InCombatLockdown() then return end
   if spellsDue and ns.ready and now >= spellAt then
-    spellsDue, spellJobs, spellLater = false, SpellJobs(), {}
+    spellsDue, spellJobs, spellLater = false, SpellJobs(now), {}
   end
   if #spellJobs == 0 and #spellLater > 0 and now >= spellAt then spellJobs, spellLater = spellLater, {} end
   for _ = 1, PER_FRAME do
@@ -265,31 +315,16 @@ local function ReadSpells(now)
   end
 end
 
--- The talent trees of the active set, as wow-state reads them in the game.
-local function Talents()
-  local config = C_ClassTalents and Try(C_ClassTalents.GetActiveConfigID)
-  local info = config and C_Traits and Try(C_Traits.GetConfigInfo, config)
-  if type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil end
-  local taken, spare = {}, 0
-  for _, tree in ipairs(info.treeIDs) do
-    for _, node in ipairs(Try(C_Traits.GetTreeNodes, tree) or {}) do
-      local n = Try(C_Traits.GetNodeInfo, config, node)
-      -- currentRank first: ranksPurchased is 0 on a rank given for free.
-      local rank = type(n) == "table" and n.isVisible ~= false and Num(n.currentRank or n.ranksPurchased) or 0
-      if rank > 0 then
-        local entry = (type(n.activeEntry) == "table" and n.activeEntry.entryID) or (type(n.entryIDs) == "table" and n.entryIDs[1])
-        local e = entry and Try(C_Traits.GetEntryInfo, config, entry)
-        local d = type(e) == "table" and e.definitionID and Try(C_Traits.GetDefinitionInfo, e.definitionID)
-        taken[#taken + 1] = { node, rank, type(d) == "table" and Num(d.spellID or d.overriddenSpellID) or nil }
-      end
-    end
-    for _, c in ipairs(Try(C_Traits.GetTreeCurrencyInfo, config, tree, false) or {}) do
-      spare = math.max(spare, type(c) == "table" and Num(c.quantity) or 0)
-    end
+-- The talents taken, from the trees.
+local function Talents(tree)
+  if not tree then return nil end
+  local taken = {}
+  for _, n in ipairs(tree.nodes) do
+    if n.rank > 0 then taken[#taken + 1] = { n.node, n.rank, n.spell } end
   end
   table.sort(taken, function(a, b) return a[1] < b[1] end)
   local points = Num(Try(UnitCharacterPoints, "player")) or 0
-  return { free = points > 0 and points or spare, t = taken }
+  return { free = points > 0 and points or tree.spare, t = taken }
 end
 
 -- The statistics of the character window, worked out by the game itself: its own list of categories
@@ -352,15 +387,11 @@ local function Stats()
   return #out > 0 and out or nil
 end
 
--- Skills, spells, talents and statistics change seldom and take longer to read: again when the game
--- says they changed, and every half minute besides.
-local AGAIN = 30
-local slow, slowAt = {}, 0
-
 -- Recipes: the window of a profession lists all its recipes, learned or not, and each one learned
 -- since the game tells as it happens. Kept in the saved sheet, so a window opened once is enough.
 local known, seen, listed, cats -- spell -> true, profession -> true, spell -> true, category -> { name, order }
 local scanDue, learned = false, {}
+local recipes -- the piece as last made: made again only when a window was read or a recipe learned
 
 local function ScanWindow()
   local T = C_TradeSkillUI
@@ -400,10 +431,14 @@ local function Recipes(s)
       if type(c) == "table" and Num(c[1]) and Str(c[2]) then cats[c[1]] = { c[2], Num(c[3]) or 0 } end
     end
   end
-  if scanDue then scanDue = false ScanWindow() end
-  for _, id in ipairs(learned) do known[id] = true end
-  learned = {}
+  if scanDue then scanDue, recipes = false, nil ScanWindow() end
+  if #learned > 0 then
+    for _, id in ipairs(learned) do known[id] = true end
+    learned, recipes = {}, nil
+  end
+  if recipes then return recipes end
   local out = { known = {}, seen = {}, listed = {}, cats = {} }
+  recipes = out
   for id in pairs(known) do out.known[#out.known + 1] = id end
   for id in pairs(seen) do out.seen[#out.seen + 1] = id end
   for id in pairs(listed) do out.listed[#out.listed + 1] = id end
@@ -418,7 +453,8 @@ end
 -- Trainers: read once a visit, with every filter of the window on, then the filters set back (One for
 -- All does the same on Forever, UI/TrainerSpells.lua). The game names no spell: a hidden tooltip does.
 local trainers -- npc -> { n, c, s }
-local read = {} -- npc -> { n, c, s }: the trainers read in this session, for the sheet to take in
+local trainersOut -- the piece as last made: made again only when a trainer was read
+local read = {} -- npc -> { n, c, s }: the trainers read since the sheet last took them in
 local trainerDue = false
 local logged = {} -- npc -> true: the trainers already in this session of the log
 local tip
@@ -486,11 +522,13 @@ local function Trainers(s)
       if type(t) == "table" and Num(t.n) then trainers[t.n] = t end
     end
   end
-  for npc, t in pairs(read) do trainers[npc] = t end
-  local out = {}
-  for _, t in pairs(trainers) do out[#out + 1] = t end
-  table.sort(out, function(a, b) return a.n < b.n end)
-  return out
+  for npc, t in pairs(read) do trainers[npc], trainersOut = t, nil end
+  read = {}
+  if trainersOut then return trainersOut end
+  trainersOut = {}
+  for _, t in pairs(trainers) do trainersOut[#trainersOut + 1] = t end
+  table.sort(trainersOut, function(a, b) return a.n < b.n end)
+  return trainersOut
 end
 
 -- Flight points: a flight master's map lists every point of its continent, and those the character has are CURRENT
@@ -499,6 +537,7 @@ end
 -- open, and kept in the saved sheet: away from a flight master the game does not tell them. None is ever forgotten:
 -- a flight point is not unlearned.
 local flights, taxiSeen, taxiOpen = nil, {}, false -- node -> true: known, and seen on the map since the sheet last read
+local flightsOut -- the piece as last made: made again only when a point is new
 
 local function ScanTaxi()
   local map = Num(Try(GetTaxiMapID))
@@ -517,12 +556,15 @@ local function Flights(s)
     for _, id in ipairs(type(held) == "table" and held or {}) do if Num(id) then flights[id] = true end end
   end
   if taxiOpen then ScanTaxi() end
-  for id in pairs(taxiSeen) do flights[id] = true end
+  for id in pairs(taxiSeen) do
+    if not flights[id] then flights[id], flightsOut = true, nil end
+  end
   taxiSeen = {}
-  local out = {}
-  for id in pairs(flights) do out[#out + 1] = id end
-  table.sort(out)
-  return out
+  if flightsOut then return flightsOut end
+  flightsOut = {}
+  for id in pairs(flights) do flightsOut[#flightsOut + 1] = id end
+  table.sort(flightsOut)
+  return flightsOut
 end
 
 -- The hearthstone and the ability that makes flights faster, for the app to plan a journey with. The second the stone
@@ -564,8 +606,8 @@ local function Read(s)
   if bankOpen then pieces.bank = Containers(BANK) end
   local now = GetTime()
   if now >= slowAt then
-    slow, slowAt = { skills = Skills(), talents = Talents(), stats = Stats() or slow.stats }, now + AGAIN
-    slow.spells, slow.book = Spells()
+    Book(now)
+    slow.skills, slow.talents, slow.stats, slowAt = Skills(), Talents(slow.tree), Stats() or slow.stats, now + AGAIN
   end
   pieces.skills, pieces.spells, pieces.book, pieces.talents, pieces.stats = slow.skills, slow.spells, slow.book, slow.talents, slow.stats
   pieces.recipes = Recipes(s)
@@ -587,11 +629,11 @@ local function Saved()
   return s
 end
 
--- A piece whose text changed takes the next revision.
+-- A piece that changed takes the next revision.
 local function Update(s)
   for name, data in pairs(Read(s)) do
     local held = s.pieces[name]
-    if not held or ns.Json(held.data) ~= ns.Json(data) then
+    if not held or not Same(held.data, data) then
       s.rev = s.rev + 1
       s.pieces[name] = { rev = s.rev, data = data }
     end
@@ -600,8 +642,12 @@ end
 
 -- The app's word: { [key] = { code, rev } }, what it holds of each character's sheet.
 ns.receivers = ns.receivers or {} -- Inbox.lua, which calls them, is loaded after this file
-local told = {}
-ns.receivers.sheet = function(value) told = type(value) == "table" and value or {} end
+-- heard: an app told it in this session of the interface, not only the word saved from an earlier one.
+local told, heard = {}, false
+ns.receivers.sheet = function(value, _, again)
+  told = type(value) == "table" and value or {}
+  if not again then heard = true end
+end
 
 -- The tooltips the app does not hold yet: each one is kept with the revision it went out at, and goes out while the
 -- app's revision is older. Once it holds them the piece is empty, and stays so. A sheet that changes while a long one is
@@ -610,24 +656,72 @@ ns.receivers.sheet = function(value) told = type(value) == "table" and value or 
 -- again because it did not fit (to an app that holds less than it was sent at, as at a login before the app's word comes)
 -- keeps the revision it went out at, and needs no more sending once the app holds that.
 local BATCH = 6000
+local sizes = setmetatable({}, { __mode = "k" }) -- lines -> the length of their JSON, worked out once
+-- key -> true: the tooltips the app may not hold yet, gathered from them all once a session and again when the app's
+-- revision goes back (another code); the others are not looked at again.
+local pending, pendingSince
+local pruned = false
+
+-- The keys of the items in the bags, the bank and the gear, as the sheet holds them.
+local function Carried(s)
+  local out = {}
+  local function Add(item, key) if Num(item) then out[key or "item:" .. item] = true end end
+  for _, name in ipairs({ "bags", "bank" }) do
+    local p = s.pieces[name]
+    for _, c in ipairs(p and type(p.data) == "table" and p.data or {}) do
+      for _, it in ipairs(type(c) == "table" and type(c.s) == "table" and c.s or {}) do
+        if type(it) == "table" then Add(it[2], it[4]) end
+      end
+    end
+  end
+  local g = s.pieces.gear
+  for _, it in ipairs(g and type(g.data) == "table" and g.data or {}) do
+    if type(it) == "table" then Add(it[2], it[5]) end
+  end
+  return out
+end
 
 local function Tips(s, since)
   s.tips = type(s.tips) == "table" and s.tips or {}
+  -- Once a session, when the app has told what it holds: the tooltips of items no longer carried that it holds are
+  -- dropped, so the saved sheet does not keep every item ever met. One met again is read again, and goes again.
+  if since > 0 and not pruned then
+    pruned = true
+    local carried = Carried(s)
+    for key, t in pairs(s.tips) do
+      if type(key) == "string" and key:match("^item:") and not carried[key] and type(t) == "table" and not t.wait and (Num(t.at) or 0) <= since then
+        s.tips[key], tipsHave[key] = nil, nil
+      end
+    end
+  end
   for key, lines in pairs(tipsNew) do
     local t = s.tips[key]
-    if type(t) ~= "table" or ns.Json(t.lines) ~= ns.Json(lines) then s.tips[key] = { lines = lines, wait = true } end
+    if type(t) ~= "table" or not Same(t.lines, lines) then
+      s.tips[key] = { lines = lines, wait = true }
+      if pending then pending[key] = true end
+    end
+    tipsHave[key] = true
   end
   tipsNew = {}
+  if not pending or since < pendingSince then
+    pending = {}
+    for key in pairs(s.tips) do tipsHave[key], pending[key] = true, true end
+  end
+  pendingSince = since
   local out, size, going, waiting = {}, 0, {}, {}
-  for key, t in pairs(s.tips) do
-    tipsHave[key] = true
+  for key in pairs(pending) do
+    local t = s.tips[key]
     -- One that waits again after it went out once is held already if the app holds what it went out with.
     if type(t) == "table" and t.wait and Num(t.at) and t.at <= since then t.wait = nil end
-    if type(t) == "table" and t.wait then waiting[#waiting + 1] = key
-    elseif type(t) == "table" and Num(t.at) and t.at > since then going[#going + 1] = key end
+    if type(t) ~= "table" then pending[key] = nil
+    elseif t.wait then waiting[#waiting + 1] = key
+    elseif Num(t.at) and t.at > since then going[#going + 1] = key
+    else pending[key] = nil end -- the app holds it
   end
   local function Take(key)
-    local n = #ns.Json(s.tips[key].lines)
+    local lines = s.tips[key].lines
+    sizes[lines] = sizes[lines] or #ns.Json(lines)
+    local n = sizes[lines]
     if size > 0 and size + n > BATCH then return false end
     size, out[key] = size + n, s.tips[key].lines
     return true
@@ -644,11 +738,20 @@ local function Tips(s, since)
     end
   end
   local held = s.pieces.tips
-  if not held or ns.Json(held.data) ~= ns.Json(out) then
+  if not held or not Same(held.data, out) then
     s.rev = s.rev + 1
     s.pieces.tips = { rev = s.rev, data = out }
   end
 end
+
+-- The sheet goes to the strip only when it changed, when the strip asks for everything again (it forgets its last
+-- text), or when it is due again: every half minute, as every section (REFRESH in Strip.lua), so a block missed is
+-- sent again; every QUIET seconds while no app has told its word in this session and the inbox reads, as when no app
+-- is open: one that opens asks for everything (Inbox.lua, receivers.sync) and tells its word, and from then on it is
+-- every half minute again. In between the strip writes no JSON of it.
+local SECTION = { name = "sheet", period = 2 }
+local REFRESH, QUIET = 30, 300
+local built -- the sheet last given to the strip
 
 local function Build()
   local key = ns.ready and Key()
@@ -668,12 +771,19 @@ local function Build()
   end
   Tips(s, since)
   if s.rev <= since then return end
+  SECTION.refresh = not heard and ns.signal == "reading" and QUIET or REFRESH
+  if built and built.key == key and built.code == s.code and built.rev == s.rev and built.since == since then
+    if SECTION.json and GetTime() < (SECTION.sentAt or 0) + SECTION.refresh then return end
+    return built.sheet
+  end
   local p = {}
   for name, piece in pairs(s.pieces) do
     if piece.rev > since then p[name] = piece.data end
   end
-  return { key = key, code = s.code, rev = s.rev, p = p }
+  built = { key = key, code = s.code, rev = s.rev, since = since, sheet = { key = key, code = s.code, rev = s.rev, p = p } }
+  return built.sheet
 end
+SECTION.build = Build
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("BANKFRAME_OPENED")
@@ -717,10 +827,13 @@ frame:SetScript("OnEvent", function(_, event, recipe, ...)
     if Num(recipe) then learned[#learned + 1] = recipe end
   elseif event:match("^TRADE_SKILL") then
     scanDue = true
+  elseif event == "CHAT_MSG_SKILL" or event == "SKILL_LINES_CHANGED" then
+    -- A skill's rank changes no tooltip of a spell or a talent: the skills are read again, nothing more.
+    slowAt = 0
   else
-    -- The book, the talents, the level or what is worn changed: the tooltips are read again a little later, once.
-    slowAt, spellsDue, spellAt = 0, true, GetTime() + 2
+    -- The book, the talents, the level or what is worn changed: read again, and the tooltips a little later, once.
+    slowAt, bookAt, spellsDue, spellAt = 0, nil, true, GetTime() + 2
   end
 end)
 
-ns.sections[#ns.sections + 1] = { name = "sheet", period = 2, build = Build }
+ns.sections[#ns.sections + 1] = SECTION

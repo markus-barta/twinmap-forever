@@ -116,3 +116,15 @@ test('a rare targeted in a dungeon is kept with the kills, once; a creature that
   addon.run(3);
   assert.deepEqual(kills(addon), { map: 34, list: [], ids: [], rares: [947, 3586], slain: [947] });
 });
+
+test("only the game's system line tells a reset: another event with the same words does not", () => {
+  const addon = enterWorld(STOCKADE + '; INSTANCE_RESET_SUCCESS = "%s has been reset."');
+  addon.run(12);
+  addon.lua(`T_fire(${JSON.stringify(['BOSS_KILL', 2756, 'Targorr the Dread']).slice(1, -1)})`);
+  addon.lua(`T_fire(${JSON.stringify(['UNIT_HEALTH', 'The Stockade has been reset.']).slice(1, -1)})`);
+  addon.run(3);
+  assert.deepEqual(kills(addon).list, ['Targorr the Dread']);
+  addon.lua(`T_fire(${JSON.stringify(['CHAT_MSG_SYSTEM', 'The Stockade has been reset.']).slice(1, -1)})`);
+  addon.run(3);
+  assert.deepEqual(kills(addon).list, []);
+});

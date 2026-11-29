@@ -490,6 +490,7 @@ local function Enqueue(s, json)
   version = version % 9999 + 1
   local parts, pos = {}, 1
   local chunk = math.floor(RowCells() * 3 / 8) - RESERVED
+  if chunk < 1 then return end -- an edge of 109 cells or fewer holds no data: nothing to cut (a window being made or minimised)
   while pos <= #json do
     local stop = math.min(pos + chunk - 1, #json)
     -- Never cut a UTF-8 character: each chunk is decoded on its own.

@@ -2,6 +2,21 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.2.0 - 2026-11-29
+
+### New
+
+- **Your guide in Twinmap.** With Polestar in the game, the Guide panel, under Now on the Map tab, shows the guide you follow as Polestar shows it: the steps done, the one you are on with its lines and counts, and the steps ahead. The step you are on and the next ones are numbered on the map, with the line to them. Back, Skip, Next, a click on a step and the choice of the guide go to Polestar in the game. The panel is there only when a guide addon is installed.
+
+### Changed
+
+- **The addon's own icon.** Twinmap Forever has its own icon in the game's AddOns list, instead of the red question mark.
+
+### Fixed
+
+- **A smooth map again.** Since 1.1.0 the map built all its pins again at each update from the game: it moved at 10 to 13 frames a second while you walked, and fell behind the game. It now takes every update and follows your character smoothly, in 2D and in 3D.
+- **"Link lost" when it was not.** On a computer where Twinmap's window draws more slowly, the game's updates waited in a line, the map ran behind and the link read as lost while it was fine. Twinmap now takes them at the pace it draws them.
+
 ## 1.1.0 - 2026-11-29
 
 ### New

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The main screen: the top row with the state of the link, the map in its frame, and the Now panel.
   import { travellingOf } from '../../shared/hearth'
-  import { experience, linkStatus, type LinkSnapshot } from '../../shared/link'
+  import { experience, keptSections, linkStatus, type LinkSnapshot } from '../../shared/link'
   import { minutesFrom } from '../../shared/light'
   import { groupFrom } from '../../shared/group'
   import { deathFrom, type Place as DeathPlace } from '../../shared/death'
@@ -51,11 +51,13 @@
   import type { Sheets } from '../../shared/sheet'
   import { around, langNow, num, t } from '../../shared/i18n'
 
-  let link = $state<LinkSnapshot | null>(null)
+  // Raw, as tiles and setup: replaced whole, never changed in place. A section that did not arrive again stays the object
+  // it was (keptSections), so what is worked out from it does not change at every snapshot.
+  let link = $state.raw<LinkSnapshot | null>(null)
   let now = $state(Date.now())
   // A listener must give nothing back: what it returns is copied across to the preload script, and a state object cannot be.
   window.twinmap.onLink((snapshot) => {
-    link = snapshot
+    link = keptSections(link, snapshot)
     now = Date.now()
   })
   // The pins of the quests Questie shows: they come when they change, not with every reading.
@@ -91,13 +93,14 @@
     if (npcs.length && !shopVendors.length) reach('map')
     shopVendors = npcs
   }
-  let tiles = $state<TilesStatus | null>(null)
+  // Tiles and setup come with every snapshot: taken only when they say something else.
+  let tiles = $state.raw<TilesStatus | null>(null)
   window.twinmap.onTiles((status) => {
-    tiles = status
+    if (JSON.stringify(status) !== JSON.stringify(tiles)) tiles = status
   })
 
   // The first run shows by itself until its steps were all done once; then the app opens on the map.
-  let setup = $state<SetupStatus | null>(null)
+  let setup = $state.raw<SetupStatus | null>(null)
   // A page loaded again in another language opens where the player chose it: the first run or Settings.
   const keptView = sessionStorage.getItem('view')
   sessionStorage.removeItem('view')
@@ -126,7 +129,7 @@
       location.reload()
       return
     }
-    setup = told
+    if (JSON.stringify(told) !== JSON.stringify(setup)) setup = told
     // On a phone there are no steps to go through, only the wait for them to be done on the computer: it ends by itself.
     if (inApp) onSetup ??= !told.done
     else onSetup = !told.done

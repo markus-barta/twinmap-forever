@@ -1,20 +1,30 @@
 // node --test server/src/index.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import worker, { fenced, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, type Env } from './index.ts'
+import worker, { BY_ADDRESS, fenced, forget, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, MAPS, type Env } from './index.ts'
+import { DUNGEON_PINS } from '../../app/src/shared/dungeon-pins.ts'
+import { NEW_DUNGEON_PINS } from '../../app/src/shared/new-dungeon-pins.ts'
 
-/** A bucket in memory, with what was put in it. */
-function bucket(): Env['SAMPLES'] & { kept: Map<string, { value: string | Uint8Array; options?: unknown }> } {
-  const kept = new Map<string, { value: string | Uint8Array; options?: unknown }>()
+/** A bucket in memory, with what was put in it and how often each key was read; failing: the keys it fails to read or write, as R2 does now and then. */
+function bucket(): Env['SAMPLES'] & { kept: Map<string, { value: string | Uint8Array; options?: unknown }>; reads: Map<string, number>; failing: Set<string> } {
+  const kept = new Map<string, { value: string | Uint8Array; options?: unknown }>(), reads = new Map<string, number>(), failing = new Set<string>()
+  const fail = (key: string): void => {
+    if (failing.has(key)) throw new Error(`R2 failed on ${key}`)
+  }
   return {
     kept,
+    reads,
+    failing,
+    head: async (key) => (fail(key), kept.get(key) ?? null),
     get: async (key) => {
+      fail(key)
+      reads.set(key, (reads.get(key) ?? 0) + 1)
       const one = kept.get(key)
       if (!one) return null
       const bytes = typeof one.value === 'string' ? new TextEncoder().encode(one.value) : one.value
       return { text: async () => String(one.value), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, customMetadata: (one.options as { customMetadata?: Record<string, string> } | undefined)?.customMetadata }
     },
-    put: async (key, value, options) => kept.set(key, { value, options }),
+    put: async (key, value, options) => (fail(key), kept.set(key, { value, options })),
     delete: async (keys) => void [keys].flat().forEach((key) => kept.delete(key)),
     list: async ({ prefix = '' }) => ({ objects: [...kept].filter(([key]) => key.startsWith(prefix)).map(([key, one]) => ({ key, size: one.value.length })), truncated: false }),
   }
@@ -170,6 +180,7 @@ test('each dungeon has its own count for the day, of places found and of places 
   // The count of everyone caps what a dungeon may still want; a count kept as a bare number, as before, is read.
   assert.deepEqual(await mini(want('36', { ...e, DAILY: '4' })), { minimap: { found: 0, failed: 0 } })
   samples.kept.set(`count/${today}`, { value: '99' })
+  forget(samples)
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1 } })
   assert.equal((await want('x', e)).status, 400)
   assert.equal((await want('36', e, 'new')).status, 400)
@@ -179,7 +190,7 @@ test('each dungeon has its own count for the day, of places found and of places 
 
 test('the rules in the bucket switch a kind off, leave a dungeon out and ask for a newer app, with nothing published again', async () => {
   const samples = bucket(), e = env(true, samples, '5')
-  const rules = (value: string): void => void samples.kept.set('rules', { value })
+  const rules = (value: string): void => (samples.kept.set('rules', { value }), forget(samples))
   const taken = async (said: Record<string, string> = SAID): Promise<number> => (await send(sample(said), e)).response.status
   // No rules: everything is taken.
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 2, failed: 2 } })
@@ -189,7 +200,8 @@ test('the rules in the bucket switch a kind off, leave a dungeon out and ask for
     assert.deepEqual(await mini(want('36', e)), {}, off)
     assert.equal(await taken(), 503, off)
   }
-  assert.deepEqual(count(samples), { all: 0, logs: 0, errors: 0, maps: {}, bytes: 0, apps: {}, refused: { off: 5 } })
+  // A refusal writes nothing: it goes in the count with the next thing taken.
+  assert.equal(samples.kept.has(`count/${today}`), false)
   // Another kind off leaves this one alone.
   rules('{"off":["trainers"]}')
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 2, failed: 2 } })
@@ -206,8 +218,9 @@ test('the rules in the bucket switch a kind off, leave a dungeon out and ask for
   assert.deepEqual(await mini(want('36', e, '0.13.1')), { minimap: { found: 1, failed: 1 } })
   assert.equal(await taken({ ...SAID, n: '8', app: '1.2.0' }), 201)
   assert.deepEqual(count(samples), { all: 2, logs: 0, errors: 0, maps: { '48': [0, 1], '36': [0, 1] }, bytes: 2 * png(238).length, apps: { '0.13.0': 1, '1.2.0': 1 }, refused: { off: 5, map: 1, app: 1 } })
-  // Past the count of the day a refusal is counted too.
+  // Past the count of the day a refusal is counted too, with the next thing taken.
   assert.equal(await taken({ ...SAID, n: '9', app: '1.2.0' }), 503)
+  assert.equal((await send(logOf(), e)).response.status, 201)
   assert.equal((count(samples) as { refused: Record<string, number> }).refused.enough, 1)
 })
 
@@ -246,10 +259,12 @@ test('a session of the log is kept under its day, written anew, and counted apar
   assert.deepEqual(count(samples), { all: 0, logs: 1, errors: 0, maps: {}, bytes: JSON.stringify(SESSION).length, apps: { '0.14.0': 1 }, refused: {} })
   // With a dungeon in the asking, both kinds are answered for; the samples have their room whole.
   assert.deepEqual(await wantLog(e, 'map=36&app=0.14.0'), { minimap: { found: 2, failed: 2 }, log: { sessions: 1 }, errors: { reports: 0 } })
-  // The same session again takes the place of the first; past the count of the day, refused.
+  // The same session again (its answer lost on the way) is kept and counted once; past the count of the day, refused.
   assert.equal((await send(logOf(), e)).response.status, 201)
-  assert.equal((await send(logOf({ ...SESSION, id: '0000000000000001' }), e)).response.status, 503)
-  assert.equal([...samples.kept.keys()].filter((key) => key.includes('/log/')).length, 1)
+  assert.equal((count(samples) as { logs: number }).logs, 1)
+  assert.equal((await send(logOf({ ...SESSION, id: '0000000000000001' }), e)).response.status, 201)
+  assert.equal((await send(logOf({ ...SESSION, id: '0000000000000002' }), e)).response.status, 503)
+  assert.equal([...samples.kept.keys()].filter((key) => key.includes('/log/')).length, 2)
   assert.equal((await send(logOf(), env(false))).response.status, 429)
 })
 
@@ -289,7 +304,7 @@ test('what is not a session of the log is refused: a text among the numbers, a n
 
 test('the log switched off in the rules leaves the samples of the minimap alone, and the other way round', async () => {
   const samples = bucket(), e = env(true, samples)
-  const rules = (value: string): void => void samples.kept.set('rules', { value })
+  const rules = (value: string): void => (samples.kept.set('rules', { value }), forget(samples))
   rules('{"off":["log"]}')
   assert.deepEqual(await wantLog(e, 'map=36&app=0.14.0'), { minimap: { found: 2, failed: 2 }, errors: { reports: 0 } })
   assert.equal((await send(logOf(), e)).response.status, 503)
@@ -302,6 +317,7 @@ test('the log switched off in the rules leaves the samples of the minimap alone,
   assert.deepEqual(await wantLog(e, 'map=36&app=0.14.0'), { log: { sessions: 1 }, errors: { reports: 0 } })
   assert.deepEqual(await wantLog(e, 'map=48&app=0.13.9'), {})
   assert.equal((await send(logOf(SESSION, { ...GAME, app: '0.13.9' }), e)).response.status, 503)
+  assert.equal((await send(logOf({ ...SESSION, id: '0000000000000001' }), e)).response.status, 201)
   assert.deepEqual((count(samples) as { refused: unknown }).refused, { off: 1, app: 1 })
 })
 
@@ -311,8 +327,10 @@ test('a dungeon left out in the rules takes its bosses and rares out of a sessio
   const run = (map: number): unknown[][] => [['boss', 20, 2742, map, 1, 17066, 16748, 0.92], ['rare', 30, 3586, map, 0]]
   assert.equal((await send(logOf({ ...SESSION, e: [...SESSION.e, ...run(36), ...run(3065)] }), e)).response.status, 201)
   assert.deepEqual(JSON.parse(String(samples.kept.get(`${today}/log/fedcba9876543210.json`)!.value)).e, [...SESSION.e, ...run(3065)])
-  assert.equal((await send(logOf({ ...SESSION, id: '0123456789abcdef', e: run(36) }), e)).response.status, 503)
+  // Refused as 400, not 503: the app would keep it at the head of its queue, and the sessions behind it would wait for as long as the rule stands (V5).
+  assert.equal((await send(logOf({ ...SESSION, id: '0123456789abcdef', e: run(36) }), e)).response.status, 400)
   assert.equal(samples.kept.has(`${today}/log/0123456789abcdef.json`), false)
+  assert.equal((await send(logOf({ ...SESSION, id: '0000000000000001' }), e)).response.status, 201)
   assert.deepEqual((count(samples) as { refused: unknown; logs: number }).refused, { map: 1 })
 })
 
@@ -328,6 +346,7 @@ test("a report of the app's health is kept under its day, written anew, counted 
   assert.deepEqual((kept.options as { customMetadata: unknown }).customMetadata, GAME)
   assert.equal((count(samples) as { errors: number }).errors, 1)
   samples.kept.set('rules', { value: '{"off":["errors"]}' })
+  forget(samples)
   assert.deepEqual(await wantLog(e), { log: { sessions: 2 } })
   assert.equal((await send(reportOf({ ...REPORT, id: '00112233445566bb' }), e)).response.status, 503)
   assert.equal((await send(logOf(), e)).response.status, 201)
@@ -358,4 +377,120 @@ test("a creature's name is the one text a session takes, in its own entry (M15-F
   const named = { ...SESSION, e: [['name', 3, 268048, "Zul'jin's Herald (Forever)"], ['name', 4, 7464, 'Tótem de magma'], ['about', 3, 268048, 32, 1, 4, 7, 2]] }
   assert.equal((await send(logOf(named), e)).response.status, 201)
   assert.deepEqual(JSON.parse(String(samples.kept.get(`${today}/log/fedcba9876543210.json`)!.value)), named)
+})
+
+/** What the worker wrote to its log while `run` ran. */
+async function logged(run: () => Promise<unknown>): Promise<string[]> {
+  const real = console.error, lines: string[] = []
+  console.error = (...said: unknown[]) => void lines.push(said.join(' '))
+  try {
+    await run()
+  } finally {
+    console.error = real
+  }
+  return lines
+}
+
+test('V1: a failure of GitHub is written to the log with its status alone, and GitHub not reached is answered in JSON', async () => {
+  const message = post(JSON.stringify({ message: 'a secret of the player' }))
+  let response: Response | undefined
+  const lines = await logged(async () => void ({ response } = await send(message, env(), new Response('Bad credentials', { status: 401 }))))
+  assert.equal(response!.status, 502)
+  assert.deepEqual(lines, ['feedback: GitHub answered 401'])
+  const real = globalThis.fetch
+  globalThis.fetch = async () => {
+    throw new TypeError('fetch failed')
+  }
+  try {
+    const thrown = await logged(async () => void (response = await worker.fetch(post(JSON.stringify({ message: 'hi' })), env())))
+    assert.equal(response!.status, 502)
+    assert.deepEqual(await response!.json(), { error: 'the message could not be delivered' })
+    assert.equal(thrown.length, 1)
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('V3: a count R2 fails to read is not taken for an empty day, and nothing is written over it', async () => {
+  const samples = bucket(), e = { ...env(true, samples), DAILY: '100' }
+  assert.equal((await send(sample({ ...SAID, n: '0' }), e)).response.status, 201)
+  samples.failing.add(`count/${today}`)
+  forget(samples)
+  const lines = await logged(async () => assert.equal((await send(sample({ ...SAID, n: '1' }), e)).response.status, 500))
+  assert.equal(lines.length, 1)
+  samples.failing.clear()
+  assert.equal((count(samples) as { all: number }).all, 1)
+  assert.equal(samples.kept.has(`${today}/0123456789abcdef/01.png`), false)
+})
+
+test('V6: the count is written after what it counts, a send repeated is counted once, and a refusal writes nothing', async () => {
+  const samples = bucket(), e = { ...env(true, samples), DAILY: '100' }
+  // The picture fails to be kept: it is not counted.
+  samples.failing.add(`${today}/0123456789abcdef/07.png`)
+  await logged(async () => assert.equal((await send(sample(), e)).response.status, 500))
+  assert.equal(samples.kept.has(`count/${today}`), false)
+  samples.failing.clear()
+  // Kept, then sent again after a lost answer: one picture, counted once.
+  for (let i = 0; i < 3; i++) assert.equal((await send(sample(), e)).response.status, 201)
+  assert.deepEqual((count(samples) as { all: number; maps: unknown; apps: unknown }), { all: 1, logs: 0, errors: 0, maps: { '36': [0, 1] }, bytes: png(238).length, apps: { '0.13.0': 1 }, refused: {} })
+  // Refusals write nothing: they are counted with the next thing taken.
+  samples.kept.set('rules', { value: '{"app":"9.0.0"}' })
+  forget(samples)
+  const before = String(samples.kept.get(`count/${today}`)!.value)
+  for (let n = 0; n < 5; n++) assert.equal((await send(sample({ ...SAID, n: String(n) }), e)).response.status, 503)
+  assert.equal(String(samples.kept.get(`count/${today}`)!.value), before)
+  samples.kept.set('rules', { value: '{}' })
+  forget(samples)
+  assert.equal((await send(sample({ ...SAID, n: '8' }), e)).response.status, 201)
+  assert.deepEqual((count(samples) as { all: number; refused: unknown }).refused, { app: 5 })
+  assert.equal((count(samples) as { all: number }).all, 2)
+})
+
+test('V7: a long title is cut between whole characters, and a line ended as on Windows leaves no return in it', () => {
+  const title = (message: string): string => (issueFor({ message }) as { title: string }).title
+  const cut = title(`${'a'.repeat(76)}\u{1F600}\u{1F600}${'b'.repeat(10)}`)
+  assert.equal(cut, `${'a'.repeat(76)}\u{1F600}...`)
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(cut), 'no half of a character')
+  assert.equal(title('\u{1F600}'.repeat(80)), '\u{1F600}'.repeat(80))
+  assert.equal(title('The arrow\r\nis wrong'), 'The arrow')
+})
+
+test('V8: a map that is no dungeon is refused and not asked for, and one address takes no more than its share of the day', async () => {
+  for (const pins of [...DUNGEON_PINS, ...NEW_DUNGEON_PINS]) assert.ok(MAPS.has(pins.map), `${pins.name} (${pins.map}) is taken`)
+  const samples = bucket(), e = { ...env(true, samples, '10000'), DAILY: '10000' }
+  assert.equal((await send(sample({ ...SAID, map: '1' }), e)).response.status, 400)
+  assert.equal((await send(sample({ ...SAID, map: '12345' }), e)).response.status, 400)
+  assert.deepEqual(await mini(want('1', e)), {})
+  assert.equal(samples.kept.size, 0)
+  const from = (address: string, n: number): Request => {
+    const request = sample({ ...SAID, run: n.toString(16).padStart(16, '0') })
+    request.headers.set('cf-connecting-ip', address)
+    return request
+  }
+  for (let n = 0; n < BY_ADDRESS.minimap; n++) assert.equal((await send(from('192.0.2.1', n), e)).response.status, 201)
+  assert.equal((await send(from('192.0.2.1', 9999), e)).response.status, 429)
+  assert.equal((await send(from('192.0.2.2', 9999), e)).response.status, 201)
+})
+
+test('V9: a message said to be too long is refused before it is read', async () => {
+  let read = false
+  const body = new ReadableStream({ pull: (c) => ((read = true), c.enqueue(new TextEncoder().encode('{"message":"hi"}')), c.close()) }, { highWaterMark: 0 })
+  const request = new Request('https://api.twinmap.app/feedback', { method: 'POST', body, headers: { 'content-length': String(1_000_000) }, duplex: 'half' } as RequestInit)
+  const { response, asked } = await send(request)
+  assert.equal(response.status, 413)
+  assert.equal(asked, null)
+  assert.equal(read, false)
+})
+
+test('V11: the rules, and the count /want answers from, are not read again at every request', async () => {
+  const samples = bucket(), e = env(true, samples)
+  for (let i = 0; i < 5; i++) assert.equal((await want('36', e)).status, 200)
+  assert.equal(samples.reads.get('rules'), 1)
+  assert.equal(samples.reads.get(`count/${today}`), 1)
+  // What is taken reads the count anew, to write it, and /want then answers from what was written.
+  assert.equal((await send(sample(), e)).response.status, 201)
+  assert.equal(samples.reads.get('rules'), 1)
+  assert.equal(samples.reads.get(`count/${today}`), 2)
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1 } }) // DAILY 2, one taken
+  assert.equal(samples.reads.get(`count/${today}`), 2)
 })

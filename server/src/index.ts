@@ -41,6 +41,7 @@ interface Limit {
 /** What is used of an R2 bucket. */
 export interface Bucket {
   get(key: string): Promise<{ text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>; customMetadata?: Record<string, string> } | null>
+  head(key: string): Promise<unknown | null>
   list(options: { prefix?: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string; size: number }[]; truncated: boolean; cursor?: string }>
   put(key: string, value: string | Uint8Array, options?: { httpMetadata?: { contentType: string }; customMetadata?: Record<string, string> }): Promise<unknown>
   delete(keys: string | string[]): Promise<unknown>
@@ -54,6 +55,13 @@ export const LARGEST_LOG = 200_000 // bytes of a session: LARGEST of the addon's
 
 const place = /^-?\d{1,6}(\.\d{1,2})?$/
 /** What a sample may say, and nothing else: a name not here is refused. */
+/**
+ * The dungeons and raids a sample may be of: the maps of app/src/shared/dungeon-pins.ts and new-dungeon-pins.ts (a
+ * test keeps them in step) and the raids of the old world. A dungeon the game adds is refused until it is here.
+ */
+export const MAPS = new Set([33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 309, 329, 349, 389, 409, 429, 469, 509, 531, 533, 2959, 2970, 2974, 2994, 2998, 2999, 3001, 3039, 3065])
+/** How many of each kind one address may have taken in a day: a few runs of a hundred samples, a session an hour, a report every half hour. */
+export const BY_ADDRESS = { minimap: 300, log: 50, errors: 100 } as const
 const FIELDS: Record<string, RegExp> = {
   run: /^[0-9a-f]{16}$/, // drawn anew at each dungeon entered
   n: /^\d{1,2}$/, // its number in the run: a run holds a hundred
@@ -88,7 +96,7 @@ interface Counts {
  * off: the kinds of data not taken, "minimap", "log" or "errors" ("*" for all of them); maps: the dungeons not taken, their samples and the bosses and rares of the log alike; app: the
  * oldest version of the app still taken. No file, or a part left out, switches nothing off. A file
  * or a part that cannot be read switches that part off for everyone: a slip of the hand while
- * closing must not leave it open.
+ * closing must not leave it open. Read again once a minute at the most (FRESH): a change holds within a minute.
  */
 export interface Rules {
   off?: unknown
@@ -96,20 +104,45 @@ export interface Rules {
   app?: unknown
 }
 type Kind = 'minimap' | 'log' | 'errors'
+
+/** How long the rules, and the count of the day /want answers from, are taken as they were last read. */
+const FRESH = 60_000
+/**
+ * What this copy of the worker keeps of a bucket between requests, in memory and never written: the rules and the count
+ * as last read, the refusals not yet written, and how many each address had taken today.
+ */
+// ponytail: each copy of the worker has its own memory, so an address served by several copies may take a few times
+// BY_ADDRESS, and a copy that takes nothing more in the day loses its refusals. A Durable Object counts exactly.
+interface Memory { day: string; rules?: { at: number; rules: Rules }; counts?: { at: number; counts: Counts }; refused: Record<string, number>; byAddress: Map<string, number> }
+const memories = new WeakMap<Bucket, Memory>()
+function memoryOf(env: Env, day: string): Memory {
+  let memory = memories.get(env.SAMPLES)
+  if (!memory || memory.day !== day) memories.set(env.SAMPLES, (memory = { day, rules: memory?.rules, refused: {}, byAddress: new Map() }))
+  return memory
+}
+/** Forgets the rules and the count read from a bucket: for the tests, which change them by hand. */
+export const forget = (bucket: Bucket): void => void Object.assign(memories.get(bucket) ?? {}, { rules: undefined, counts: undefined })
+
 async function rulesOf(env: Env): Promise<Rules> {
+  const memory = memoryOf(env, today())
+  if (memory.rules && Date.now() - memory.rules.at < FRESH) return memory.rules.rules
+  const text = (await (await env.SAMPLES.get('rules'))?.text()) ?? '{}'
+  let rules: Rules = { off: '*' }
   try {
-    const kept: unknown = JSON.parse((await (await env.SAMPLES.get('rules'))?.text()) ?? '{}')
-    return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? kept : { off: '*' }
+    const kept: unknown = JSON.parse(text)
+    if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) rules = kept
   } catch {
-    return { off: '*' }
+    // not ours: everything off
   }
+  memory.rules = { at: Date.now(), rules }
+  return rules
 }
 const older = (a: string, b: string): boolean => {
   const x = a.split('.').map(Number), y = b.split('.').map(Number)
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! < y[i]!
   return false
 }
-const REFUSED = { off: 'not taken for now', map: 'not taken from this dungeon', app: 'this version of Twinmap is too old', enough: 'enough samples for today' } as const
+const REFUSED = { off: 'not taken for now', map: 'not taken from this dungeon', app: 'this version of Twinmap is too old', enough: 'enough samples for today', address: 'enough from this address for today' } as const
 /** Why the rules leave out this kind of data from this version of the app, or null when they do not. map: the dungeon a sample is of; the log is of no dungeon. */
 function ruledOut(rules: Rules, kind: Kind, map: string | null, app: string): keyof typeof REFUSED | null {
   const off = rules.off === undefined ? [] : Array.isArray(rules.off) ? rules.off.map(String) : ['*']
@@ -121,28 +154,59 @@ function ruledOut(rules: Rules, kind: Kind, map: string | null, app: string): ke
 /** The kinds of entry of the log that are of a dungeon, its map their fourth value: the bosses and the rares the app saw in a run. */
 const OF_A_DUNGEON = new Set(['boss', 'rare'])
 /** A session less the entries of the dungeons the rules leave out; null when nothing is left. A dungeon switched off takes its bosses with it. */
-function withoutRuledMaps(body: string, rules: Rules): string | null {
-  const session = JSON.parse(body) as { e: unknown[][] }
+function withoutRuledMaps(session: Session, rules: Rules): string | null {
   const e = session.e.filter((entry) => !OF_A_DUNGEON.has(entry[0] as string) || ruledOut({ maps: rules.maps }, 'log', String(entry[3]), '0.0.0') !== 'map')
   return e.length > 0 ? JSON.stringify({ ...session, e }) : null
 }
 const today = (): string => new Date().toISOString().slice(0, 10)
-async function countsOf(env: Env, day: string): Promise<Counts> {
+/**
+ * The count of the day. Read anew before it is written; /want, which writes nothing, may have it as read or written
+ * in the last minute. A count that cannot be read for a failure of R2 fails the request: counted from nothing, the
+ * next write would put the day's figures back to zero.
+ */
+async function countsOf(env: Env, day: string, fresh = true): Promise<Counts> {
+  const memory = memoryOf(env, day)
+  if (!fresh && memory.counts && Date.now() - memory.counts.at < FRESH) return memory.counts.counts
+  const text = (await (await env.SAMPLES.get(`count/${day}`))?.text()) ?? 'null'
   let kept: unknown = null
   try {
-    kept = JSON.parse((await (await env.SAMPLES.get(`count/${day}`))?.text()) ?? 'null')
+    kept = JSON.parse(text)
   } catch {
     // not ours: counted from nothing
   }
   if (typeof kept === 'number') kept = { all: kept } // as it was kept before the dungeons had their own counts
   const { all, logs, errors, maps, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
   const table = <T>(value: T | undefined): T => (typeof value === 'object' && value !== null ? value : {}) as T
-  return { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, maps: table(maps), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
+  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, maps: table(maps), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
+  memory.counts = { at: Date.now(), counts }
+  return counts
 }
-/** One refusal more in the count of the day, and the answer that says why. */
-async function refuse(env: Env, day: string, counts: Counts, why: keyof typeof REFUSED): Promise<Response> {
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify({ ...counts, refused: { ...counts.refused, [why]: (counts.refused[why] ?? 0) + 1 } }))
-  return answer(503, REFUSED[why])
+/**
+ * One refusal more, and the answer that says why. Nothing is written for it: it goes in the count with the next thing
+ * taken, so that a flood of refusals is no flood of writes, each over a count read a moment before.
+ */
+function refuse(env: Env, why: keyof typeof REFUSED, status = 503): Response {
+  const memory = memoryOf(env, today())
+  memory.refused[why] = (memory.refused[why] ?? 0) + 1
+  return answer(status, REFUSED[why])
+}
+/** How many of this kind were taken from this address today. */
+const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(env, today()).byAddress.get(`${kind} ${address}`) ?? 0
+/**
+ * Keeps what was taken, then counts it, with the refusals not yet written. What is already kept (the app sent it
+ * again after its answer was lost) is not kept or counted twice.
+ */
+async function keep(env: Env, day: string, counts: Counts, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], counted: (counts: Counts) => Counts): Promise<Response> {
+  if (await env.SAMPLES.head(key)) return answer(201)
+  await env.SAMPLES.put(key, value, options)
+  const memory = memoryOf(env, day), refused = { ...counts.refused }
+  for (const [why, n] of Object.entries(memory.refused)) refused[why] = (refused[why] ?? 0) + n
+  const next = counted({ ...counts, refused })
+  await env.SAMPLES.put(`count/${day}`, JSON.stringify(next))
+  memory.refused = {}
+  memory.counts = { at: Date.now(), counts: next }
+  memory.byAddress.set(`${kind} ${address}`, fromAddress(env, address, kind) + 1)
+  return answer(201)
 }
 /** How many more reports of the app's health are taken today. */
 const wantedErrors = (counts: Counts, env: Env): number => Math.max(0, Number(env.ERRORS_DAILY ?? 0) - counts.errors) || 0
@@ -170,6 +234,7 @@ export function sampleFor(said: URLSearchParams, bytes: Uint8Array): { key: stri
   if (bytes.length < 24 || PNG.some((byte, i) => bytes[i] !== byte)) return { error: 'not a picture' }
   const sizes = new DataView(bytes.buffer, bytes.byteOffset), width = sizes.getUint32(16), height = sizes.getUint32(20)
   if (width !== height || width < 32 || width > 1024) return { error: 'not a minimap' }
+  if (!MAPS.has(Number(fields.map))) return { error: 'not a dungeon' }
   return { key: `${fields.run}/${fields.n!.padStart(2, '0')}.png`, fields }
 }
 
@@ -184,7 +249,8 @@ const CREATURE_NAME = /^[^\p{C}"\\]{1,64}$/u
  * the game server's own, in an entry ["name", second, creature, name] (M15-F24). What is kept is
  * written anew from what was read.
  */
-export function logFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; body: string } | { error: string } {
+type Session = { log: 1; id: string; v: string; e: unknown[][] }
+export function logFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; session: Session } | { error: string } {
   const fields = Object.fromEntries(said)
   if ([...said.keys()].length !== SAID.length || SAID.some((name) => !FIELDS[name]!.test(fields[name] ?? ''))) return { error: 'not a log' }
   let read: unknown
@@ -201,7 +267,7 @@ export function logFor(said: URLSearchParams, text: string): { key: string; fiel
     const named = entry[0] === 'name' && entry.length === 4 && typeof entry[3] === 'string' && CREATURE_NAME.test(entry[3])
     if ((named ? entry.slice(1, 3) : entry.slice(1)).some((n) => typeof n !== 'number' || !Number.isFinite(n))) return { error: 'not a log' }
   }
-  return { key: `log/${id}.json`, fields, body: JSON.stringify({ log, id, v, e }) }
+  return { key: `log/${id}.json`, fields, session: { log, id, v, e: e as unknown[][] } }
 }
 
 const answer = (status: number, error?: string): Response => Response.json(error ? { error } : { ok: true }, { status })
@@ -223,9 +289,9 @@ export function issueFor(sent: unknown): { title: string; body: string } | { err
   if (message === null || email === null || details === null || log === null) return { error: 'too long' }
   if (!message) return { error: 'empty message' }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'not an email address' }
-  const first = message.split('\n')[0]
+  const first = message.split(/\r?\n/)[0]!, chars = [...first] // whole characters, so that an emoji is not cut in two
   return {
-    title: first.length > 80 ? `${first.slice(0, 77)}...` : first,
+    title: chars.length > 80 ? `${chars.slice(0, 77).join('')}...` : first,
     body: [
       fenced(message),
       ...(email ? ['Reply to:', fenced(email)] : []),
@@ -238,6 +304,7 @@ export function issueFor(sent: unknown): { title: string; body: string } | { err
 async function feedback(request: Request, env: Env, address: string): Promise<Response> {
   const { success } = await env.LIMIT.limit({ key: address })
   if (!success) return answer(429, 'too many messages, try again in a minute')
+  if (Number(request.headers.get('content-length')) > LARGEST) return answer(413, 'too long')
   const text = await request.text()
   if (text.length > LARGEST) return answer(413, 'too long')
   let sent: unknown
@@ -248,12 +315,21 @@ async function feedback(request: Request, env: Env, address: string): Promise<Re
   }
   const issue = issueFor(sent)
   if ('error' in issue) return answer(400, issue.error)
-  const made = await fetch(`https://api.github.com/repos/${env.INBOX}/issues`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'twinmap-api' },
-    body: JSON.stringify(issue),
-  })
-  return made.ok ? answer(201) : answer(502, 'the message could not be delivered')
+  // What went wrong with GitHub is written to the worker's log (its status, never the message), for us to see an
+  // expired token before somebody tells us by another route.
+  try {
+    const made = await fetch(`https://api.github.com/repos/${env.INBOX}/issues`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'twinmap-api' },
+      body: JSON.stringify(issue),
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (made.ok) return answer(201)
+    console.error(`feedback: GitHub answered ${made.status}`)
+  } catch (error) {
+    console.error(`feedback: GitHub not reached: ${(error as Error).name}`)
+  }
+  return answer(502, 'the message could not be delivered')
 }
 
 /** The picture is the body, what is said of it is in the address: /sample?run=...&n=0&map=36&... */
@@ -265,17 +341,18 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   if (bytes.length > LARGEST_SAMPLE) return answer(413, 'too large')
   const kept = sampleFor(new URL(request.url).searchParams, bytes)
   if ('error' in kept) return answer(400, kept.error)
+  if (fromAddress(env, address, 'minimap') >= BY_ADDRESS.minimap) return refuse(env, 'address', 429)
   // ponytail: read, then write: two samples at the same instant count as one, so a day may take a
   // few over DAILY. A Durable Object counts exactly, if that ever matters.
   const day = today(), counts = await countsOf(env, day), map = kept.fields.map!, app = kept.fields.app!, kind = lost(kept.fields) ? 1 : 0
   const why = ruledOut(await rulesOf(env), 'minimap', map, app) ?? (wanted(counts, env, map)[kind ? 'failed' : 'found'] > 0 ? null : 'enough')
   // The app asks before it sends, so a refusal here is rare: an app that did not ask, or a rule changed meanwhile.
-  if (why) return refuse(env, day, counts, why)
-  const of = counts.maps[map] ?? [0, 0]
-  of[kind]++
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify({ ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
-  await env.SAMPLES.put(`${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields })
-  return answer(201)
+  if (why) return refuse(env, why)
+  return keep(env, day, counts, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, (counts) => {
+    const of: [number, number] = [...(counts.maps[map] ?? [0, 0])]
+    of[kind]++
+    return { ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }
+  })
 }
 
 /** The session is the body, what is said of the game it comes from is in the address: /log?app=...&build=...&locale=... A session sent twice is kept once. */
@@ -287,13 +364,15 @@ async function log(request: Request, env: Env, address: string): Promise<Respons
   if (text.length > LARGEST_LOG) return answer(413, 'too large')
   const kept = logFor(new URL(request.url).searchParams, text)
   if ('error' in kept) return answer(400, kept.error)
+  if (fromAddress(env, address, 'log') >= BY_ADDRESS.log) return refuse(env, 'address', 429)
   const day = today(), counts = await countsOf(env, day), app = kept.fields.app!, rules = await rulesOf(env)
-  const body = withoutRuledMaps(kept.body, rules)
-  const why = ruledOut(rules, 'log', null, app) ?? (body === null ? 'map' : null) ?? (wantedLogs(counts, env) > 0 ? null : 'enough')
-  if (why || body === null) return refuse(env, day, counts, why ?? 'map')
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify({ ...counts, logs: counts.logs + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
-  await env.SAMPLES.put(`${day}/${kept.key}`, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields })
-  return answer(201)
+  const why = ruledOut(rules, 'log', null, app) ?? (wantedLogs(counts, env) > 0 ? null : 'enough')
+  if (why) return refuse(env, why)
+  const body = withoutRuledMaps(kept.session, rules)
+  // Nothing but the bosses and rares of a dungeon left out: no later send would get it through, so not 503, which
+  // the app reads as "try later" and keeps the session at the head of its queue.
+  if (body === null) return refuse(env, 'map', 400)
+  return keep(env, day, counts, address, 'log', `${day}/${kept.key}`, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, logs: counts.logs + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
 }
 
 const MOST_LINES = 20, LONGEST_LINE = 300
@@ -334,12 +413,11 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
   if (text.length > LARGEST) return answer(413, 'too large')
   const kept = errorsFor(new URL(request.url).searchParams, text)
   if ('error' in kept) return answer(400, kept.error)
+  if (fromAddress(env, address, 'errors') >= BY_ADDRESS.errors) return refuse(env, 'address', 429)
   const day = today(), counts = await countsOf(env, day), app = kept.fields.app!
   const why = ruledOut(await rulesOf(env), 'errors', null, app) ?? (wantedErrors(counts, env) > 0 ? null : 'enough')
-  if (why) return refuse(env, day, counts, why)
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify({ ...counts, errors: counts.errors + 1, bytes: counts.bytes + kept.body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
-  await env.SAMPLES.put(`${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields })
-  return answer(201)
+  if (why) return refuse(env, why)
+  return keep(env, day, counts, address, 'errors', `${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, errors: counts.errors + 1, bytes: counts.bytes + kept.body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
 }
 
 /**
@@ -354,9 +432,9 @@ async function want(request: Request, env: Env, address: string): Promise<Respon
   const asked = new URL(request.url).searchParams, map = asked.get('map'), app = asked.get('app') ?? ''
   if (map !== null && !FIELDS.map!.test(map)) return answer(400, 'not a map')
   if (!FIELDS.app!.test(app)) return answer(400, 'not an app')
-  const rules = await rulesOf(env), counts = await countsOf(env, today())
+  const rules = await rulesOf(env), counts = await countsOf(env, today(), false)
   return Response.json({
-    ...(map !== null && !ruledOut(rules, 'minimap', map, app) ? { minimap: wanted(counts, env, map) } : {}),
+    ...(map !== null && MAPS.has(Number(map)) && !ruledOut(rules, 'minimap', map, app) ? { minimap: wanted(counts, env, map) } : {}),
     ...(!ruledOut(rules, 'log', null, app) ? { log: { sessions: wantedLogs(counts, env) } } : {}),
     ...(!ruledOut(rules, 'errors', null, app) ? { errors: { reports: wantedErrors(counts, env) } } : {}),
   })
@@ -396,14 +474,23 @@ async function kept(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
+  /** A failure of R2 or of the network inside is answered 500 in JSON, as every other answer, and written to the log. */
   async fetch(request: Request, env: Env): Promise<Response> {
-    const path = new URL(request.url).pathname
-    if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/want' && path !== '/kept') return answer(404, 'not found')
-    if (path === '/kept') return request.method === 'GET' || request.method === 'DELETE' ? kept(request, env) : answer(404, 'not found')
-    // The address is the key of the limit and is not written anywhere.
-    const address = request.headers.get('cf-connecting-ip') ?? 'unknown'
-    if (path === '/want') return request.method === 'GET' ? want(request, env, address) : answer(405, 'GET only')
-    if (request.method !== 'POST') return answer(405, 'POST only')
-    return path === '/sample' ? sample(request, env, address) : path === '/log' ? log(request, env, address) : path === '/errors' ? errorsReport(request, env, address) : feedback(request, env, address)
+    try {
+      return await route(request, env)
+    } catch (error) {
+      console.error(`${new URL(request.url).pathname}: ${(error as Error).message}`)
+      return answer(500, 'try again later')
+    }
   },
+}
+async function route(request: Request, env: Env): Promise<Response> {
+  const path = new URL(request.url).pathname
+  if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/want' && path !== '/kept') return answer(404, 'not found')
+  if (path === '/kept') return request.method === 'GET' || request.method === 'DELETE' ? kept(request, env) : answer(404, 'not found')
+  // The address is the key of the limits, kept in memory for the day (BY_ADDRESS) and not written anywhere.
+  const address = request.headers.get('cf-connecting-ip') ?? 'unknown'
+  if (path === '/want') return request.method === 'GET' ? want(request, env, address) : answer(405, 'GET only')
+  if (request.method !== 'POST') return answer(405, 'POST only')
+  return path === '/sample' ? sample(request, env, address) : path === '/log' ? log(request, env, address) : path === '/errors' ? errorsReport(request, env, address) : feedback(request, env, address)
 }

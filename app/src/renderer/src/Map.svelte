@@ -702,7 +702,12 @@
     return L.divIcon({ className: gone ? 'door' : 'door boss', iconSize: [size, size], html: pin(rare ? (gone ? 'rareSlain' : 'rareBoss') : gone ? 'slain' : 'boss') })
   }
   let bosses = $state.raw<{ name: string; rare: boolean; marker: L.Marker; u: number; v: number; gone?: boolean }[]>([])
-  const dead = $derived(killedIn(kills, inside?.id))
+  // The same Set while the same bosses are dead: the addon tells them every second inside, and the route is made again on a new one.
+  let deadBefore = new Set<string>()
+  const dead = $derived.by(() => {
+    const now = killedIn(kills, inside?.id)
+    return now.size === deadBefore.size && [...now].every((name) => deadBefore.has(name)) ? deadBefore : (deadBefore = now)
+  })
   $effect(() => {
     for (const boss of bosses) {
       const gone = dead.has(nameOfBoss(boss.name))
@@ -1681,13 +1686,16 @@
     return out
   })
   const kindsOf = (id: LayerId): Kind[] => (id === 'ore' || id === 'herbs' ? kinds[id] : [])
-  /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. */
-  function kindShown(p: FixedPin): boolean {
-    if (!p.kind) return true
-    const layer = p.layers[0] === 'ore' ? 'ore' : 'herbs'
-    if (kindsOff.includes(`${layer}:${p.kind}`)) return false
-    const skill = hideGrey.includes(layer) ? skillOf(layer) : undefined
-    return !skill || p.need === undefined || gatherColour(p.need, skill) !== 'grey'
+  /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
+  function kindShownNow(): (p: FixedPin) => boolean {
+    const off = new Set(kindsOff)
+    const skill = { ore: hideGrey.includes('ore') ? skillOf('ore') : undefined, herbs: hideGrey.includes('herbs') ? skillOf('herbs') : undefined }
+    return (p) => {
+      if (!p.kind) return true
+      const layer = p.layers[0] === 'ore' ? 'ore' : 'herbs'
+      if (off.has(`${layer}:${p.kind}`)) return false
+      return !skill[layer] || p.need === undefined || gatherColour(p.need, skill[layer]) !== 'grey'
+    }
   }
   /** Turns a whole group of layers on or off. */
   function showAll(ids: readonly LayerId[], on: boolean): void {
@@ -1697,7 +1705,24 @@
   // brought dragging down to eight frames a second. Each is the picture the game itself has for it
   // (main/icons.ts takes them from the player's game); where the game gave none, the shapes and
   // colours of marks.ts: a square for a service, a lozenge for ore and herbs.
-  const fixedCanvas = L.canvas({ padding: 0.5 })
+  // The canvas is drawn half a view wider on each side: while the map only moves within that (it does at every frame
+  // while it follows the character), what is painted is still right and is not painted again. Not after the pixel
+  // origin changed (a jump, another continent): the pins are then placed afresh, as leaflet-rotate does for a turn.
+  const FixedCanvas = L.Canvas.extend({
+    getEvents(this: L.Canvas) {
+      return { ...L.Canvas.prototype.getEvents!.call(this), moveend: (this as unknown as { _moved: () => void })._moved }
+    },
+    _moved(this: L.Canvas & { _map: L.Map & { _getPaddedPixelBounds: (padding: number) => L.Bounds }; _bounds?: L.Bounds; _zoom?: number; _origin?: L.Point; _update: () => void }) {
+      const m = this._map
+      if (this._bounds && this._zoom === m.getZoom() && this._origin?.equals(m.getPixelOrigin()) && this._bounds.contains(m._getPaddedPixelBounds(0))) return
+      this._update()
+    },
+    _update(this: L.Canvas & { _map: L.Map; _origin?: L.Point }) {
+      this._origin = this._map.getPixelOrigin()
+      ;(L.Canvas.prototype as unknown as { _update: () => void })._update.call(this)
+    },
+  }) as unknown as new (options: L.RendererOptions) => L.Canvas
+  const fixedCanvas = new FixedCanvas({ padding: 0.5 })
   const pictures = new Map<string, HTMLImageElement>()
   let pictureCame = false
   function pictureOf(name: string): HTMLImageElement {
@@ -1725,7 +1750,15 @@
     },
   }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
   const fixedGroup = L.layerGroup()
-  let laid: { pin: FixedPin; at: L.LatLng; zone: GameMap }[] = []
+  // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
+  // changed (goTo, the ring of the label) sees the pins of the new one.
+  const laid = $derived.by((): { pin: FixedPin; at: L.LatLng; zone: GameMap }[] => {
+    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    return fixed.flatMap((p) => {
+      const zone = zones.get(p.area)
+      return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []
+    })
+  })
   // The label is open on a pin of the map: a ring around the pin instead of the dot, which would hide it.
   const onPin = $derived(!!labelled && labelled.continent === continent && !inside && laid.some((l) => at(labelled!.units).equals(l.at, 1e-6)))
   // What is drawn now: more than the view, so that the map can move a little (it does all the time
@@ -1744,13 +1777,16 @@
     // What the label is open on is drawn even with its layers off: the search or a panel led there, and the line points at it.
     const here = labelled && labelled.continent === continent ? at(labelled.units) : null
     const labelledAt = (where: L.LatLng): boolean => !!here && here.equals(where, 1e-6)
+    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layers[layer] && far >= FIXED_ZOOM[layer]))
+    const shown = (layer: FixedLayer): boolean => showing.has(layer)
+    const kindShown = kindShownNow(), lists = new Set(marked)
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
       for (const { pin: p, at: where, zone } of laid) {
-        const shown = (layer: FixedLayer): boolean => layers[layer] && far >= FIXED_ZOOM[layer]
+        if ((p.side !== undefined) !== service || !view.contains(where)) continue
         // The vendors of the shopping list (M10-F19, marked) too, at any zoom, in the ring of a row pointed at in Now.
-        const listed = p.npc !== undefined && marked.includes(p.npc)
-        if ((p.side !== undefined) !== service || !((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed) || !view.contains(where)) continue
+        const listed = p.npc !== undefined && lists.has(p.npc)
+        if (!((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed)) continue
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
         // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
         const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
@@ -1778,15 +1814,7 @@
     }
   }
   $effect(() => {
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
-    laid = fixed.flatMap((p) => {
-      const zone = zones.get(p.area)
-      return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []
-    })
-    drawFixed()
-  })
-  $effect(() => {
-    void [inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 
@@ -2287,7 +2315,7 @@
     if (layers.bosses) pins.addTo(map)
     else pins.remove()
     if (!layers.arrow) arrow.remove()
-    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) place()
+    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) untrack(place) // the position is the effect below: not a choice
   })
 
   // L opens and closes Layers, F turns Follow on and off, N turns the map with the character, M sends the map to the other side of the panel, Esc closes the label and then Layers; with the

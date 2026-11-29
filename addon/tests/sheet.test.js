@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { loadAddon } = require('./client');
 const { decodeStrip } = require('./decode');
@@ -461,4 +463,69 @@ test('the hearthstone: where it is bound and the second of the server it is read
   addon.lua('GAME.known = { [1225490] = true }; GAME.bags[0].items[1] = nil; GAME.bind = "Ironforge"');
   addon.run(4);
   assert.deepEqual(sheets(addon).at(-1).p.travel, { bind: 'Ironforge', fast: true });
+});
+
+// Counts what the sheet costs: each JSON written by Sheet.lua (ns.Json) and each sheet given to the strip, which writes
+// it whole to compare and to send.
+const countWrites = (addon) => addon.lua(`local ns = ...
+  local json = ns.Json
+  JSONS, BUILT = 0, 0
+  ns.Json = function(v) JSONS = JSONS + 1 return json(v) end
+  for _, s in ipairs(ns.sections) do if s.name == "sheet" then
+    local build = s.build
+    s.build = function() local v = build() if v ~= nil then BUILT = BUILT + 1 end return v end
+  end end`);
+const writes = (addon) => ({ json: Number(addon.lua('return JSONS')), built: Number(addon.lua('return BUILT')) });
+
+test('a character standing still for five minutes, the app holding its sheet: no JSON of it is written', () => {
+  const addon = enterWorld(`${WORLD}; GAME.tips = { [6948] = { { "Hearthstone" } } }; GAME.skills = { { 164, 50, 75 } }`);
+  countWrites(addon);
+  // The app tells back each sheet it took, as it does off the strip.
+  const take = () => { const s = sheets(addon).at(-1); if (s) appHolds(addon, s.code, s.rev); };
+  for (let i = 0; i < 10; i++) (addon.run(3), take());
+  addon.lua('JSONS, BUILT = 0, 0');
+  for (let i = 0; i < 100; i++) (addon.run(3), take());
+  assert.deepEqual(writes(addon), { json: 0, built: 0 });
+});
+
+test('with no app open the sheet goes out every five minutes, not every half minute, while the way back reads', async () => {
+  const app = await import('../../app/src/main/signal.ts');
+  const addons = fs.mkdtempSync(path.join(os.tmpdir(), 'twinmap-sheet-'));
+  try {
+    assert.equal(await app.installChannel(addons), true);
+    const addon = loadAddon(DIR, { addons });
+    addon.lua(WORLD);
+    addon.fire('PLAYER_LOGIN');
+    addon.lua('local ns = ...; ns.db.mode = "fast"');
+    addon.fire('PLAYER_ENTERING_WORLD');
+    addon.run(20);
+    assert.equal(addon.ns('signal'), 'reading');
+    countWrites(addon);
+    addon.run(300);
+    assert.ok(writes(addon).built <= 1, `given to the strip ${writes(addon).built} times`);
+    assert.equal(writes(addon).json, 0);
+    // The app opens: it asks for everything, and has it at once. Its word says it holds nothing yet (a block was
+    // missed): from then on the sheet goes again every half minute, until it holds it.
+    const count = sheets(addon).length;
+    addon.lua('local ns = ...; ns.receivers.sync("opened"); ns.receivers.sheet({})');
+    addon.run(4);
+    assert.equal(sheets(addon).length, count + 1);
+    addon.run(30);
+    assert.equal(sheets(addon).length, count + 2);
+  } finally {
+    fs.rmSync(addons, { recursive: true, force: true });
+  }
+});
+
+test('the tooltips of items no longer carried leave the saved sheet once the app holds them; spells and what is carried stay', () => {
+  const addon = enterWorld(`${WORLD}; GAME.tips = { [6948] = { { "Hearthstone" } }, [159] = { { "Refreshing Spring Water" } } }
+    GAME.spells = { { 709 } }; GAME.spellTips = { [709] = { { "Drain Life" } } }`);
+  addon.run(10);
+  addon.lua('GAME.bags[0].items[3] = nil'); // the water drunk
+  addon.run(4);
+  const last = sheets(addon).at(-1);
+  appHolds(addon, last.code, last.rev);
+  addon.run(4);
+  const kept = addon.lua('local out = {} for key in pairs(TwinmapForeverSheet.tips) do out[#out + 1] = key end table.sort(out) return table.concat(out, " ")');
+  assert.equal(kept, 'item:6948 spell:709');
 });

@@ -5,18 +5,18 @@ export default {
   langs: {
     frFR: `### New
 
-- **Le chemin, sans Shortest Path.** Envoyez un point au jeu, cliquez sur un drapeau de la carte du jeu ou suivez votre itinéraire, et Twinmap prépare le trajet jusque-là comme le fait Shortest Path Forever  à pied par les routes, par les vols que votre personnage connaît, en bateau, en zeppelin, par le Tram des profondeurs et les ascenseurs, et avec la pierre de foyer quand elle fait gagner du temps. La carte le dessine, la marche en or, les vols, bateaux et zeppelins dans leurs propres couleurs, et Maintenant en liste les étapes et le temps pour arriver. Il est recalculé à mesure que vous avancez. Avec Shortest Path dans le jeu, c’est son trajet qui est affiché, comme avant.
-- **Le trajet dans le jeu.** Sans Shortest Path, le jeu montre le même trajet  une ligne pointillée sur la carte du monde et la minicarte, dont la partie parcourue s’efface, et la flèche de Twinmap qui pointe vers le prochain virage, puis vers le maître de vol, le quai ou le tram.
+- **Le chemin, sans Shortest Path.** Envoyez un point au jeu, cliquez sur un drapeau de la carte du jeu ou suivez votre itinéraire, et Twinmap prépare le trajet jusque-là comme le fait Shortest Path Forever : à pied par les routes, par les vols que votre personnage connaît, en bateau, en zeppelin, par le Tram des profondeurs et les ascenseurs, et avec la pierre de foyer quand elle fait gagner du temps. La carte le dessine, la marche en or, les vols, bateaux et zeppelins dans leurs propres couleurs, et Maintenant en liste les étapes et le temps pour arriver. Il est recalculé à mesure que vous avancez. Avec Shortest Path dans le jeu, c’est son trajet qui est affiché, comme avant.
+- **Le trajet dans le jeu.** Sans Shortest Path, le jeu montre le même trajet : une ligne pointillée sur la carte du monde et la minicarte, dont la partie parcourue s’efface, et la flèche de Twinmap qui pointe vers le prochain virage, puis vers le maître de vol, le quai ou le tram.
 - **Les trajets aériens que vous connaissez.** Les maîtres de vol que vous n’avez pas encore découverts sont estompés sur la carte, avec « Trajet aérien pas encore découvert ». Twinmap apprend vos trajets aériens chaque fois que vous ouvrez la carte d’un maître de vol, et les garde pour chaque personnage.
 - **Votre pierre de foyer sur la carte.** La pierre de foyer se tient à côté de l’auberge à laquelle elle est liée, avec le nom de l’aubergiste.
 - **Les maîtres que vous n’avez pas rencontrés.** Le panneau du maître montre ce qu’enseignent 530 maîtres et ce que cela coûte, y compris les maîtres de classe des autres classes, tels que les ont vus les joueurs qui partagent leurs données.
 
 ### Changed
 
-- **À pied d’un bout à l’autre d’un continent.** Un chemin à pied suit maintenant les routes d’un bout à l’autre d’un continent  au-delà d’une zone ou deux, c’était une ligne droite.
-- **La grille de marche de Shortest Path Forever 1.48.1.** Twinmap l’inclut, et lit celle du Shortest Path que vous avez installé, aussi à partir des 1.4x  les chemins à pied sont ceux que parcourt Shortest Path.
+- **À pied d’un bout à l’autre d’un continent.** Un chemin à pied suit maintenant les routes d’un bout à l’autre d’un continent : au-delà d’une zone ou deux, c’était une ligne droite.
+- **La grille de marche de Shortest Path Forever 1.48.1.** Twinmap l’inclut, et lit celle du Shortest Path que vous avez installé, aussi à partir des 1.4x : les chemins à pied sont ceux que parcourt Shortest Path.
 - **Les mises à jour pendant que Twinmap reste ouvert.** Twinmap cherche une nouvelle version toutes les deux heures, pas seulement au démarrage, et l’installe quand vous le fermez.
-- **Une page d’options pour l’addon.** Dans les options du jeu, Twinmap Forever a sa propre page  Alt et clic sur la carte du monde peut être désactivé, pour laisser ce clic aux autres addons de navigation, et les commandes de l’addon y sont listées. Les réglages de la bande sont en dessous, dans Bande.
+- **Une page d’options pour l’addon.** Dans les options du jeu, Twinmap Forever a sa propre page : Alt et clic sur la carte du monde peut être désactivé, pour laisser ce clic aux autres addons de navigation, et les commandes de l’addon y sont listées. Les réglages de la bande sont en dessous, dans Bande.
 - **Plus fluide sous Windows.** Lire le jeu ne bloque plus la fenêtre de Twinmap, même avec les graphismes du jeu poussés.
 
 ### Fixed

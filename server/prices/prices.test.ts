@@ -1,7 +1,7 @@
 // node --test server/prices/prices.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { again, keyOf, listingOf, nextDay, nextHours, pointOf, signed } from './prices.ts'
+import { again, keyOf, listingOf, nextDay, nextHours, pointOf, regions, signed, type Store } from './prices.ts'
 import cron from './cron.ts'
 
 test('a kind of an item is its number and its bonus lists', () => {
@@ -85,8 +85,42 @@ test('a request R2 fails on its side is sent again, one it refuses is not, and t
   a = answers(403, 200)
   assert.equal((await again(a.send, 3, 0)).status, 403, 'a 4xx is an answer, not a failure of R2')
   assert.equal(a.sent(), 1)
+  a = answers(429, 200)
+  assert.equal((await again(a.send, 3, 0)).status, 200, 'but a 429 asks to wait and try again')
   a = answers(500, 503, 502, 200)
   assert.equal((await again(a.send, 3, 0)).status, 502, 'three tries at most')
   assert.equal(a.sent(), 3)
   await assert.rejects(again(answers(new Error('down'), new Error('down')).send, 2, 0), /down/)
+})
+
+test('a house that fails keeps its place in the index and does not stop the others, nor a region that fails the ones after it', async () => {
+  const kept = new Map<string, string>([['prices/eu/index.json', JSON.stringify({ region: 'eu', made: 'before', houses: [{ id: 2, name: 'Two', snapshot: 'old', items: 9 }] })]])
+  const store: Store = { get: async (key) => kept.get(key) ?? null, put: async (key, body) => void kept.set(key, body) }
+  const sent: string[] = []
+  const answers: Record<string, () => Response> = {
+    'eu/auctions/': () => Response.json({ auctions: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }, { id: 3, name: 'Three' }] }),
+    'eu/auctions/1': () => Response.json({ auctions: [{ item: { id: 7 }, quantity: 1, buyout: 50 }] }, { headers: { 'last-modified': 'Sun, 29 Nov 2026 10:00:00 GMT' } }),
+    'eu/auctions/2': () => new Response('down', { status: 503 }), // fails, three times
+    'eu/auctions/3': () => (sent.filter((url) => url === 'eu/auctions/3').length === 1 ? new Response(null, { status: 429 }) : Response.json({ auctions: [{ item: { id: 8 }, quantity: 2, buyout: 10 }] }, { headers: { 'last-modified': 'Sun, 29 Nov 2026 10:00:00 GMT' } })),
+    'us/auctions/': () => new Response(null, { status: 404 }), // the whole region fails
+    'kr/auctions/': () => Response.json({ auctions: [{ id: 4, name: 'Four' }] }),
+    'kr/auctions/4': () => Response.json({ auctions: [{ item: { id: 9 }, quantity: 1, buyout: 5 }] }, { headers: { 'last-modified': 'Sun, 29 Nov 2026 10:00:00 GMT' } }),
+  }
+  const real = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url)), key = `${u.hostname.split('.')[0]}/${u.pathname.replace('/data/wow/ruleset/1/', '').replace(/\/commodities$/, '')}`
+    if (!u.pathname.endsWith('/commodities')) sent.push(key)
+    return u.pathname.endsWith('/commodities') ? Response.json({ auctions: [] }) : answers[key]!()
+  }
+  const lines: string[] = []
+  try {
+    assert.equal(await regions(['eu', 'us', 'kr'], 'bearer', store, (line) => void lines.push(line), 0), 2)
+  } finally {
+    globalThis.fetch = real
+  }
+  assert.equal(sent.filter((url) => url === 'eu/auctions/2').length, 3, 'tried three times')
+  const eu = JSON.parse(kept.get('prices/eu/index.json')!)
+  assert.deepEqual(eu.houses.map((h: { id: number; snapshot: string }) => [h.id, h.snapshot]), [[1, '2026-11-29T10:00:00.000Z'], [2, 'old'], [3, '2026-11-29T10:00:00.000Z']])
+  assert.ok(kept.has('prices/kr/4.json'), 'the region after the one that failed')
+  assert.ok(lines.some((line) => line.startsWith('eu 2 failed')) && lines.some((line) => line.startsWith('us failed')))
 })

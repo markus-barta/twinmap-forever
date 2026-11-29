@@ -291,3 +291,13 @@ test('no frame both paints a long block and shows it', () => {
   }
   assert.ok(shows > 20 && decoded(addon).every(Boolean));
 });
+
+test('in a window too narrow for any data nothing is cut, and the game goes on', () => {
+  const addon = enterWorld('GAME.width = 100', FAST);
+  addon.run(10); // past the start, sections due
+  assert.ok(addon.strips().every((s) => s.length === 100));
+  addon.lua('GAME.width = 1920');
+  addon.fire('DISPLAY_SIZE_CHANGED');
+  addon.run(3);
+  assert.equal(data(blocks(addon).at(-1)).zone, 'Elwynn Forest', 'sent once the window is wide again');
+});

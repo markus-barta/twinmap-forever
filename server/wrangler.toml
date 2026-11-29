@@ -10,6 +10,10 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 routes = [{ pattern = "api.twinmap.app", custom_domain = true }]
 
+# The worker's log is kept (Workers Logs), so that a failure of GitHub or of R2 can be read afterwards.
+[observability]
+enabled = true
+
 [vars]
 INBOX = "catubba/twinmap-inbox"
 DAILY = "3000" # samples taken in a day from everyone (a sample is 51 KB on average, 200 KB at the most); 0 takes none
