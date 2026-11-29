@@ -34,7 +34,7 @@ test('in every language every text is there, the English one where the language 
     // The page in the settings is drawn in it: every button says a setting and its value.
     addon.fire('PLAYER_LOGIN');
     addon.lua('local panel = SETTINGS_SUBCATEGORY.panel; rawget(panel, "OnShow")(panel)');
-    for (const i of [1, 2, 3, 4]) assert.match(addon.lua(`return TwinmapForeverOption${i}.text`), /^.+\S.*$/, `${locale} button ${i}`);
+    for (const i of [1, 2]) assert.match(addon.lua(`return TwinmapForeverOption${i}.text`), /^.+\S.*$/, `${locale} button ${i}`);
   }
 });
 

@@ -16,7 +16,6 @@ function enterWorld(before, after) {
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
-const FAST = 'local ns = ...; ns.db.mode = "fast"';
 // Every strip decoded, and the blocks they carry: a block and its negative count once.
 const decoded = (addon) => addon.strips().map(decodeStrip);
 const blocks = (addon) => decoded(addon).filter((b) => !b.negative);
@@ -51,7 +50,7 @@ test('on the left or the right side the strip is a column as long as the window 
 
 test('a side shorter than a section cuts it in more blocks, and moving the strip there cuts it again', () => {
   const zone = 'Città di Roccavento è qui '.repeat(8);
-  const addon = enterWorld(`GAME.height, GAME.zone = 320, ${JSON.stringify(zone)}`, FAST);
+  const addon = enterWorld(`GAME.height, GAME.zone = 320, ${JSON.stringify(zone)}`);
   addon.run(10);
   const along = blocks(addon).filter((b) => b.section === 'pos');
   assert.equal(along.length, 1, 'along the top, 1920 cells wide, the position fits one block');
@@ -59,7 +58,7 @@ test('a side shorter than a section cuts it in more blocks, and moving the strip
   addon.run(10);
   const down = blocks(addon).filter((b) => b.section === 'pos').slice(1);
   assert.ok(down.length > 1, 'down a side 320 cells high it takes several');
-  assert.ok(addon.strips().slice(-down.length).every((s) => s.length === 320));
+  assert.ok(addon.plain().slice(-down.length).every((s) => s.length === 320));
   assert.equal(data({ text: down.map((b) => b.text).join('') }).zone, zone);
   // And back along the top: every cell where a row has it again.
   addon.lua('local ns = ...; ns.db.position = "TOP"; GAME.x = 0.5');
@@ -97,10 +96,23 @@ test('a block paints its own cells only, and of those only the ones that changed
   assert.ok(paints > 0 && paints < row / 2, `${paints} cells painted on a row of ${row}`);
 });
 
-test('in fast mode a block is drawn once, with no negative', () => {
-  const addon = enterWorld(null, FAST);
+test('between blocks the line stays one even grey, halfway between the two levels of the cells', () => {
+  const addon = enterWorld();
+  addon.lua('LEVELS = {}');
   addon.run(10);
-  assert.deepEqual(decoded(addon).map((b) => b.negative), [false]);
+  const strips = addon.strips({ rests: true });
+  assert.equal(strips.length, 3, 'the block, its negative, the even line');
+  assert.equal(strips[2].length, 1, 'one even cell, not a row of them');
+  assert.equal(addon.lua('local n = {} for v in pairs(LEVELS) do n[#n + 1] = math.floor(v * 255 + 0.5) end table.sort(n) return table.concat(n, " ")'), '0 25 50');
+});
+
+test('the choices of the camouflage trials an older addon saved are dropped at login, and the strip is drawn as for a new install', () => {
+  const fresh = enterWorld();
+  fresh.run(10);
+  const addon = enterWorld('TwinmapForeverDB = { mode = "fast", on = 0, neg = 120, gap = 200, cycles = 5, base = 10, amp = 180, idle = "repeat", defaults = 2, position = "TOP" }');
+  assert.equal(addon.lua('for _, k in ipairs({ "mode", "on", "neg", "gap", "cycles", "base", "amp", "idle", "defaults" }) do if TwinmapForeverDB[k] ~= nil then return k end end'), undefined);
+  addon.run(10);
+  assert.deepEqual(addon.strips({ rests: true }), fresh.strips({ rests: true }));
 });
 
 test('nothing is drawn before the world is entered', () => {
@@ -129,7 +141,7 @@ test('a move sends a new block, and an unchanged position is sent again after te
 });
 
 test('a character on the move is read four times a second, to a hundredth of the zone', () => {
-  const addon = enterWorld(null, FAST);
+  const addon = enterWorld();
   addon.run(10);
   for (const x of [0.5001, 0.5002, 0.5003, 0.5004]) {
     addon.lua(`GAME.x = ${x}`);
@@ -146,9 +158,9 @@ test('a place with no map sends zone and facing only', () => {
 
 test('in a narrow window the data is split into blocks that join back, never cutting a character', () => {
   const zone = 'Città di Roccavento è qui '.repeat(4);
-  const addon = enterWorld(`GAME.width, GAME.zone = 320, ${JSON.stringify(zone)}`, FAST);
+  const addon = enterWorld(`GAME.width, GAME.zone = 320, ${JSON.stringify(zone)}`);
   addon.run(10);
-  const strips = addon.strips();
+  const strips = addon.plain();
   assert.ok(strips.every((s) => s.length === 320));
   const all = strips.map(decodeStrip);
   assert.ok(all.length > 1 && all.every(Boolean), 'every block is intact');
@@ -208,7 +220,6 @@ test('the pause survives a login: a paused addon stays silent', () => {
 test('in combat only the position goes out; the rest follows when the fight ends', () => {
   const addon = enterWorld(null, `
     local ns = ...
-    ns.db.mode = "fast"
     table.insert(ns.sections, { name = "bags", period = 1, build = function() return { n = GAME.n } end })
     GAME.n = 1`);
   addon.run(10);
@@ -229,7 +240,6 @@ test('in combat only the position goes out; the rest follows when the fight ends
 test('a block queued before the fight waits for its end', () => {
   const addon = enterWorld(null, `
     local ns = ...
-    ns.db.mode = "fast"
     table.insert(ns.sections, { name = "bags", period = 1, build = function() return { n = GAME.n } end })
     GAME.n, GAME.width = string.rep("x", 600), 320`);
   addon.run(6.2); // the first blocks are out, more parts of bags are still queued
@@ -255,7 +265,6 @@ test('the strip sits on the edge the player chose, and moves when the choice cha
 test('a section with a long build makes it a piece a frame, and its data goes out all the same', () => {
   const addon = enterWorld(null, `
     local ns = ...
-    ns.db.mode = "fast"
     FRAMES, AT = 0, {}
     CreateFrame("Frame"):SetScript("OnUpdate", function() FRAMES = FRAMES + 1 end)
     table.insert(ns.sections, { name = "slow", period = 5, spread = true, build = function()
@@ -293,7 +302,7 @@ test('no frame both paints a long block and shows it', () => {
 });
 
 test('in a window too narrow for any data nothing is cut, and the game goes on', () => {
-  const addon = enterWorld('GAME.width = 100', FAST);
+  const addon = enterWorld('GAME.width = 100');
   addon.run(10); // past the start, sections due
   assert.ok(addon.strips().every((s) => s.length === 100));
   addon.lua('GAME.width = 1920');

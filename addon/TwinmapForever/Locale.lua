@@ -70,7 +70,8 @@ ns.texts = {
     ["strip.tipHide"] = "Right-click to hide it until the next dungeon.",
 
     -- The addon's page in the game's settings (Options.lua). A button reads options.row: "Strip: On". Buttons are 180 wide.
-    ["options.warning"] = "Photosensitivity warning: Twinmap sends data to the app by changing the colors of a one pixel line at the edge of the game window, many times per second. If flickering light affects you, keep the mode on Steady, or pause the strip. You can also pause it at any time with /twinmap pause.",
+    -- At the top of the strip's page; the button below is the Strip one (On, Paused).
+    ["options.flicker"] = "Photosensitivity warning: Twinmap sends data to the app by changing the colors of a one pixel line at the edge of the game window, many times per second. If flickering light affects you, pause the strip with the button below, or at any time with /twinmap pause.",
     -- {label}: a setting; {value}: its value.
     ["options.row"] = "{label}: {value}",
     ["options.strip"] = "Strip",
@@ -83,15 +84,6 @@ ns.texts = {
     ["options.position.left"] = "Left edge",
     ["options.position.right"] = "Right edge",
     ["options.position.hint"] = "The edge of the game window the line sits on.",
-    ["options.mode"] = "Mode",
-    ["options.mode.steady"] = "Steady",
-    ["options.mode.fast"] = "Fast",
-    ["options.mode.hint"] = "Steady: every block is followed by its negative, so the line looks still. Fast: twice the speed, more flicker.",
-    ["options.idle"] = "Between blocks",
-    ["options.idle.hide"] = "Hidden",
-    ["options.idle.flat"] = "Even line",
-    ["options.idle.repeat"] = "Repeat last block",
-    ["options.idle.hint"] = "Trial. Repeat last block keeps the line busy all the time: the hardest case to hide, and the one to tune on.",
     -- The addon's own settings page (Options.lua): a heading, the box for Alt and a left click on the game's world map (Marks.lua),
     -- then the commands. options.command is one line of them: {command} is "/twinmap pause", {what} what it does.
     ["options.map"] = "Game map",
@@ -102,20 +94,6 @@ ns.texts = {
     ["options.commands.status"] = "the addon's version, and whether it hears from the app",
     ["options.commands.pause"] = "pauses the strip, or turns it back on",
     ["options.commands.skip"] = "moves the route on to its next stop",
-    -- The camouflage trials, temporary: a label above each slider, options.row with the value and its unit.
-    ["options.trials"] = "Camouflage trials (temporary)",
-    ["options.trials.on"] = "Block shown",
-    ["options.trials.neg"] = "Negative shown",
-    ["options.trials.gap"] = "Rest after each showing",
-    ["options.trials.cycles"] = "Times a block is shown",
-    ["options.trials.base"] = "Dark level",
-    ["options.trials.amp"] = "Contrast",
-    -- {n}: the value of a slider.
-    ["options.unit.frames"] = "{n} ms (0: one frame)",
-    ["options.unit.ms"] = "{n} ms",
-    ["options.unit.of255"] = "{n} of 255",
-    ["options.unit.none"] = "{n}",
-    ["options.reset"] = "Reset to defaults",
   },
 }
 

@@ -12,13 +12,13 @@ const STOCKADE = 'GAME.instance = { name = "The Stockade", kind = "party", id = 
 function world(on) {
   const addon = loadAddon(DIR);
   addon.fire('PLAYER_LOGIN');
-  addon.lua(`TwinmapForeverDB.inbox = { id = "test", seq = 1, parts = { log = ${on} } }; local ns = ...; ns.db.mode = "fast"; FLIGHT_MASTERS = ns.FLIGHT_MASTERS; QUEST = 123`);
+  addon.lua(`TwinmapForeverDB.inbox = { id = "test", seq = 1, parts = { log = ${on} } }; local ns = ...; FLIGHT_MASTERS = ns.FLIGHT_MASTERS; QUEST = 123`);
   addon.fire('PLAYER_ENTERING_WORLD');
   addon.run(2);
   return addon;
 }
 const enter = (addon) => (addon.lua(STOCKADE), addon.fire('PLAYER_ENTERING_WORLD'));
-const positions = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'pos').map((b) => JSON.parse(b.text));
+const positions = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'pos').map((b) => JSON.parse(b.text));
 const lastFar = (addon) => positions(addon).filter((p) => p.inst).at(-1)?.inst.far;
 const off = (far, addon) => Math.hypot(...['x', 'y', 'z'].map((k) => far[k] - Number(addon.lua(`return GAME.far.${k}`))));
 

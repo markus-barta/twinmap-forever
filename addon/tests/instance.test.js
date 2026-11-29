@@ -10,12 +10,11 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // The positions sent so far, oldest first.
-const positions = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'pos').map((b) => JSON.parse(b.text));
+const positions = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'pos').map((b) => JSON.parse(b.text));
 const DEADMINES = 'GAME.instance = { name = "Deadmines", kind = "party", id = 36 }; GAME.zone, GAME.sub, GAME.map, GAME.x = "The Deadmines", "", nil, nil';
 
 test('in the open world the position names no instance', () => {

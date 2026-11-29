@@ -18,19 +18,10 @@ function ns.InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
 local DEFAULTS = {
   paused = false,    -- true: nothing is drawn
   position = "TOP",  -- edge of the window the strip sits on: "TOP", "BOTTOM", "LEFT" or "RIGHT"
-  mode = "steady",   -- "steady": every block normal, then in negative. "fast": normal only
-  -- Temporary, for the camouflage trials (sliders in Options.lua). These defaults are the values
-  -- that hide the strip best on a real screen; the player can still move every one of them.
-  on = 30,           -- ms a block stays up; 0: one frame
-  neg = 30,          -- ms its negative stays up; 0: one frame
-  gap = 0,           -- ms of rest after each showing
-  cycles = 1,        -- times a block and its negative are shown
-  base = 0,          -- a color channel that is off, of 255
-  amp = 50,          -- how much brighter a channel that is on
   altClick = true,   -- Alt and a left click on the game's map sets a pin (Marks.lua); false leaves it to other addons
-  idle = "flat",     -- between blocks: "hide", "flat" (an even line), "repeat" (the last block again)
 }
-ns.DEFAULTS = DEFAULTS
+-- The choices of the camouflage trials, saved up to 1.3.0: how the strip is drawn is fixed now (Strip.lua).
+local GONE = { "mode", "on", "neg", "gap", "cycles", "base", "amp", "idle", "defaults" }
 
 -- The instance the character is in, as the game tells it: its name, its kind ("none" in the open world, "party",
 -- "raid", "pvp"...) and the game's number of its map. Every file asks here, each with its own test of the kind.
@@ -44,10 +35,7 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
   TwinmapForeverDB = TwinmapForeverDB or {}
   ns.db = TwinmapForeverDB
-  -- A default that changed reaches who never moved it: what they have saved is the default of
-  -- before. defaults: the last change of this kind the saved choices have been through.
-  if (ns.db.defaults or 1) < 2 and ns.db.amp == 100 then ns.db.amp = 50 end
-  ns.db.defaults = 2
+  for _, key in ipairs(GONE) do ns.db[key] = nil end
   for key, value in pairs(DEFAULTS) do
     if ns.db[key] == nil then ns.db[key] = value end
   end

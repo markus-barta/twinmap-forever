@@ -12,13 +12,12 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // A section cut in several blocks, put back together: the last whole one.
 function section(addon, name) {
-  const parts = addon.strips().map(decodeStrip).filter((b) => b && b.section === name);
+  const parts = addon.plain().map(decodeStrip).filter((b) => b && b.section === name);
   const last = parts.at(-1);
   if (!last) return undefined;
   const whole = parts.filter((b) => b.version === last.version);

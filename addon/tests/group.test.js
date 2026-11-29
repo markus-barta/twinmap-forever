@@ -11,12 +11,11 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // The companions sent so far, oldest first.
-const groups = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'group').map((b) => JSON.parse(b.text).list);
+const groups = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'group').map((b) => JSON.parse(b.text).list);
 const sent = (addon) => (addon.lua('return table.concat(SENT, ";")') || '').split(';').filter(Boolean);
 
 test('alone, nothing of the group is sent, to the app or to anyone', () => {
@@ -122,9 +121,9 @@ test('with the strip paused the group still hears where the character is', () =>
   addon.run(10);
   addon.slash('/twinmap pause');
   addon.run(1);
-  const drawn = addon.strips().length;
+  const drawn = addon.plain().length;
   addon.lua('GAME.x = 0.45');
   addon.run(4);
   assert.deepEqual(sent(addon).slice(1), ['TwinmapF|1 1429 45.00 65.71|PARTY']);
-  assert.equal(addon.strips().length, drawn, 'the strip drew while paused');
+  assert.equal(addon.plain().length, drawn, 'the strip drew while paused');
 });

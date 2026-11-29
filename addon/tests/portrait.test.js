@@ -25,7 +25,6 @@ function enterWorld() {
   const addon = loadAddon(DIR);
   addon.lua(WINDOW);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   addon.run(10); // past the wait at the start
   return addon;
@@ -33,7 +32,7 @@ function enterWorld() {
 // What the section "model" last said.
 const model = (addon) => {
   addon.run(3);
-  const said = addon.strips().map(decodeStrip).filter((b) => b.section === 'model');
+  const said = addon.plain().map(decodeStrip).filter((b) => b.section === 'model');
   return JSON.parse(said[said.length - 1].text);
 };
 

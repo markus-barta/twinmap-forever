@@ -12,11 +12,10 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
-const told = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'journey').map((b) => JSON.parse(b.text));
+const told = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'journey').map((b) => JSON.parse(b.text));
 
 // JOURNEY: what Journey() answers now. A table is the journey; a word is why there is none to read.
 const SHORTEST_PATH = `
@@ -122,7 +121,7 @@ const FIVE = `(...).receivers.route({ t = 7, at = 1, stops = {
   { m = 1429, x = 10, y = 50, rx = 0.5, ry = 0.5, name = "One" }, { m = 1429, x = 20, y = 50, rx = 0.5, ry = 0.5, name = "Two" },
   { m = 1429, x = 30, y = 50, rx = 0.5, ry = 0.5, name = "Three" }, { m = 1429, x = 40, y = 50, rx = 0.5, ry = 0.5, name = "Four" },
   { m = 1432, x = 50, y = 50, rx = 0.5, ry = 0.5, name = "Five" } } })`;
-const routeTold = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'route').map((b) => JSON.parse(b.text)).at(-1);
+const routeTold = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'route').map((b) => JSON.parse(b.text)).at(-1);
 
 test('a point sent from the app starts a journey of Shortest Path, once, and our arrow stays hidden', () => {
   const addon = enterWorld(GUIDE + ' GAME.north, GAME.west, GAME.facing = 0, 0, 0');

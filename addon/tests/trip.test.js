@@ -42,7 +42,6 @@ function world() {
   };
   const enter = () => {
     addon.fire('PLAYER_LOGIN');
-    addon.lua('(...).db.mode = "fast"');
     addon.fire('PLAYER_ENTERING_WORLD');
   };
   enter();

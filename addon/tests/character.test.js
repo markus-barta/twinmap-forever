@@ -10,11 +10,10 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
-const blocks = (addon, section) => addon.strips().map(decodeStrip).filter((b) => b.section === section).map((b) => JSON.parse(b.text));
+const blocks = (addon, section) => addon.plain().map(decodeStrip).filter((b) => b.section === section).map((b) => JSON.parse(b.text));
 
 test('level and experience go out, and again when they change', () => {
   const addon = enterWorld('GAME.level, GAME.xp, GAME.xpMax, GAME.rested = 13, 8400, 13600, 2000');

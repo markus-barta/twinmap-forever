@@ -11,13 +11,12 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // What the section of the kills said last, or undefined when it never spoke.
 const kills = (addon) => {
-  const last = addon.strips().map(decodeStrip).filter((b) => b.section === 'kills').at(-1);
+  const last = addon.plain().map(decodeStrip).filter((b) => b.section === 'kills').at(-1);
   return last && JSON.parse(last.text);
 };
 
@@ -50,7 +49,6 @@ test('the kills outlive a reload, and start again in another dungeon, on a reset
   addon.run(3);
   addon.reload();
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   addon.run(12);
   assert.deepEqual(kills(addon).list, ['Hamhock', 'Targorr the Dread'], 'after a reload');

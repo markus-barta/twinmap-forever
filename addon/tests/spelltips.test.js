@@ -28,13 +28,12 @@ function enterWorld(before = WORLD) {
   const addon = loadAddon(DIR);
   addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 const sheets = (addon) => {
   const out = [], parts = new Map();
-  for (const b of addon.strips().map(decodeStrip).filter((b) => b.section === 'sheet')) {
+  for (const b of addon.plain().map(decodeStrip).filter((b) => b.section === 'sheet')) {
     const send = parts.get(b.version) ?? [];
     send[b.part - 1] = b.text;
     parts.set(b.version, send);

@@ -10,13 +10,12 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // What the section of the death said last.
 const dead = (addon) => {
-  const last = addon.strips().map(decodeStrip).filter((b) => b.section === 'dead').at(-1);
+  const last = addon.plain().map(decodeStrip).filter((b) => b.section === 'dead').at(-1);
   return last && JSON.parse(last.text);
 };
 const ELWYNN = 'GAME.zone, GAME.map, GAME.x, GAME.y = "Elwynn Forest", 1429, 0.40, 0.60';
@@ -49,9 +48,9 @@ test('dead in the open: the corpse, then the graveyard the ghost stands at, and 
   assert.deepEqual(dead(addon), { dead: false });
   // Said for a minute, then no more; a death after that starts afresh.
   addon.run(65);
-  const told = addon.strips().length;
+  const told = addon.plain().length;
   addon.run(40);
-  assert.equal(addon.strips().slice(told).map(decodeStrip).filter((b) => b.section === 'dead').length, 0);
+  assert.equal(addon.plain().slice(told).map(decodeStrip).filter((b) => b.section === 'dead').length, 0);
   addon.lua('GAME.dead, GAME.corpse = true, { map = 1429, x = 0.5, y = 0.5 }');
   addon.run(3);
   assert.deepEqual(dead(addon), { dead: true, corpse: { map: 1429, x: 50, y: 50 } });

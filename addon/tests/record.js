@@ -18,7 +18,7 @@ function enterWorld(before, after) {
 
 // Each strip is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
 function record() {
-  // Three positions in steady mode: every block, then its negative.
+  // Three positions: every block, then its negative.
   const session = enterWorld();
   session.run(10);
   session.lua('GAME.x, GAME.facing = 0.5, 3.1416');
@@ -26,9 +26,9 @@ function record() {
   session.lua('GAME.zone, GAME.sub, GAME.map, GAME.x, GAME.y = "Stormwind City", "Trade District", 1453, 0.612, 0.708');
   session.run(3);
 
-  // A window so narrow that one position takes several blocks.
+  // A window so narrow that one position takes several blocks: their negatives left out, the parts one by one.
   const zone = 'Città di Roccavento è qui '.repeat(4);
-  const narrow = enterWorld(`GAME.width, GAME.zone = 320, ${JSON.stringify(zone)}`, 'local ns = ...; ns.db.mode = "fast"');
+  const narrow = enterWorld(`GAME.width, GAME.zone = 320, ${JSON.stringify(zone)}`);
   narrow.run(10);
 
   // The same addon, speaking a protocol the app does not know yet.
@@ -40,7 +40,7 @@ function record() {
   older.run(10);
 
   // Into a dungeon, around in it, to where the game stops telling the place, and out again.
-  const instance = enterWorld(null, 'local ns = ...; ns.db.mode = "fast"');
+  const instance = enterWorld();
   instance.run(10);
   instance.lua('GAME.instance = { name = "Deadmines", kind = "party", id = 36 }; GAME.zone, GAME.sub, GAME.map, GAME.x, GAME.north, GAME.west = "The Deadmines", "", nil, nil, -16.4, -383.1');
   instance.run(3);
@@ -55,7 +55,7 @@ function record() {
   const side = enterWorld(null, 'local ns = ...; ns.db.position = "LEFT"');
   side.run(10);
 
-  return { session: session.strips(), narrow: narrow.strips(), newer: newer.strips(), older: older.strips(), instance: instance.strips(), side: side.strips() };
+  return { session: session.strips(), narrow: narrow.plain(), newer: newer.strips(), older: older.strips(), instance: instance.strips(), side: side.strips() };
 }
 
 module.exports = { record, FILE };

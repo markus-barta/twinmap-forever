@@ -4,6 +4,7 @@
 const { lua, lauxlib, lualib, to_luastring, to_jsstring } = require('fengari');
 const fs = require('node:fs');
 const path = require('node:path');
+const { decodeStrip } = require('./decode');
 
 const STUB = `
   local printed, frames, strips, now = {}, {}, {}, 100
@@ -14,9 +15,7 @@ const STUB = `
   end
   SlashCmdList = {}
   unpack = unpack or table.unpack -- the game's Lua has it as a global
-  -- The tests read the strip at full contrast with nothing between blocks, as a player may set it;
-  -- the values a new install starts with are checked in trials.test.js.
-  TwinmapForeverDB = { on = 50, neg = 50, amp = 255, idle = "hide" }
+  TwinmapForeverDB = {} -- a new install; a test may fill it before the login
 
   -- The world the addon reads. A test changes it with lua().
   GAME = { width = 1920, height = 1080, zone = "Elwynn Forest", sub = "Goldshire", map = 1429, x = 0.4234, y = 0.6571, facing = 1.5708 }
@@ -569,7 +568,6 @@ const STUB = `
     error("no flag on the map: " .. name)
   end
   function T_click(name) return rawget(_G[name], "OnClick")(_G[name]) end
-  function T_slide(name, value) return rawget(_G[name], "OnValueChanged")(_G[name], tonumber(value)) end
   -- The saved settings as the game writes them to their file, at logout or /reload.
   local function saved(v, pad)
     if type(v) == "string" then return (string.format("%q", v):gsub("\\\\\\n", "\\\\n")) end
@@ -677,11 +675,12 @@ function loadAddon(dir, { addons, locale } = {}) {
     // The dashes of ours on the world map or the minimap: [x0, y0, x1, y1, colour] each.
     lines: (where) => (call('T_lines', where) || '').split(';').filter(Boolean).map((l) => { const v = l.split(' '); return [...v.slice(0, 4).map(Number), v.slice(4).join(' ')]; }),
     mapClick: (button, x, y) => call('T_mapClick', button, String(x), String(y)) === 'true',
-    // Drags a slider to a value.
-    slide: (name, value) => call('T_slide', name, String(value)),
     run: (seconds) => call('T_run', String(seconds)),
-    // Every strip drawn so far, oldest first, each a string of cells 0 to 7.
-    strips: () => (call('T_strips') || '').split('\n').filter(Boolean),
+    // Every strip drawn so far, oldest first, each a string of cells 0 to 7. The even line between blocks, one
+    // cell, is left out; rests: true keeps it.
+    strips: ({ rests = false } = {}) => (call('T_strips') || '').split('\n').filter((s) => s.length > (rests ? 0 : 1)),
+    // The strips drawn as the blocks are, the negative of each left out.
+    plain: () => (call('T_strips') || '').split('\n').filter((s) => s.length > 1 && !decodeStrip(s)?.negative),
   };
 }
 

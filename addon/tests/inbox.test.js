@@ -55,7 +55,7 @@ function world(...parts) {
   return { addon, enter, got };
 }
 // What the strip told the app of the inbox, oldest first.
-const told = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'inbox').map((b) => JSON.parse(b.text));
+const told = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'inbox').map((b) => JSON.parse(b.text));
 const part = (addon, code) => addon.lua(`local parts = (...).db.inbox.parts; return ${code}`);
 
 test('small news arrives in the font within seconds, once, and spends no slot', () => {
@@ -137,7 +137,6 @@ test('every number of the channel is read right where the interface is scaled, a
 
 test('in a fight the fonts are read all the same, and the strip tells the app what arrived', () => {
   const { addon, got } = world('pin');
-  addon.lua('(...).db.mode = "fast"');
   addon.run(6);
   got();
   addon.lua('GAME.combat = true');
@@ -336,7 +335,6 @@ const waypoint = (addon) => {
 
 test('a pin sent from the app is followed by the arrow, and the strip says which send arrived', () => {
   const { addon } = world();
-  addon.lua('(...).db.mode = "fast"');
   addon.run(8);
   const before = told(addon).at(-1);
   assert.equal(before.left, 30);
@@ -377,7 +375,7 @@ test('a point on a map the game tells no place of is followed with no direction;
 });
 
 // The route in the game: the arrow follows the next stop, and reaching it, skipping it and the end of the route all tell the app.
-const onStrip = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'route').map((b) => JSON.parse(b.text)).at(-1);
+const onStrip = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'route').map((b) => JSON.parse(b.text)).at(-1);
 const threeStops = (t) => ({ t, at: 1, stops: [
   { m: 1432, x: 40, y: 50, rx: 0.5, ry: 0.75, name: 'First' },
   { m: 1432, x: 60, y: 50, rx: 0.5, ry: 0.75, name: 'Second' },
@@ -385,7 +383,7 @@ const threeStops = (t) => ({ t, at: 1, stops: [
 ] });
 function onRoute(t) {
   const { addon, enter } = world();
-  addon.lua('(...).db.mode = "fast"; GAME.map, GAME.x, GAME.y = 1432, 0.30, 0.50');
+  addon.lua('GAME.map, GAME.x, GAME.y = 1432, 0.30, 0.50');
   send({ route: threeStops(t) });
   addon.run(8);
   return { addon, enter };
@@ -443,7 +441,6 @@ test('a /reload keeps the place on the route, a new route starts where the app s
   addon.slash('/twinmap skip');
   addon.reload();
   enter();
-  addon.lua('(...).db.mode = "fast"');
   addon.run(8);
   assert.deepEqual(onStrip(addon), { t: 14, at: 2, of: 3 });
   assert.equal(waypoint(addon), '1432 0.6 0.5 true');
@@ -463,13 +460,13 @@ test('a /reload keeps the place on the route, a new route starts where the app s
 
 test('an app just opened asks for everything, and has it within seconds though nothing changed', () => {
   const { addon, enter } = world();
-  addon.lua('(...).db.mode = "fast"; GAME.level, GAME.xp, GAME.xpMax, GAME.faction = 13, 8400, 13600, "Alliance"');
+  addon.lua('GAME.level, GAME.xp, GAME.xpMax, GAME.faction = 13, 8400, 13600, "Alliance"');
   addon.run(12);
-  const sections = (from) => [...new Set(addon.strips().slice(from).map(decodeStrip).map((b) => b.section))].sort();
-  let mark = addon.strips().length;
+  const sections = (from) => [...new Set(addon.plain().slice(from).map(decodeStrip).map((b) => b.section))].sort();
+  let mark = addon.plain().length;
   addon.run(8);
   assert.deepEqual(sections(mark), ['pos'], 'unchanged sections went out again unasked');
-  mark = addon.strips().length;
+  mark = addon.plain().length;
   assert.equal(send({ sync: 1731350000000 }).pieces, 1);
   addon.run(8);
   assert.deepEqual(sections(mark), ['char', 'inbox', 'pos']);
@@ -482,7 +479,6 @@ test('an app just opened asks for everything, and has it within seconds though n
 
 test('the strip tells the app how far a send in pieces has come, and why nothing can arrive', () => {
   const { addon } = world();
-  addon.lua('(...).db.mode = "fast"');
   addon.run(6);
   const { seq } = send({ big: 'x'.repeat(2500) });
   addon.run(12);
@@ -490,7 +486,6 @@ test('the strip tells the app how far a send in pieces has come, and why nothing
   assert.deepEqual(told(addon).at(-1), { id: 'test', seq, left: 30 });
   const bare = loadAddon(DIR);
   bare.fire('PLAYER_LOGIN');
-  bare.lua('(...).db.mode = "fast"');
   bare.fire('PLAYER_ENTERING_WORLD');
   bare.run(20);
   assert.deepEqual(told(bare), [], 'said before it knew');
@@ -522,7 +517,7 @@ test('the addon and the app agree on the numbers of the channel', () => {
 // My pins, whole: every point saved in the app is a flag of ours on the game's world map, and one
 // removed on either side goes on the other.
 const INN = { m: 1429, x: 43.71, y: 65.8, name: 'Inn' }, MINE = { m: 1429, x: 10, y: 20, name: 'Mine' };
-const marksTold = (addon) => addon.strips().map(decodeStrip).filter((b) => b.section === 'marks').map((b) => JSON.parse(b.text)).at(-1);
+const marksTold = (addon) => addon.plain().map(decodeStrip).filter((b) => b.section === 'marks').map((b) => JSON.parse(b.text)).at(-1);
 
 test('the pins saved in the app are flags on the game\'s map, each on its point; one taken away goes, the rest stay through a /reload', () => {
   const { addon, enter } = world();
@@ -550,7 +545,7 @@ test('the pins saved in the app are flags on the game\'s map, each on its point;
 
 test('Alt and a right click removes a flag: the strip tells the app, until the app takes the pin away itself', () => {
   const { addon } = world();
-  addon.lua('(...).db.mode = "fast"; GAME.mapOpen, GAME.shown = true, 1429');
+  addon.lua('GAME.mapOpen, GAME.shown = true, 1429');
   send({ mark1429x4371y6580: INN, mark1429x1000y2000: MINE });
   addon.run(8);
   assert.deepEqual(marksTold(addon), { gone: [], new: [] });
@@ -597,7 +592,7 @@ test('more pins than a font holds come in pieces, and one taken away in a send t
 
 test('Alt and a click on the game\'s map sets a flag there: the strip tells the app, and once the app has taken it the pin is the app\'s own', () => {
   const { addon } = world();
-  addon.lua('(...).db.mode = "fast"; GAME.mapOpen, GAME.shown = true, 1429');
+  addon.lua('GAME.mapOpen, GAME.shown = true, 1429');
   addon.run(8);
   assert.equal(addon.mapClick('LeftButton', 0.25, 0.5), false, 'a click alone is the map\'s own');
   addon.lua('GAME.alt = true');
@@ -625,7 +620,6 @@ test('Alt and a click on the game\'s map sets a flag there: the strip tells the 
   assert.equal(addon.flags(), 'Elwynn Forest 25.0, 50.0 250 300');
 
   send({ mark1429x2500y5000: { m: 1429, x: 25, y: 50, name: 'Elwynn Forest 25.0, 50.0' }, taken: ['1429x2500y5000'] });
-  addon.lua('(...).db.mode = "fast"');
   addon.run(8);
   assert.equal(addon.flags(), 'Elwynn Forest 25.0, 50.0 250 300', 'one flag, not two');
   assert.deepEqual(marksTold(addon), { gone: [], new: [] });
@@ -733,8 +727,8 @@ test('a click on a flag of the map has the arrow follow it, in gold; another cli
 
 test('the strip tells the app which point is followed, and the app can ask to let it go', () => {
   const { addon, enter } = world();
-  const followTold = () => addon.strips().map(decodeStrip).filter((b) => b.section === 'follow').map((b) => JSON.parse(b.text)).at(-1);
-  addon.lua('(...).db.mode = "fast"; GAME.north, GAME.west, GAME.facing = 0, 0, 0');
+  const followTold = () => addon.plain().map(decodeStrip).filter((b) => b.section === 'follow').map((b) => JSON.parse(b.text)).at(-1);
+  addon.lua('GAME.north, GAME.west, GAME.facing = 0, 0, 0');
   addon.run(8);
   assert.equal(followTold(), undefined, 'nothing was ever followed: nothing is told');
   send({ pin: { m: 1429, x: 50, y: 25, name: 'North Gate', t: 41 } });
@@ -752,7 +746,6 @@ test('the strip tells the app which point is followed, and the app can ask to le
   addon.run(8);
   addon.reload();
   enter();
-  addon.lua('(...).db.mode = "fast"');
   addon.run(8);
   assert.equal(addon.arrow(), 'South Gate | 500 yd | 0 -26');
   assert.deepEqual(followTold(), { m: 1429, x: 50, y: 75, name: 'South Gate' });
@@ -761,7 +754,7 @@ test('the strip tells the app which point is followed, and the app can ask to le
 test('the pause the app asks stops the strip for this session alone: a /reload draws again until it asks again', () => {
   const { addon, enter } = world();
   // How many positions the strip has carried so far, and whether one more comes once the character moves.
-  const drawn = () => addon.strips().map(decodeStrip).filter((b) => b && !b.negative && b.section === 'pos').length;
+  const drawn = () => addon.plain().map(decodeStrip).filter((b) => b && !b.negative && b.section === 'pos').length;
   const moved = (x) => {
     const was = drawn();
     addon.lua(`GAME.x = ${x}`);

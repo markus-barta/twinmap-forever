@@ -8,12 +8,9 @@
 -- version can tell which protocol a strip speaks. The checksum covers protocol to payload.
 -- Payload: section US version US part US total US chunk of JSON.
 --
--- In "steady" mode a block is drawn twice: as it is, then in negative (every cell 7 - v), so the
--- eye sees a still grey line. The reader tells a negative by its inverted magic bytes.
---
--- Temporary, for the camouflage trials: how long each showing lasts, how many times, what is on
--- screen between blocks and how far apart the two levels of a channel are come from the settings
--- (ns.db.on, neg, gap, cycles, idle, base, amp). The reader takes the levels from the row itself.
+-- A block is drawn twice: as it is, then in negative (every cell 7 - v), so the eye sees a still
+-- grey line; between blocks the line stays that grey. The reader tells a negative by its inverted
+-- magic bytes, and takes the two levels of a channel from the row itself.
 local _, ns = ...
 
 -- Tuning knobs.
@@ -21,6 +18,10 @@ local CELL = 1        -- physical pixels per cell
 local RESERVED = 40   -- bytes of a block that are not section data: header, checksum, record
 local REFRESH = 30    -- resend an unchanged section this often: nothing acks and a block can be missed. An app opened after the game asks for everything itself (Inbox.lua)
 local START_DELAY = 5 -- seconds after entering the world
+-- How the strip is drawn, the values of the camouflage trials that hid it best on a real screen:
+-- each look of a block stays up this long, and a color channel is at one of these two levels.
+local SHOWN = 0.03    -- seconds
+local OFF, ON = 0, 50 / 255
 
 local MAGIC1, MAGIC2 = 0xC7, 0x1B
 local US = "\31"
@@ -342,23 +343,15 @@ local function Layer(key)
   return f
 end
 
--- A color channel, off or on, as the game wants it: 0 to 1.
-local function Level(on)
-  return math.min(255, ns.db.base + (on and ns.db.amp or 0)) / 255
-end
-
 -- Every cell touched is time taken from the frame it is drawn in, and a row is thousands of them:
 -- so only the cells of the block are painted, only the ones that changed since the last block, and
 -- the row past the end of the block is one even cell (the reader never looks there).
-local painted = {} -- for each layer: the levels it was painted at, the value of each cell, how many are shown
+local painted = {} -- for each layer: the value of each cell, how many are shown
 local function Paint(key, cells)
-  local f, row, off, on = Layer(key), RowCells(), Level(false), Level(true)
+  local f, row = Layer(key), RowCells()
   local was = painted[key] or { v = {}, used = 0 }
   painted[key] = was
   local n, side = math.min(#cells, row), Side()
-  -- Other levels: every cell again, the ones past the end of this block too when their turn comes.
-  -- One cell left at the levels of before and the app reads the whole row wrong.
-  if was.off ~= off or was.on ~= on then was.v, was.off, was.on = {}, off, on end
   for i = 1, n do
     local v = cells[i]
     if key == "negative" then v = 7 - v end
@@ -374,7 +367,7 @@ local function Paint(key, cells)
       t.side = side
     end
     if was.v[i] ~= v then
-      t:SetColorTexture(v >= 4 and on or off, v % 4 >= 2 and on or off, v % 2 == 1 and on or off, 1)
+      t:SetColorTexture(v >= 4 and ON or OFF, v % 4 >= 2 and ON or OFF, v % 2 == 1 and ON or OFF, 1)
       was.v[i] = v
     end
   end
@@ -383,7 +376,7 @@ local function Paint(key, cells)
   was.used = n
   was.rest = was.rest or f:CreateTexture(nil, "OVERLAY")
   if n < row then
-    local mid = (off + on) / 2
+    local mid = (OFF + ON) / 2
     was.rest:ClearAllPoints()
     was.rest:SetPoint("TOPLEFT", f, "TOPLEFT", Along(n))
     was.rest:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
@@ -403,7 +396,7 @@ local function PaintFlat()
     t:SetAllPoints(f)
     f.cells[1] = t
   end
-  local mid = (Level(false) + Level(true)) / 2
+  local mid = (OFF + ON) / 2
   t:SetColorTexture(mid, mid, mid, 1)
   t:Show()
 end
@@ -431,8 +424,8 @@ local queue = {}
 local version, blockId = 0, 0
 local startAt
 local showing, timer = false, 0
-local steps = {} -- what is left to show of the block on screen: { layer or "rest", seconds }
-local last, paintedCells, paintedStamp -- the last block's cells; what the layers hold now
+local steps = {} -- what is left to show of the block on screen: { layer, seconds }
+local paintedCells -- the block the layers hold now
 local negativeDue -- the cells the negative has still to be painted with
 local ahead -- the next block, painted before its turn while another look is on screen
 local shown -- the look on screen
@@ -450,34 +443,24 @@ ns.receivers.pause = function(value, _, again)
   ns.linkPaused = type(value) == "number"
 end
 
--- What is on screen while no block is: nothing, or the even line.
+-- What is on screen while no block is: the even line.
 local function Rest()
-  if ns.db.idle == "hide" then return Show(nil) end
   PaintFlat()
   Show("flat")
 end
-
-local function Stale(cells) return cells ~= paintedCells or ns.tuneStamp ~= paintedStamp end
 
 -- Paints a block. Its negative is painted later, in a frame of its own: the two looks of a long
 -- block in one frame are a frame the player sees.
 local function Prepare(cells)
   Paint("plain", cells)
   negativeDue = cells
-  paintedCells, paintedStamp = cells, ns.tuneStamp
+  paintedCells = cells
 end
 
--- Lines up the showings of a block: as it is, its negative, a rest, as many times as asked.
+-- Lines up the showings of a block: as it is, then its negative.
 local function Begin(cells)
-  local db = ns.db
-  local steady = db.mode ~= "fast"
-  if Stale(cells) then Prepare(cells) end
-  for _ = 1, math.max(1, db.cycles) do
-    steps[#steps + 1] = { "plain", db.on / 1000 }
-    if steady then steps[#steps + 1] = { "negative", db.neg / 1000 } end
-    if db.gap > 0 then steps[#steps + 1] = { "rest", db.gap / 1000 } end
-  end
-  last = cells
+  if cells ~= paintedCells then Prepare(cells) end
+  steps[1], steps[2] = { "plain", SHOWN }, { "negative", SHOWN }
 end
 
 local function Enqueue(s, json)
@@ -571,7 +554,7 @@ end
 local cutFor -- the edge the blocks in the queue were cut for
 local function Recut()
   sized, paintedCells = nil, nil
-  queue, steps, last, ahead, timer = {}, {}, nil, nil, 0
+  queue, steps, ahead, timer = {}, {}, nil, 0
   for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end
 end
 
@@ -593,7 +576,7 @@ driver:SetScript("OnUpdate", function(_, elapsed)
   if not startAt then return end
   if ns.db.paused or ns.linkPaused then
     if not paused then
-      paused, queue, steps, last, ahead, timer = true, {}, {}, nil, nil, 0
+      paused, queue, steps, ahead, timer = true, {}, {}, nil, 0
       Show(nil)
       showing, shown = false, nil
     end
@@ -628,17 +611,13 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     if not cells and busy and #queue > 0 then return end
     local waited = cells ~= nil
     cells = cells or Take(combat)
-    if cells and not waited and Stale(cells) and shown ~= "plain" then
+    if cells and not waited and cells ~= paintedCells and shown ~= "plain" then
       -- What is on screen stays one frame more: an empty frame between blocks is a visible blink.
       Prepare(cells)
       ahead = cells
       return
     end
-    if cells then
-      Begin(cells)
-    elseif last and ns.db.idle == "repeat" then
-      Begin(last)
-    end
+    if cells then Begin(cells) end
   end
   local step = table.remove(steps, 1)
   if step then
@@ -646,7 +625,7 @@ driver:SetScript("OnUpdate", function(_, elapsed)
       Paint("negative", negativeDue)
       negativeDue = nil
     end
-    if step[1] == "rest" then Rest() else Show(step[1]) end
+    Show(step[1])
     showing, shown, timer = true, step[1], step[2]
   elseif showing then
     Rest()
