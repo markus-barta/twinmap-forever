@@ -122,7 +122,7 @@ Bags, bank, gear and statistics of every character you play, with a picture of e
 - **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore and herbs, each one a layer you turn on or off. Ore and herbs go by kind too, and can hide what no longer raises your skill.
 - **Caves and mines.** Zoom in on a zone and their galleries show through the ground, before you go in.
 - **When you die.** The map marks your corpse, the graveyard and the way back on foot, or the door of the dungeon you died in.
-- **From the map to the game.** Mark a point or build a route on Twinmap, and it appears in the game.
+- **The way there.** Mark a point or build a route on Twinmap, and it appears in the game. Twinmap plans the way to it, on foot along the roads, by flight, ship, zeppelin, tram and hearthstone, and draws it on its map and in the game, with the arrow at the next turn.
 
 ![The game on one monitor, Twinmap on the other](docs/images/second-monitor.png)
 
@@ -153,7 +153,7 @@ Twinmap never touches the game's memory and never plays for you.
 None of these is needed. When one is installed, Twinmap shows more.
 
 - [Questie](https://www.curseforge.com/wow/addons/questie): the map shows the same quests Questie shows in the game, with the ones you can take. Without it, the map shows the quests of your log.
-- [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever): the map shows the whole journey it plans, flights, boats and the tram included, on the floor the game guides you on, and what you send to the game is reached along the roads.
+- [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever): the journey on the map is the one it plans and guides in the game, on the floor the game guides you on. Without it, Twinmap plans the same journeys by itself, on the walking grid Shortest Path made.
 
 ![The map draws back from Lakeshire until the whole journey to Ironforge shows, by gryphon and by tram](https://twinmap.app/media/journey.gif)
 </details>
@@ -175,7 +175,6 @@ Twinmap is young and it is being worked on all the time. New versions come out o
 Here is what is planned, in no particular order. These are plans, not promises: what you ask for can change them.
 
 - **Group**: quests you share, pins everyone sees
-- **Travel**: flight paths, your hearthstone
 - **More on the map**: the places you have explored, rares and treasures
 - **Quests**: your whole quest log, chains, item rewards, and a plan for the session
 - **Character**: experience per hour, reputations, a reminder when your trainer has something new

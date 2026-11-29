@@ -2,6 +2,32 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.1.0 - 2026-11-29
+
+### New
+
+- **The way there, without Shortest Path.** Send a point to the game, click a flag on the game's map or follow your route, and Twinmap plans the journey there as Shortest Path Forever does: on foot along the roads, by the flights your character knows, by ship, zeppelin, the Deeprun Tram and the lifts, and by hearthstone when it saves time. The map draws it, walks in gold, flights, ships and zeppelins in their own colours, and Now lists its legs and the time to arrive. It is planned again as you go. With Shortest Path in the game, its journey is the one shown, as before.
+- **The journey in the game.** Without Shortest Path the game shows the same journey: a dashed line on the world map and the minimap, the part you walked going away, and Twinmap's arrow pointing to the next turn, then to the flight master, the pier or the tram.
+- **Flight paths you know.** Flight masters you have not discovered yet are faded on the map, with "Flight path not discovered yet". Twinmap learns your flight paths each time you open a flight master's map, and keeps them for each character.
+- **Your hearthstone on the map.** The hearthstone stands beside the inn it is bound to, with the innkeeper's name.
+- **Trainers you have not met.** The trainer panel shows what 530 trainers teach and what it costs, the class trainers of other classes too, as the players who share data have seen them.
+
+### Changed
+
+- **Ways on foot across a continent.** A way on foot now follows the roads from one end of a continent to the other; past a zone or two it used to be a straight line.
+- **The walking grid of Shortest Path Forever 1.48.1.** Twinmap ships it, and reads the one of the Shortest Path you have installed, from 1.4x on too: the ways on foot are the ones Shortest Path walks.
+- **Updates while Twinmap stays open.** Twinmap looks for a new version every two hours, not only when it starts, and installs it when you close it.
+- **The addon's own settings page.** In the game's settings, Twinmap Forever has a page of its own: Alt and click on the world map can be turned off, to leave that click to other navigation addons, and the addon's commands are listed. The strip's settings are under it, in Strip.
+- **Smoother on Windows.** Reading the game no longer holds up Twinmap's window, also with the game's graphics turned up.
+
+### Fixed
+
+- **Tilting the 3D view.** The right button tilts the 3D view again after it was left looking straight down. Thanks to Stalioot.
+- **Item names at start.** Bags, Bank, Inventory, the auction house and the vendors show the items' names from the start, not "Item 2589".
+- **Two Stratholme bosses.** Ezra Grimm and the Black Guard Swordsmith have their pins on the map of Stratholme.
+- **Beast Training.** A hunter's Beast Training is no longer taken for the trainer of the last character you talked to.
+- **Krol'dok Stronghold's door.** The door is where the game has it, in Riverglades. Thanks to Stalioot.
+
 ## 1.0.0 - 2026-11-28
 
 ### New
