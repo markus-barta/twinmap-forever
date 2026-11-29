@@ -104,6 +104,10 @@ end
 local text, reading
 local fails, acc = 0, POLL
 
+-- The addon changed the point followed (a click, a stop of the route reached): the app plans the way there and sends
+-- it, so the next read comes 2 seconds from now (M24-F7), and the journey in some 3 seconds rather than up to 7.
+function ns.ReadSoon() acc = math.max(acc, POLL - 2) end
+
 -- A trailing letter, because the width of a string may not count the last letter's own width.
 local function Width(letter)
   text:SetText(letter .. "C")

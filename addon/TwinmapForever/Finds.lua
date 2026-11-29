@@ -84,6 +84,7 @@ end
 local function Talk(event)
   local id = Entry(Try(UnitGUID, "npc"), CREATURES)
   if not id or Players("npc") then return end
+  if event == "TRAINER_SHOW" and ns.BeastTraining and ns.BeastTraining() then return end -- the hunter's pet skills: no NPC opened it (Sheet.lua)
   Once("talk", id)
   About("npc", id)
   if First("opens " .. id .. " " .. WINDOWS[event]) then ns.Log("opens", id, WINDOWS[event]) end

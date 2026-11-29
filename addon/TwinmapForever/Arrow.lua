@@ -6,6 +6,8 @@
 -- point is on another continent) the arrow says so and points nowhere.
 -- The arrow is dragged where the player wants it; a right click on it stops following. The strip
 -- tells the app which point is followed by itself, and the app can ask to let it go.
+-- Without Shortest Path, on the journey the app planned (Trip.lua), the arrow points to its next turn instead: the
+-- name stays the point's, and how far is to the turn and then along the rest of that walk.
 -- How far and which way from the character's place in the world, and how many yards the minimap
 -- shows, adapted from MapUtils, Copyright (c) 2026 D4KiR, GPL-3.0: see THIRD-PARTY-LICENSES.
 local _, ns = ...
@@ -43,6 +45,8 @@ function ns.SetTarget(kind, point)
   -- The point chosen by itself is kept through a /reload; the route keeps its own place.
   if kind == "pin" and ns.db then ns.db.following = point and { m = point.m, x = point.x, y = point.y, name = point.name } or nil end
   if ns.MarksChanged then ns.MarksChanged() end
+  -- The app plans the way to the new point: its journey is read sooner (Inbox.lua).
+  if ns.ReadSoon then ns.ReadSoon() end
 end
 
 -- The point chosen by itself is followed no longer, with no word said.
@@ -88,14 +92,14 @@ local function Here()
   if Num(north) and Num(west) and facing then return continent, north, west, facing end
 end
 
--- How far the point is, in yards, and which way: radians to the left of where the character faces.
-local function Reading(point)
-  local continent, north, west = ns.WorldOf(point)
+-- How far a place is, in yards, and which way: radians to the left of where the character faces.
+local function ReadingAt(continent, north, west)
   local here, myNorth, myWest, facing = Here()
   if not north or not myNorth or here ~= continent then return end
   local dn, dw = north - myNorth, west - myWest
   return math.sqrt(dn * dn + dw * dw), atan2(dw, dn) - facing
 end
+local function Reading(point) return ReadingAt(ns.WorldOf(point)) end
 
 local function NewArrow()
   local f = CreateFrame("Frame", "TwinmapForeverArrow", UIParent)
@@ -162,9 +166,18 @@ local function Point()
   end
   -- Shortest Path guides to this very point, with its own arrow and line: ours stays out of the way.
   if ns.Guiding and ns.Guiding() then return arrow:Hide() end
+  -- On the journey the app planned: to its next turn, hidden on a flight.
+  local shown = yards
+  local way, rest
+  if ns.TripTurn then way, rest = ns.TripTurn() end
+  if way == "taxi" then return arrow:Hide() end
+  if way then
+    local wayYards, wayTurn = ReadingAt(way[1], way[2], way[3])
+    if wayYards then shown, turn = wayYards + rest, wayTurn end
+  end
   arrow.name:SetText(point.name)
   -- Under the name: how far, and on a route which stop of how many.
-  local far = yards and ns.T("arrow.yards", { yards = math.floor(yards + 0.5) }) or ns.L["arrow.noWay"]
+  local far = shown and ns.T("arrow.yards", { yards = math.floor(shown + 0.5) }) or ns.L["arrow.noWay"]
   if targets.route and ns.RouteAt then
     local route, index = ns.RouteAt()
     if route then far = ns.T("arrow.stopOf", { far = far, index = index, count = #route.stops }) end

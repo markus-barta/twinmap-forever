@@ -167,6 +167,26 @@ test('after a yes a trainer seen is written down once a session, every line of i
   assert.deepEqual(logout(addon).sessions[1].e.filter((e) => e[0] === 'trainer').map((e) => e.slice(2)), [[5174, 0, 4, 4038, 4500, 20, 125]]);
 });
 
+test('the window of Beast Training is no trainer: the NPC talked to last is not written down as one', () => {
+  const addon = world('true');
+  // Gryan Stoutmantle talked to, then the hunter's own spell opens the pet skills in a trainer's window.
+  addon.lua(`GAME.surname, GAME.class = "Sucameli", "HUNTER"
+    GAME.trainer = { npc = 234, standing = 5, lines = { { "Growl", "available", 2649, 0, 1, nil, "available" }, { "Great Stamina", "available", 4187, 5, 1, nil, "available" } } }`);
+  addon.run(4);
+  addon.lua('T_fire("UNIT_SPELLCAST_SENT", "player", "", "Cast-3-5250-0-11-5149-0000ABCDEF", 5149)'); // the spell's number, as the game gives it
+  addon.fire('TRAINER_SHOW');
+  addon.run(4);
+  addon.fire('TRAINER_CLOSED');
+  // A trainer met later is read as before.
+  addon.run(10);
+  addon.lua(MAGE_TRAINER);
+  addon.fire('TRAINER_SHOW');
+  addon.run(4);
+  const e = logout(addon).sessions[0].e;
+  assert.deepEqual([...new Set(e.filter((x) => x[0] === 'trainer').map((x) => x[2]))], [5145]);
+  assert.deepEqual(e.filter((x) => x[0] === 'opens').map((x) => x[2]), [5145]);
+});
+
 test('with no yes, a trainer seen leaves nothing of the log', () => {
   const addon = world(undefined);
   atTrainer(addon);

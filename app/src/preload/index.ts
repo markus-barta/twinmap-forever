@@ -19,6 +19,7 @@ import type { Pin } from '../shared/send'
 import type { Optional, SetupStatus } from '../shared/setup'
 import type { TilesStatus } from '../shared/tiles-status'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
+import type { PlanAsk, PlanLeg } from '../shared/plan'
 
 contextBridge.exposeInMainWorld('twinmap', {
   onLink: (listener: (snapshot: LinkSnapshot) => void) => {
@@ -114,6 +115,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   search: (typed: string): Promise<Found[]> => ipcRenderer.invoke('search', typed),
   // The way on foot between two points of a continent; null where there is none.
   walk: (ask: WalkAsk): Promise<WalkPath> => ipcRenderer.invoke('walk', ask),
+  // The journey to a point without Shortest Path: its legs, or null where none leads there.
+  plan: (ask: PlanAsk): Promise<PlanLeg[] | null> => ipcRenderer.invoke('plan', ask),
   // How many yards on foot from one point to each of many; null for those no way was found to.
   walkFar: (ask: FarAsk): Promise<Far> => ipcRenderer.invoke('walk-far', ask),
   walkTrack: (ask: TrackAsk): Promise<Floors> => ipcRenderer.invoke('walk-track', ask),
@@ -128,4 +131,6 @@ contextBridge.exposeInMainWorld('twinmap', {
   sendRoute: (route: RouteNews | false): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-route', route),
   // Moves the game on to a stop of the route it has.
   sendStep: (step: { t: number; at: number }): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-step', step),
+  // The journey planned without Shortest Path goes to the game, when it changed; false takes it away.
+  sendTrip: (legs: PlanLeg[] | false): Promise<void> => ipcRenderer.invoke('send-trip', legs),
 })

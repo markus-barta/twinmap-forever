@@ -959,7 +959,9 @@ the zeppelins, the Deeprun Tram and the lifts, the portals and passages and the
 islands of its Data/Routes.lua, Data/Transports.lua, Data/Portals.lua and
 Data/Taxi.lua of version 1.48.1 (app/src/shared/transit.ts); and the speed of a
 flight, fitted on the durations InFlight (MIT) measured, as its Data/Taxi.lua
-has them: one number, no data of InFlight is kept
+has them: one number, no data of InFlight is kept. And in the addon: how a point
+past the edge of the game's map is placed from the map's corners
+(addon/TwinmapForever/Trip.lua), adapted from UI/Route.lua of version 1.48.1
 ================================================================================
 
 Shortest Path Forever is licensed under the GNU General Public License, version
@@ -989,6 +991,21 @@ MapUtils 1.8.2
 Copyright (c) 2026 D4KiR
 
 MapUtils is licensed under the GNU General Public License, version 3:
+https://www.gnu.org/licenses/gpl-3.0.html
+
+================================================================================
+Polestar
+https://github.com/fitzforge/polestar
+by the Polestar authors (an addon for World of Warcraft: Forever)
+Used in: addon/TwinmapForever/Trip.lua, how the journey is drawn on the game's
+world map without writing into it (a frame of its own made with no parent, then
+set under the map's canvas, with no script, no mouse and no field the map's code
+reads), after Nav/MapCanvas.lua of Polestar 0.4.3.1
+================================================================================
+
+Copyright (c) 2026 The Polestar authors
+
+Polestar is licensed under the GNU General Public License, version 3:
 https://www.gnu.org/licenses/gpl-3.0.html
 
 ================================================================================

@@ -18,4 +18,6 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [2959, 'Mana Elemental', 16872.3, 16749.4], // 34 kills
   [2959, 'Lyn the Ignored', 16885.9, 16841.1], // 15 kills
   [2959, 'Atrexis the Grave Knight', 16745.9, 16845.8], // 30 kills
+  [329, 'Ezra Grimm', 20366.3, 13584.6], // 7 kills
+  [329, 'Black Guard Swordsmith', 20752.1, 13243.8], // 3 kills
 ]

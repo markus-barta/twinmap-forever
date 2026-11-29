@@ -272,7 +272,7 @@
           <div class="row"><span>{leg.text}</span><span class="num">{span(leg.seconds)}</span></div>
         {/each}
         <!-- Where the legs start and end comes from Shortest Path 1.39 and later, through an addon that tells it: without them a flight or a boat has no line. -->
-        {#if journey.legs.some((leg) => leg.mode !== 'walk') && !journey.legs.some((leg) => leg.ends)}
+        {#if journey.legs.some((leg) => leg.mode !== 'walk') && !journey.legs.some((leg) => leg.ends || leg.way)}
           <div class="row hint"><span>{t('app.now.updateHint')}</span></div>
         {/if}
       {/if}

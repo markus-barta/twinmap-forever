@@ -7,9 +7,11 @@
 // half its period (Shortest Path learns the timetables by watching them); no flight from a flight master the character
 // has not learned yet; a walk is measured on the grid only when the best journey so far takes it, the straight line
 // standing for it until then, where Shortest Path bakes the walks between its places.
-import { worldOfUnits } from './geo'
+import { unitsOfWorld, worldOfUnits } from './geo'
 import { t } from './i18n'
-import { span } from './journey'
+import { span, type Journey } from './journey'
+import type { Continent } from './maps'
+import type { Pin } from './send'
 import type { Travel, VesselStop } from './services'
 import { LANDMASSES, LINES, PORTALS } from './transit'
 
@@ -98,11 +100,13 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
       return vessel?.stops.reduce((a, b) => (off(b) < off(a) ? b : a)).name ?? ''
     }
     const stops = line.stops.map((s) => add(s.at, s.name ?? nameOf(s.at)))
+    // ponytail: a ship's whole way is drawn, past a third stop too (Menethil, Southshore, Auberdine); cut it between its two docks if that shows.
+    const way = vessel?.way.flatMap((run) => run.points.map(([x, y]) => where(run.continent, { x, y })))
     line.stops.forEach((s, i) =>
       line.stops.forEach((o, j) => {
         if (i === j || flat(s.at, o.at) + Math.abs(s.at[3] - o.at[3]) < 1) return
         const wait = line.period / 2000, ride = ((((o.arrive - s.depart) % line.period) + line.period) % line.period) / 1000
-        edges[stops[i]!]!.push({ to: stops[j]!, mode: line.kind === 'ship' ? 'boat' : line.kind, seconds: wait + ride, wait })
+        edges[stops[i]!]!.push({ to: stops[j]!, mode: line.kind === 'ship' ? 'boat' : line.kind, seconds: wait + ride, wait, ...(way && { way }) })
       }),
     )
   }
@@ -210,5 +214,48 @@ export function legText(legs: PlanLeg[], i: number): string {
       return t('app.journey.tram', { wait })
     default:
       return t(leg.mode === 'portal' ? 'app.journey.portal' : 'app.journey.passage')
+  }
+}
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const whereFrom = (v: unknown): Where | null =>
+  Array.isArray(v) && (v.length === 3 || v.length === 4) && v.every(isNumber) && Number.isInteger(v[0]) && v[0] >= 0 ? (v.slice() as Where) : null
+
+/** What the window asked for a journey, checked. */
+export function planAskFrom(asked: unknown): PlanAsk | null {
+  if (typeof asked !== 'object' || !asked) return null
+  const { from, to, name, side, speed, flights, fast, hearth } = asked as Record<string, unknown>
+  const a = whereFrom(from), b = whereFrom(to)
+  if (!a || !b || (side !== 'A' && side !== 'H') || !isNumber(speed) || speed <= 0 || speed > 100) return null
+  const h = typeof hearth === 'object' && hearth ? (hearth as Record<string, unknown>) : null
+  const home = h && whereFrom(h.at)
+  return {
+    from: a,
+    to: b,
+    name: typeof name === 'string' ? name.slice(0, 80) : '',
+    side,
+    speed,
+    ...(Array.isArray(flights) && { flights: flights.filter((n): n is number => Number.isInteger(n)).slice(0, 500) }),
+    ...(fast === true && { fast }),
+    ...(home && isNumber(h.ready) && { hearth: { at: home, name: typeof h.name === 'string' ? h.name.slice(0, 80) : '', ready: Math.max(0, h.ready) } }),
+  }
+}
+
+/**
+ * The journey planned, in the shape of the one Shortest Path guides (journey.ts), so that the map draws it and Now tells
+ * it as that one. Each leg carries its points in map units; those off the two continents (the tram's tunnel) are left out.
+ */
+export function journeyOf(legs: PlanLeg[], goal: Pin): Journey {
+  return {
+    name: goal.name,
+    owner: 'Twinmap',
+    goal,
+    left: Math.round(legs.reduce((sum, leg) => sum + leg.seconds, 0)),
+    legs: legs.map((leg, i) => ({
+      mode: leg.mode,
+      text: legText(legs, i),
+      seconds: Math.round(leg.seconds),
+      way: leg.way.flatMap(([map, x, y, z]) => (map === 0 || map === 1 ? [{ continent: map as Continent, at: unitsOfWorld(x, y), ...(z !== undefined && { z: Math.round(z) }) }] : [])),
+    })),
   }
 }

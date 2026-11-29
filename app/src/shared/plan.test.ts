@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { unitsOfWorld } from './geo'
-import { legText, plan, type PlanAsk, type Walk, type Where } from './plan'
+import { journeyOf, legText, plan, planAskFrom, type PlanAsk, type Walk, type Where } from './plan'
+import { legsOn } from './journey'
 import type { Travel } from './services'
 
 // Places of the reference trips of M24-F1 (design/route-planner.md, section 5), in yards of the world.
@@ -80,4 +81,24 @@ test('the hearthstone only from where the character stands, and only when it sav
   expect(modes(plan(ask(MENETHIL, near, { hearth: { ...hearth, at: [0, -3600, -700] } }), travel, walk))).toBe('walk')
   // A stone not ready for an hour is no use.
   expect(modes(plan(ask(RATCHET, MENETHIL, { hearth: { ...hearth, ready: 3600 } }), travel, walk))).not.toContain('teleport')
+})
+
+test('the journey planned is told and drawn as the one of Shortest Path: legs with their words, and the ship along its way', () => {
+  const ship = { kind: 'ship' as const, path: 292, side: 'A', stops: [{ continent: 0 as const, ...unitsOfWorld(MENETHIL[1], MENETHIL[2]), name: 'Menethil Harbor' }, { continent: 1 as const, ...unitsOfWorld(THERAMORE[1], THERAMORE[2]), name: 'Theramore Isle' }], way: [{ continent: 0 as const, points: [units(MENETHIL), units([0, -3700, -900])] }, { continent: 1 as const, points: [units([1, -3900, -4400]), units(THERAMORE)] }] }
+  const legs = plan(ask(MENETHIL, THERAMORE), { ...travel, vessels: [ship] }, walk)!
+  const journey = journeyOf(legs, { m: 1445, x: 66, y: 49, name: 'Theramore' })
+  expect(journey).toMatchObject({ name: 'Theramore', owner: 'Twinmap', left: Math.round(legs.reduce((s, l) => s + l.seconds, 0)) })
+  if (journey.loading) throw new Error('planned')
+  expect(journey.legs.map((l) => l.text)).toEqual(legs.map((_, i) => legText(legs, i)))
+  // The ship goes along its way on both continents; the map draws every leg from its points.
+  expect(journey.legs[1]!.way!.map((p) => p.continent)).toEqual([0, 0, 1, 1])
+  expect(legsOn(journey, [])!.map((l) => l.mode)).toEqual(['walk', 'boat', 'walk'])
+})
+
+test('what the window asks for a journey is checked', () => {
+  const asked = { from: [0, -9459, 43, 57], to: [1, -3825, -4516], name: 'x'.repeat(200), side: 'A', speed: 7, flights: [2, 'six', 7], hearth: { at: [0, 1, 2], name: 'Inn', ready: -5 } }
+  expect(planAskFrom(asked)).toEqual({ from: [0, -9459, 43, 57], to: [1, -3825, -4516], name: 'x'.repeat(80), side: 'A', speed: 7, flights: [2, 7], hearth: { at: [0, 1, 2], name: 'Inn', ready: 0 } })
+  expect(planAskFrom({ ...asked, side: 'X' })).toBeNull()
+  expect(planAskFrom({ ...asked, from: [0, 'a', 2] })).toBeNull()
+  expect(planAskFrom({ ...asked, speed: 0 })).toBeNull()
 })

@@ -37,5 +37,6 @@ Alerts.lua
 Route.lua
 Marks.lua
 Arrow.lua
+Trip.lua
 ShortestPath.lua
 Options.lua

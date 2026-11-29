@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { navFrom, type NavData, type NavField } from '../shared/nav-data'
 import { BLOCK_YARDS } from '../shared/world'
+import { thin } from './trip'
 
 const OFFROAD = 1.5 // a yard off the road counts as this many on it
 const CLIMB = Math.tan((50 * Math.PI) / 180) // the steepest rise a character walks up, a yard for each yard on
@@ -1054,15 +1055,5 @@ export function walker(nav: NavData): Walker {
   return Object.assign(find, { far, track, wander, heights, stands, cells: C })
 }
 
-
-/** Fewer points, none more than so many yards off the line (Douglas and Peucker). */
-export function thin(points: Yards[], off: number): Yards[] {
-  if (points.length < 3) return points
-  const a = points[0]!, b = points[points.length - 1]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-  let far = 0, at = 0
-  points.forEach((p, i) => {
-    const d = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / length
-    if (d > far) (far = d), (at = i)
-  })
-  return far <= off ? [a, b] : [...thin(points.slice(0, at + 1), off).slice(0, -1), ...thin(points.slice(at), off)]
-}
+// Kept with the trip (trip.ts), whose tests run in Node with no bundler.
+export { thin }

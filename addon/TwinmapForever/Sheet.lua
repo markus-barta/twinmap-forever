@@ -437,7 +437,14 @@ end
 
 local FILTERS = { "available", "unavailable", "used" }
 
+-- Beast Training (spell 5149) opens the hunter's own window of pet skills as a trainer's, with no trainer: the game still
+-- calls the last NPC talked to "npc" (a flight master, a quest giver), and the costs are training points. A trainer's
+-- window that opens within a few seconds of the spell is that one, and is not read (Finds.lua asks too).
+local BEAST_TRAINING, beastAt = 5149, nil
+function ns.BeastTraining() return beastAt ~= nil and GetTime() - beastAt < 5 end
+
 local function ReadTrainer()
+  if ns.BeastTraining() then return true end
   local guid = Str(Try(UnitGUID, "npc"))
   local npc = guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
   if not npc or (Num(Try(GetNumTrainerServices)) or 0) == 0 then return false end
@@ -675,6 +682,8 @@ frame:RegisterEvent("TRAINER_SHOW")
 frame:RegisterEvent("TRAINER_CLOSED")
 frame:RegisterEvent("TAXIMAP_OPENED")
 frame:RegisterEvent("TAXIMAP_CLOSED")
+frame:RegisterEvent("UNIT_SPELLCAST_SENT")
+frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRAIT_CONFIG_UPDATED",
   "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED" }) do
   pcall(frame.RegisterEvent, frame, event) -- one the game does not have is left out
@@ -691,8 +700,11 @@ frame:SetScript("OnUpdate", function()
   trainerAt = now + 0.5
   if ReadTrainer() then trainerDue = false end
 end)
-frame:SetScript("OnEvent", function(_, event, recipe)
-  if event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
+frame:SetScript("OnEvent", function(_, event, recipe, ...)
+  if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+    -- The player's casts only: SENT says (unit, target, cast, spell), SUCCEEDED (unit, cast, spell).
+    if recipe == "player" and Num(select(event == "UNIT_SPELLCAST_SENT" and 3 or 2, ...)) == BEAST_TRAINING then beastAt = GetTime() end
+  elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
     bankOpen = event == "BANKFRAME_OPENED"
   elseif event == "TAXIMAP_OPENED" or event == "TAXIMAP_CLOSED" or event == "TAXI_NODE_STATUS_CHANGED" then
     -- Read at once too: a player who picks a flight at once has closed the map before the sheet reads it.

@@ -325,6 +325,9 @@ const STUB = `
   function issecretvalue(v) return v == SECRET end
   SuperTrackedFrame = { alpha = 1, SetAlpha = function(self, a) self.alpha = a end }
   LEVELS = {} -- every channel value a texture was given, as a key
+  LINES = {}
+  function UnitOnTaxi() return GAME.taxi == true end -- GAME.taxi: on a flight
+  function GetMinimapShape() return GAME.miniShape or "ROUND" end
   -- The game's world map: GAME.mapOpen, and GAME.shown the map on it. Its canvas is 1000 by 600.
   function hooksecurefunc() end
   function IsAltKeyDown() return GAME.alt == true end
@@ -413,14 +416,21 @@ const STUB = `
       function s:SetText(text) self.text = text end
       return s
     end
-    -- A line keeps where it starts and ends, and whether it is shown.
+    -- A line keeps where it starts and ends, how thick it is, its colour, and whether it is shown; its frame is shown
+    -- when the frame is. Every line made is in LINES, for T_lines.
     function f:CreateLine()
-      local line = setmetatable({}, Widget)
+      local line = setmetatable({ frame = self }, Widget)
       function line:SetStartPoint(_, _, x, y) self.sx, self.sy = x, y end
       function line:SetEndPoint(_, _, x, y) self.ex, self.ey = x, y end
       function line:SetShown(on) self.on = on end
+      function line:SetThickness(t) self.thick = t end
+      function line:SetColorTexture(r, g, b, a) self.rgba = ("%.2f %.2f %.2f %.2f"):format(r, g, b, a or 1) end
+      LINES[#LINES + 1] = line
       return line
     end
+    function f:SetShown(on) self.shown = on end
+    function f:SetParent(parent) self.parent = parent end
+    function f:GetParent() return self.parent end
     function f:CreateTexture()
       local t = setmetatable({}, Widget)
       function t:SetColorTexture(r, g, b)
@@ -475,7 +485,7 @@ const STUB = `
   local ns = {}
   function T_load(name, source, chunk) return assert(load(source, "@" .. chunk))(name, ns) end
   -- /reload: the interface starts over, the saved variables and the fonts already read stay.
-  function T_reload() frames, slots, ns, SlashCmdList, TwinmapForeverArrow = {}, {}, {}, {}, nil end
+  function T_reload() frames, slots, ns, SlashCmdList, TwinmapForeverArrow, LINES = {}, {}, {}, {}, nil, {} end
   function T_fire(event, ...)
     for _, f in ipairs(frames) do
       local fn = rawget(f, "OnEvent")
@@ -532,6 +542,21 @@ const STUB = `
     if not art.on then return ("%s | %s | no tip"):format(a.name.text, a.far.text) end
     local x, y = -26 * math.sin(art.turn), 26 * math.cos(art.turn)
     return ("%s | %s | %d %d%s"):format(a.name.text, a.far.text, math.floor(x + 0.5), math.floor(y + 0.5), art.tint == "1.00 0.82 0.00" and " gold" or "")
+  end
+  -- The cores of the lines of ours on show on a frame ("map" the world map's canvas, "mini" the minimap), in the order
+  -- they were made: "x0 y0 x1 y1 r g b a", in units of that frame (the world map's from its top left, y down; the
+  -- minimap's from its middle, y up).
+  function T_lines(where)
+    local out = {}
+    for _, line in ipairs(LINES) do
+      local f = line.frame
+      local on = where == "map" and f.parent == CANVAS or where == "mini" and f.parent == Minimap
+      if on and f.shown ~= false and line.on and line.thick == 3 then
+        local flip = where == "map" and -1 or 1
+        out[#out + 1] = ("%.0f %.0f %.0f %.0f %s"):format(line.sx, flip * line.sy, line.ex, flip * line.ey, line.rgba)
+      end
+    end
+    return table.concat(out, ";")
   end
   function T_arrowClick(button) return rawget(TwinmapForeverArrow, "OnMouseUp")(TwinmapForeverArrow, button) end
   -- A click on the world map, at a place 0 to 1 from its top left: gives back whether an addon took it.
@@ -649,6 +674,8 @@ function loadAddon(dir, { addons, locale } = {}) {
     miniFlags: () => call('T_miniFlags') || '',
     arrow: () => call('T_arrow'),
     arrowClick: (button) => call('T_arrowClick', button),
+    // The dashes of ours on the world map or the minimap: [x0, y0, x1, y1, colour] each.
+    lines: (where) => (call('T_lines', where) || '').split(';').filter(Boolean).map((l) => { const v = l.split(' '); return [...v.slice(0, 4).map(Number), v.slice(4).join(' ')]; }),
     mapClick: (button, x, y) => call('T_mapClick', button, String(x), String(y)) === 'true',
     // Drags a slider to a value.
     slide: (name, value) => call('T_slide', name, String(value)),

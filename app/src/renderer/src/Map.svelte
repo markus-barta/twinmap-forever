@@ -29,7 +29,7 @@
   import { FIRST_ENTRANCE, MORE_DOORS } from '../../shared/dungeon-doors'
   import type { Position } from '../../shared/game'
   import { coloursFor, type Companion } from '../../shared/group'
-  import { clearOf, gathered, unitsOfPlace, unitsOfRect, type Point } from '../../shared/geo'
+  import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
   import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, YARDS_PER_UNIT, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
@@ -41,7 +41,7 @@
   import { groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
   import { hearthInn, notLearned } from '../../shared/hearth'
   import { fitNames, tierRank, tierShows, type Avoid, type NameBox, type NameTier, type Place } from '../../shared/places'
-  import { knowLand, placeText, wayTo, zoneAt, type Size } from '../../shared/point-label'
+  import { knowLand, placeText, RUN, wayTo, zoneAt, type Size } from '../../shared/point-label'
   import { num, t } from '../../shared/i18n'
   import { fade, fly } from 'svelte/transition'
   import Glyph from './Glyph.svelte'
@@ -49,6 +49,7 @@
   import PointLabel from './PointLabel.svelte'
   import { inRoute, noRoute, type Route, type Stop } from '../../shared/route'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
+  import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
   import { ahead as restOf } from '../../shared/walk'
   import { deathPlaces, type Death, type Place as DeathPlace } from '../../shared/death'
   import { feet } from './feet.svelte'
@@ -63,7 +64,7 @@
   // at: when the position was read off the game, in milliseconds.
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
-  let { flights, bind, pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -1946,6 +1947,70 @@
     else companionLayer.remove()
   })
 
+  // Without Shortest Path in the game (M24-F5) Twinmap plans the journey itself (shared/plan.ts, on the thread of the
+  // walks), to the next stop of the route, or to the point the game follows when the game has no route; it is drawn
+  // below and told in Now as Shortest Path's is. Planned again every few seconds as the character goes, at once for
+  // another goal; another way is taken only when it saves what Shortest Path asks (Journey.lua): 30 s or a tenth.
+  const PLAN_EVERY = 5000 // ms
+  const SAVES = 30 // seconds
+  const SAVES_PART = 0.1 // of the time left
+  const planGoal = $derived.by((): { pin: Pin; continent: Continent; at: Point } | null => {
+    if (shortestPath || !live || (side !== 'A' && side !== 'H')) return null
+    const stop = route.stops[route.next]
+    if (stop?.pin && (route.sent || !gameFollows)) return { pin: { ...stop.pin, name: stop.name }, continent: stop.continent, at: stop.at }
+    const loose = gameFollows && pinOfMark(maps, gameFollows)
+    return loose && gameFollows ? { pin: gameFollows, continent: loose.continent, at: loose.at } : null
+  })
+  const goalKey = (goal: { continent: Continent; at: Point } | null): string => (goal ? `${goal.continent} ${goal.at.x} ${goal.at.y}` : '')
+  let shownPlan: { key: string; at: number; seconds: number; modes: string } | null = null // the journey shown: when planned, and how long it was then
+  let planning = false, plannedAt = 0
+  let planTick = $state(0) // a plan answered: the effect looks again (the goal may have changed meanwhile)
+  // The journey shown goes to the game too (M24-F7), which draws it and has its arrow follow it; the app's main side
+  // sends it only when it changed. No journey, or Shortest Path in the game, takes it away; once from the start too,
+  // for a journey left in the game by the app's last run.
+  let tripSent = true
+  const sendTrip = (legs: PlanLeg[] | null): void => {
+    if (!legs && (!tripSent || !live)) return
+    tripSent = legs !== null
+    void window.twinmap.sendTrip(legs ?? false)
+  }
+  $effect(() => {
+    void planTick
+    const goal = planGoal, here = me, key = goalKey(goal)
+    if (!goal || !here) {
+      if (!goal) (shownPlan = null), (planned = null), sendTrip(null)
+      return
+    }
+    if (planning || (shownPlan?.key === key && Date.now() - plannedAt < PLAN_EVERY)) return
+    planning = true
+    plannedAt = Date.now()
+    const inn = hearth
+    const ask: PlanAsk = {
+      from: [here.continent, ...worldOfUnits(here.units), ...(floorAt !== null ? [floorAt] : [])] as PlanAsk['from'],
+      to: [goal.continent, ...worldOfUnits(goal.at)],
+      name: goal.pin.name,
+      side: side as 'A' | 'H',
+      speed: pos?.speed || RUN,
+      ...(flights && { flights: [...flights] }),
+      fast,
+      // The stone: ready at a second of the server's clock, which is the world's.
+      ...(inn && stone !== undefined && { hearth: { at: [inn.continent, ...worldOfUnits(inn)], name: inn.name, ready: stone ? Math.max(0, stone - Date.now() / 1000) : 0 } }),
+    }
+    void window.twinmap.plan(ask).then((legs: PlanLeg[] | null) => {
+      planning = false
+      planTick++
+      if (key !== goalKey(untrack(() => planGoal))) return // planned for a goal that is gone
+      if (!legs) return void (shownPlan?.key !== key && ((shownPlan = null), (planned = null), sendTrip(null)))
+      const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0), modes = legs.map((leg) => `${leg.mode} ${leg.name}`).join()
+      const left = shownPlan?.key === key ? shownPlan.seconds - (Date.now() - shownPlan.at) / 1000 : Infinity
+      if (shownPlan?.key === key && shownPlan.modes !== modes && left - seconds < Math.min(SAVES, SAVES_PART * left)) return
+      shownPlan = { key, at: Date.now(), seconds, modes }
+      planned = journeyOf(legs, goal.pin)
+      sendTrip(legs)
+    })
+  })
+  const guide = $derived(journey ?? planned)
+
   // The journey Shortest Path guides in the game: a ring on its goal, and the way there. A walk is a
   // dashed gold line, found here on the same grid (main/walk.ts): from the character to where the
   // walk ends, again when that changes or the character leaves it, and shortened as the character
@@ -1953,15 +2018,15 @@
   // flight or a boat in its own colour from end to end; otherwise only a journey that is all on foot
   // has a line, to its goal.
   const OFF_THE_WAY = 40 // yards
-  const ahead = $derived(legsOn(journey, maps))
+  const ahead = $derived(legsOn(guide, maps))
   const ASK_EVERY = 2000 // ms between two askings at least
   const journeyGoal = $derived.by(() => {
-    if (!journey || journey.loading || !journey.goal) return null
-    const goal = journey.goal, on = maps.find((m) => m.id === goal.m)
+    if (!guide || guide.loading || !guide.goal) return null
+    const goal = guide.goal, on = maps.find((m) => m.id === goal.m)
     if (!on?.rect || on.continent === null) return null
     // As high as the last leg ends, when Shortest Path tells it: the goal is where that leg leads.
-    const z = journey.legs.at(-1)?.heights?.[1] ?? undefined
-    return { continent: on.continent, at: { ...unitsOfPlace(on.rect, goal.x, goal.y), z }, name: journey.name, walked: journey.legs.every((leg) => leg.mode === 'walk') }
+    const z = guide.legs.at(-1)?.heights?.[1] ?? undefined
+    return { continent: on.continent, at: { ...unitsOfPlace(on.rect, goal.x, goal.y), z }, name: guide.name, walked: guide.legs.every((leg) => leg.mode === 'walk') }
   })
   let walked = $state<{ key: string; continent: Continent; points: Point[] } | null>(null)
   let asking = false, askedAt = 0
@@ -1990,7 +2055,7 @@
   $effect(() => {
     for (const leg of ahead?.slice(1) ?? []) {
       const a = leg.points[0]!, b = leg.points.at(-1)!, key = walkKey(leg)
-      if (leg.mode !== 'walk' || a.continent !== b.continent || laterAsked.has(key)) continue
+      if (leg.mode !== 'walk' || a.continent !== b.continent || leg.points.length > 2 || laterAsked.has(key)) continue
       laterAsked.add(key)
       void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, fromZ: a.z, toZ: b.z }).then((path) => {
         if (path) laterWalks = { ...laterWalks, [key]: path.points }

@@ -43,7 +43,7 @@ export function zoneAt(maps: GameMap[], continent: Continent, p: Point): { zone:
 }
 
 const WAYS = ['north', 'northEast', 'east', 'southEast', 'south', 'southWest', 'west', 'northWest'] as const
-const RUN = 7 // yards a second on foot, for an addon that does not tell the speed
+export const RUN = 7 // yards a second on foot, for an addon that does not tell the speed
 
 /** How fast the character goes, as the position tells: its speed, on foot or on a mount. */
 export type Pace = Pick<Position, 'speed' | 'mount'>

@@ -100,6 +100,7 @@ if (!inApp) {
     readLog: call('read-log', ''),
     search: call('search', []),
     walk: call('walk', null),
+    plan: call('plan', null),
     walkFar: call('walk-far', []),
     walkTrack: call('walk-track', null),
     sendPin: call('send-pin', unsent),
@@ -107,5 +108,6 @@ if (!inApp) {
     sendUnfollow: call('send-unfollow', unsent),
     sendRoute: call('send-route', unsent),
     sendStep: call('send-step', unsent),
+    sendTrip: () => Promise.resolve(), // the window on the computer sends the journey, not a phone's map as well
   }
 }

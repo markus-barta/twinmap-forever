@@ -34,17 +34,18 @@ import { sendSamples, startSamples } from './samples'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
+import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
-import { MAPS_FILE, servedFile } from './tiles'
+import { MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
 import { encodePng } from './png'
-import type { PlanLeg, PlanWork } from '../shared/plan'
+import { planAskFrom, type PlanLeg, type PlanWork } from '../shared/plan'
 import { farAskFrom, trackAskFrom, walkAskFrom, type Far, type FarAsk, type Floors, type TrackAsk, type WalkAsk, type WalkPath } from '../shared/walk'
 import { startPrices } from './prices'
 import { startAlerts } from './alerts'
@@ -565,6 +566,11 @@ function createWindow(): void {
     const ask = walkAskFrom(asked)
     return ask ? walks.find(ask) : Promise.resolve(null)
   })
+  // The journey to a point without Shortest Path (M24-F5), on the flights and ships of the map shown.
+  asks('plan', (asked: unknown): Promise<PlanLeg[] | null> => {
+    const ask = planAskFrom(asked), made = tiles.status()
+    return ask && made.state === 'ready' ? walks.plan({ ask, travel: join(made.folder, TRAVEL_FILE) }) : Promise.resolve(null)
+  })
   // How far on foot from one point to many: for Nearby, the search, the label of a point.
   asks('walk-far', (asked: unknown): Promise<Far> => {
     const ask = farAskFrom(asked)
@@ -901,6 +907,14 @@ function createWindow(): void {
   asks('send-step', (asked: unknown): Sent => {
     const step = stepFrom(asked)
     return sendParts(step && { step })
+  })
+  // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
+  asks('send-trip', (asked: unknown): void => {
+    if (!gameFolder) return
+    const addons = addonsFolder(gameFolder), sent = sentParts(addons).trip
+    if (asked === false) return void (sent && sendParts({ trip: false }))
+    const legs = planLegsFrom(asked), trip = legs && tripOf(legs, Math.floor(Date.now() / 1000))
+    if (trip && tripChanged(sent, trip, legs[0]!.from)) sendParts({ trip })
   })
   win.setAlwaysOnTop(settings.onTop === true)
   // From the settings: the window over the others or not. The choice is kept.

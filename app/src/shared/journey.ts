@@ -16,6 +16,8 @@ export interface Leg {
   ends?: [Pin, Pin]
   /** How high each end is, in yards (Shortest Path 1.43 and later): null where it did not tell. */
   heights?: [number | null, number | null]
+  /** The points to draw, in map units, of a journey Twinmap planned itself (plan.ts): a walk's turns, a flight's way. */
+  way?: WayLeg['points']
 }
 
 export type Journey =
@@ -68,11 +70,18 @@ export interface WayLeg {
   points: { continent: Continent; at: Point; z?: number }[]
 }
 
-/** The legs still ahead on the map, when every one of them has its ends on a map Twinmap draws; else null. */
+/**
+ * The legs still ahead on the map, when every one of them has its ends on a map Twinmap draws; else null. Of a journey
+ * Twinmap planned, the legs with their points, those with none on the two continents left out (the tram's tunnel).
+ */
 export function legsOn(journey: Journey | null, maps: GameMap[]): WayLeg[] | null {
   if (!journey || journey.loading || journey.legs.length === 0) return null
   const legs: WayLeg[] = []
   for (const leg of journey.legs) {
+    if (leg.way) {
+      if (leg.way.length > 1) legs.push({ mode: leg.mode, points: leg.way })
+      continue
+    }
     const points = (leg.ends ?? []).flatMap((end, i) => {
       const on = maps.find((m) => m.id === end.m), z = leg.heights?.[i] ?? null
       return on?.rect && on.continent !== null ? [{ continent: on.continent, at: unitsOfPlace(on.rect, end.x, end.y), ...(z !== null && { z }) }] : []

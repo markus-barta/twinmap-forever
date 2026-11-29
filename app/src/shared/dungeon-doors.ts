@@ -25,7 +25,8 @@ export const DUNGEON_DOORS: DungeonDoor[] = [
   { map: 2998, name: 'Excavation Site: Wetlands', zone: 1437, x: 0.47705, y: 0.56244 },
   { map: 2999, name: 'Ruins of Lordaeron', zone: 1420, x: 0.6336, y: 0.6738 },
   { map: 3001, name: "The Shaper's Terrace", zone: 1449, x: 0.481, y: 0.061 },
-  { map: 3039, name: "Krol'dok Stronghold", zone: 2548, x: 0.485, y: 0.261 },
+  // Where the game has it (seen there, and so in MapUtils 1.9.3): 1.7.5 put it at 48.5 26.1.
+  { map: 3039, name: "Krol'dok Stronghold", zone: 2548, x: 0.375, y: 0.375 },
   { map: 3065, name: 'The Hall of Thanes', zone: 1455, x: 0.27864, y: 0.47695 },
 ]
 
