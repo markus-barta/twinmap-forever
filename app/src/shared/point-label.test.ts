@@ -87,4 +87,7 @@ test('saved layer choices: off stays off, everything else is on, rubbish is igno
   expect('gone' in kept).toBe(false)
   // A layer marked off starts unticked, and keeps what the player chose.
   expect([layersFrom(null).levels, layersFrom(JSON.stringify({ levels: true })).levels]).toEqual([false, true])
+  // The flight routes too, and once also for who has them saved on from when they started ticked.
+  const saved = JSON.stringify({ routes: true, zones: false })
+  expect([layersFrom(null).routes, layersFrom(saved).routes, layersFrom(saved, ['routes']).routes, layersFrom(saved, ['routes']).zones]).toEqual([false, true, false, false])
 })

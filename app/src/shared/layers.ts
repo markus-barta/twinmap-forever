@@ -41,7 +41,7 @@ export const LAYER_GROUPS = [
       { id: 'levels', built: true, off: true }, // off until the player ticks it
       { id: 'caves', built: true },
       { id: 'dungeons', built: true },
-      { id: 'routes', built: true },
+      { id: 'routes', built: true, off: true }, // off until the player ticks it: a net of lines over the whole continent
       { id: 'vessels', built: true },
       { id: 'bosses', built: true },
     ],
@@ -57,8 +57,11 @@ type GroupId = (typeof LAYER_GROUPS)[number]['id']
 export const layerName = (id: LayerId): string => t(`map.layers.names.${id}`)
 export const groupName = (id: GroupId): string => t(`map.layers.groups.${id}`)
 
-/** The player's choices as they were saved, every layer on (or off, if marked so) where nothing readable says otherwise. */
-export function layersFrom(saved: string | null): LayerChoices {
+/**
+ * The player's choices as they were saved, every layer on (or off, if marked so) where nothing readable says otherwise.
+ * anew: the layers whose saved choice is left aside, once, when what they start as has changed.
+ */
+export function layersFrom(saved: string | null, anew: readonly LayerId[] = []): LayerChoices {
   let kept: Record<string, unknown> = {}
   try {
     const read: unknown = JSON.parse(saved ?? '')
@@ -67,6 +70,6 @@ export function layersFrom(saved: string | null): LayerChoices {
     // nothing saved yet, or not ours
   }
   const choices = {} as LayerChoices
-  for (const group of LAYER_GROUPS) for (const layer of group.layers) choices[layer.id] = typeof kept[layer.id] === 'boolean' ? (kept[layer.id] as boolean) : !('off' in layer)
+  for (const group of LAYER_GROUPS) for (const layer of group.layers) choices[layer.id] = typeof kept[layer.id] === 'boolean' && !anew.includes(layer.id) ?(kept[layer.id] as boolean) : !('off' in layer)
   return choices
 }

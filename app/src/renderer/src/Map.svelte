@@ -108,7 +108,10 @@
   let browsing = $state<{ inst: number | null; continent: Continent; center: L.LatLng; zoom: number; following: boolean; dungeon: boolean; from: string } | null>(null)
 
   // The layers the player wants on the map: remembered from one run of the app to the next.
-  let layers = $state(layersFrom(localStorage.getItem('layers')))
+  // The flight routes started ticked until 1.3.1, and every choice is saved from the first run: they are unticked once
+  // for who has the app already, and are the player's choice from then on.
+  let layers = $state(layersFrom(localStorage.getItem('layers'), localStorage.getItem('routesOff') ? [] : ['routes']))
+  localStorage.setItem('routesOff', '1')
   let layersOpen = $state(false)
   // Of ore and herbs: the kinds turned off ("ore:copper", "herbs:Peacebloom") and the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.

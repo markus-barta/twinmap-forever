@@ -90,7 +90,7 @@ One click turns the flat map into the land itself: mountains, valleys, coasts an
 
 The 3D view draws the game's own buildings, trees and objects, from your game files, and its light follows the hour of the game's day. Settings, Graphics turns each one on or off, or sets them all with Quality.
 
-![Twinmap goes from the flat map to 3D with one click, down to Ironforge open inside its mountain](https://twinmap.app/media/3d.gif)
+![Twinmap goes from the flat map up to Stormwind and to 3D with one click, down to the Trade District as the sun sets](https://twinmap.app/media/3d.gif)
 
 ### Even inside dungeons
 
