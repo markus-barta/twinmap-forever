@@ -292,6 +292,7 @@ const STUB = `
     CanSetUserWaypointOnMap = function(map) return map ~= GAME.noPinMap end,
     SetUserWaypoint = function(point) WAYPOINT = point end,
     ClearUserWaypoint = function() WAYPOINT, TRACKED = nil, nil end,
+    GetUserWaypoint = function() if WAYPOINT then return { uiMapID = WAYPOINT.m, position = CreateVector2D(WAYPOINT.x, WAYPOINT.y) } end end,
   }
   function CreateVector2D(x, y) return { x = x, y = y, GetXY = function(self) return self.x, self.y end } end
   C_Minimap = { GetViewRadius = function() return GAME.miniRadius end }

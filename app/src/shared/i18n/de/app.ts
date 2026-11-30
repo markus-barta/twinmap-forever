@@ -121,6 +121,7 @@ export default {
     quests: 'Quests',
     nearby: 'In der Nähe',
     availableHere: 'Hier verfügbar',
+    otherQuests: 'Anderes',
     handIn: 'Abgeben',
     lessXpAt: 'weniger EP ab St. {level}',
     lessXp: 'weniger EP',
@@ -170,8 +171,11 @@ export default {
     unreadTitle: '{source} hat sich geändert, Guide nicht gelesen',
     unreadText: 'Diese Version von {source} bewahrt ihren Guide dort auf, wo Twinmap nicht sucht. Folge ihm im Spiel; ein Update von Twinmap bringt ihn hierher zurück.',
     unreadFields: '{source} {version}: kein {fields}',
+    privateTitle: '{source} behält seinen Guide für sich',
+    privateText: 'Gib einmal {command} im Spiel ein: Dann zeigt Twinmap hier den ganzen Guide. Bis dahin zeigt die Karte nur, wohin sein Pfeil zeigt.',
     mapStep: 'Schritt {n}: {title}',
     target: 'Wohin {source} zeigt',
+    mapPin: 'Kartenmarkierung',
   },
 
   journey: {

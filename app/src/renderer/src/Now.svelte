@@ -309,7 +309,9 @@
     {#if !folded.quests}
       {#if groups.length}<div class="rows places">
         {#each groups as group (group.name ?? '')}
-          {#if group.name !== null}<h3 class="group"><span>{group.name}</span><span class="count">{group.rows.length}</span></h3>{/if}
+          <!-- The quests in no group come last: under Other when there are groups above them, else under no title. -->
+          {@const name = group.name ?? (groups.length > 1 ? t('app.now.otherQuests') : null)}
+          {#if name !== null}<h3 class="group"><span>{name}</span><span class="count">{group.rows.length}</span></h3>{/if}
           {#each group.rows as row (row.key)}
             <!-- In the log with no place on the map (in a dungeon, or one Questie cannot place): told, not for clicking. -->
             {#if 'at' in row}{@render place(row as NowRow)}{:else}<div class="row still" title={dropSaid(row) || undefined}>{@render named(row)}<span class="t-{row.tone}">{row.kind}</span></div>{/if}

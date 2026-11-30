@@ -4,7 +4,7 @@
   // the name of the addon, the guide (a choice of them where the addon takes one), the steps done as a thin bar and the
   // buttons; then two steps done, the current one whole, and the steps ahead with three lines each at most.
   import { READ_FROM, type Guide, type GuideAsk, type GuideStep, type LineKind } from '../../shared/guide'
-  import { t } from '../../shared/i18n'
+  import { around, t } from '../../shared/i18n'
   import Glyph from './Glyph.svelte'
   import { pin, type PinName } from './marks'
 
@@ -71,6 +71,12 @@
     <p>{t('app.guide.unreadText', { source: guide.source })}</p>
     <small>{t('app.guide.unreadFields', { source: guide.source, version: guide.version ?? '', fields: guide.missing.join(', ') })}</small>
   </div>
+{:else if guide.kind === 'private'}
+  {@const [before, after] = around('app.guide.privateText', 'command')}
+  <div class="empty" role="status">
+    <b>{t('app.guide.privateTitle', { source: guide.source })}</b>
+    <p>{before}<code>{guide.command}</code>{after}</p>
+  </div>
 {:else if g}
   <div class="top">
     <div class="from"><b>{g.source}</b>{g.group ?? ''}<span>{t('app.guide.done', { count: g.done })}</span></div>
@@ -134,6 +140,14 @@
   }
   .empty p {
     margin: 0 0 10px;
+  }
+  .empty code {
+    padding: 1px 6px;
+    border-radius: 3px;
+    font: var(--t-body);
+    color: var(--text);
+    background: var(--stone-950);
+    box-shadow: inset 0 1px 2px #000;
   }
   .empty small {
     display: block;

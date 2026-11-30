@@ -18,7 +18,7 @@
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
   import GuidePanel from './Guide.svelte'
-  import { guideFrom, guideMarks } from '../../shared/guide'
+  import { guideFrom, guideMarks, waypointFrom } from '../../shared/guide'
   import Search from './Search.svelte'
   import type { SetupStatus } from '../../shared/setup'
   import Feedback from './Feedback.svelte'
@@ -205,7 +205,10 @@
   $effect(() => {
     if (setup) offer('guide', guideOffered)
   })
-  const guideTarget = $derived(guide?.kind === 'guide' && guide.target ? { ...guide.target, source: guide.source } : null)
+  // Where an arrow points with no guide behind it (M14-F6): TomTom's arrow or the game's map pin, only on the map, as a
+  // guide's target with no steps. A guide read with a target of its own wins, also when it sends that target to TomTom.
+  const waypoint = $derived(live ? waypointFrom(link?.state.sections.waypoint) : null)
+  const guideTarget = $derived((guide?.kind === 'guide' || guide?.kind === 'private') && guide.target ? { ...guide.target, source: guide.source } : waypoint && { ...waypoint, source: waypoint.source ?? '', ...(!waypoint.source && { label: t('app.guide.mapPin') }) })
   // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
   // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
   const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)

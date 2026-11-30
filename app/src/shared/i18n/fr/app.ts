@@ -121,6 +121,7 @@ export default {
     quests: 'Quêtes',
     nearby: 'À proximité',
     availableHere: 'Disponibles ici',
+    otherQuests: 'Autre',
     // The game's "Rendre la quête", cut to its verb: the row already names the quest and the word must stay short.
     handIn: 'Rendre',
     lessXpAt: 'moins d’EXP au niveau {level}',
@@ -173,8 +174,11 @@ export default {
     unreadTitle: '{source} a changé, guide non lu',
     unreadText: 'Cette version de {source} garde son guide là où Twinmap ne le cherche pas. Suivez-le dans le jeu ; une mise à jour de Twinmap le ramènera ici.',
     unreadFields: '{source} {version} : pas de {fields}',
+    privateTitle: '{source} garde son guide pour lui',
+    privateText: 'Tapez {command} une fois dans le jeu : Twinmap affiche alors ici le guide entier. D’ici là, la carte montre seulement où pointe sa flèche.',
     mapStep: 'Étape {n} : {title}',
     target: 'Là où pointe {source}',
+    mapPin: 'Repère cartographique',
   },
 
   journey: {

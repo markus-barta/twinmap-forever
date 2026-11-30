@@ -40,6 +40,11 @@ Marks.lua
 Arrow.lua
 Trip.lua
 Guide.lua
+GuideWaypoint.lua
 GuidePolestar.lua
+GuideDugi.lua
+GuideRestedXP.lua
+GuideJoanas.lua
+GuideGuidelime.lua
 ShortestPath.lua
 Options.lua

@@ -125,6 +125,7 @@ export default {
     quests: '任务',
     nearby: '附近',
     availableHere: '此处可接任务',
+    otherQuests: '其它',
     // As the game (GS MAP_LEGEND_TURNIN, GS OBJECTIVES_LABEL).
     handIn: '可完成',
     lessXpAt: '等级 {level} 起经验值减少',
@@ -177,8 +178,11 @@ export default {
     unreadTitle: '{source} 已更改，未能读取指南',
     unreadText: '这个版本的 {source} 把指南存放在 Twinmap 不会查找的地方。请在游戏中跟随它；更新 Twinmap 后它会回到这里。',
     unreadFields: '{source} {version}：没有 {fields}',
+    privateTitle: '{source} 不公开它的指南',
+    privateText: '在游戏中输入一次 {command}：之后 Twinmap 会在这里显示完整指南。在此之前，地图上只显示它的箭头所指的位置。',
     mapStep: '第 {n} 步：{title}',
     target: '{source} 指向的地方',
+    mapPin: '地图标记',
   },
 
   journey: {

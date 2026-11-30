@@ -4,7 +4,7 @@
 // design/guides.md, "Formato comune": the app knows the guide addon only by its name.
 
 /** The guide addons the app reads today, by the names the addon of Twinmap gives them (Guide*.lua). */
-export const READ_FROM = ['Polestar'] as const
+export const READ_FROM = ['Polestar', 'Dugi', 'RestedXP', "Joana's Guides", 'Guidelime'] as const
 
 /**
  * The guide addons of M14, by their folder among the game's AddOns: with none of them there the Guide panel is not
@@ -38,11 +38,13 @@ export type GuideTarget = GuidePlace & { label?: string; kind?: LineKind; quest?
 /**
  * What the panel shows. none: no guide addon the app reads is in the game, or (with source) one with no guide open.
  * unread: the guide addon changed and the fields named are not where they were: no guide, rather than a wrong one.
- * guide: the guide, its steps in order.
+ * private: the guide addon keeps its guide to itself until the player types command once (Guidelime without its
+ * debug): only where its arrow points. guide: the guide, its steps in order.
  */
 export type Guide =
   | { kind: 'none'; source?: string; version?: string }
   | { kind: 'unread'; source: string; version?: string; missing: string[] }
+  | { kind: 'private'; source: string; version?: string; command: string; target?: GuideTarget }
   | { kind: 'guide'; source: string; version?: string; id: string; title: string; group?: string; commands: GuideCommand[]; steps: GuideStep[]; current?: number; done: number; target?: GuideTarget; guides: GuideChoice[] }
 
 const record = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
@@ -67,6 +69,14 @@ function line(v: unknown): GuideLine | null {
   }
 }
 
+/** Where the guide addon's arrow points, as "guidelive" tells it. */
+function targetFrom(v: unknown): GuideTarget | undefined {
+  const t = record(v), at = place(t)
+  if (!at) return undefined
+  const label = text(t!.label)
+  return { ...at, ...(label && { label }), ...(KINDS.includes(t!.k as string) && { kind: t!.k as LineKind }), ...(whole(t!.q) && { quest: t!.q }) }
+}
+
 const STATES: Record<string, StepState> = { d: 'done', s: 'skipped', c: 'current', n: 'next', x: 'later' }
 
 /**
@@ -80,6 +90,11 @@ export function guideFrom(sent: unknown, live: unknown, offered: unknown): Guide
   const source = text(g.src), version = text(g.v)
   if (!source) return { kind: 'none' }
   if (Array.isArray(g.unread) && g.unread.length) return { kind: 'unread', source, ...(version && { version }), missing: g.unread.filter((f): f is string => typeof f === 'string') }
+  const command = plain(g.private)
+  if (command) {
+    const target = targetFrom(record(live)?.target)
+    return { kind: 'private', source, ...(version && { version }), command, ...(target && { target }) }
+  }
   const id = text(g.id)
   if (!id || !Array.isArray(g.steps) || g.none) return { kind: 'none', source, ...(version && { version }) }
   const steps: GuideStep[] = []
@@ -108,11 +123,8 @@ export function guideFrom(sent: unknown, live: unknown, offered: unknown): Guide
         if (num(have) !== undefined && num(need) !== undefined) ln.count = [have as number, need as number]
       })
     }
-    const t = record(l.target), at = place(t)
-    if (at) {
-      const label = text(t!.label)
-      out.target = { ...at, ...(label && { label }), ...(KINDS.includes(t!.k as string) && { kind: t!.k as LineKind }), ...(whole(t!.q) && { quest: t!.q }) }
-    }
+    const target = targetFrom(l.target)
+    if (target) out.target = target
   }
   out.done = steps.filter((s) => s.state === 'done' || s.state === 'skipped').length
 
@@ -155,4 +167,16 @@ export function guideAskFrom(asked: unknown): GuideAsk | null {
   if (!g) return null
   if (c === 'goto' || c === 'unskip') return whole(a.n) ? { c, g, n: a.n } : null
   return { c, g }
+}
+
+/**
+ * Where an arrow points with no guide behind it (M14-F6, GuideWaypoint.lua), as the section "waypoint" tells it: TomTom's
+ * arrow, source who put it there (TomTom when it does not say), or the game's own map pin, with no source. Null for none.
+ */
+export function waypointFrom(section: unknown): (GuideTarget & { source?: string }) | null {
+  const w = record(section), at = place(w)
+  if (!at) return null
+  if (w!.pin === true) return at
+  const label = text(w!.label)
+  return { ...at, ...(label && { label }), source: text(w!.from) ?? 'TomTom' }
 }

@@ -123,6 +123,7 @@ export default {
     quests: 'Misiones',
     nearby: 'Alrededores',
     availableHere: 'Disponibles aquí',
+    otherQuests: 'Otros',
     handIn: 'Entregar',
     lessXpAt: 'menos PE en nivel {level}',
     lessXp: 'menos PE',
@@ -173,8 +174,11 @@ export default {
     unreadTitle: '{source} ha cambiado, guía no leída',
     unreadText: 'Esta versión de {source} guarda su guía donde Twinmap no la busca. Síguela en el juego; una actualización de Twinmap la traerá de vuelta aquí.',
     unreadFields: '{source} {version}: no hay {fields}',
+    privateTitle: '{source} se guarda su guía para sí',
+    privateText: 'Escribe {command} una vez en el juego: Twinmap mostrará aquí la guía entera. Hasta entonces, el mapa solo muestra adónde apunta su flecha.',
     mapStep: 'Paso {n}: {title}',
     target: 'Adonde apunta {source}',
+    mapPin: 'Marca de mapa',
   },
 
   journey: {

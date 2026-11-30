@@ -184,6 +184,8 @@ export default {
     nearby: 'Nearby',
     // Under the quests of the log, in the Quests band, folded on its own: the quests to take in the zone the character is in.
     availableHere: 'Available here',
+    // Over the quests of the log that fit in no group (no header in the game's log, no zone in QuestieDB), last, when there are other groups. The game's own word (GS OTHER).
+    otherQuests: 'Other',
     // The word of a row, in its second cell: short.
     handIn: 'Hand in',
     // On hover over the row of a quest whose XP is purple: the level from which it gives less XP (the next or the one after). {level}: a number.
@@ -260,10 +262,17 @@ export default {
     unreadTitle: '{source} changed, guide not read',
     unreadText: 'This version of {source} keeps its guide where Twinmap does not look for it. Follow it in the game; an update of Twinmap brings it back here.',
     unreadFields: '{source} {version}: no {fields}',
+    // The guide addon keeps its guide to itself until the player types a command once (Guidelime without its debug):
+    // a title and a line; the map shows only where its arrow points. {source}: the name of the addon. {command}: what to
+    // type in the game's chat, never translated, shown as code.
+    privateTitle: '{source} keeps its guide to itself',
+    privateText: 'Type {command} in the game once: Twinmap then shows the whole guide here. Until then the map shows only where its arrow points.',
     // On the map, on hover over the disc of a step. {n}: its number. {title}: its title, from the guide addon.
     mapStep: 'Step {n}: {title}',
     // On the map, on hover over where the guide addon's arrow points when no step has a place. {source}: its name.
     target: 'Where {source} points',
+    // On the map, on hover over the game's own map pin, drawn as a guide's target when no guide has one: the game's word.
+    mapPin: 'Map pin',
   },
 
   journey: {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { guideAskFrom, guideFrom, guideMarks } from './guide'
+import { guideAskFrom, guideFrom, guideMarks, waypointFrom } from './guide'
 
 // As the addon sends Polestar's guide (addon/tests/guide.test.js).
 const ID = 'forever/alliance/human/01-elwynn-forest'
@@ -47,6 +47,13 @@ test('no guide addon, no guide open, a guide addon that changed', () => {
   expect(guideFrom({ src: 'Polestar', unread: ['Engine.StepNumber'] }, null, null)).toEqual({ kind: 'unread', source: 'Polestar', missing: ['Engine.StepNumber'] })
 })
 
+test('a guide addon that keeps its guide to itself: the command that shows it, and only where its arrow points', () => {
+  expect(guideFrom({ src: 'Guidelime', v: '6.026', private: '/lime debug true' }, { target: { m: 1429, x: 43.8, y: 65.8 } }, null)).toEqual({
+    kind: 'private', source: 'Guidelime', version: '6.026', command: '/lime debug true', target: { m: 1429, x: 43.8, y: 65.8 },
+  })
+  expect(guideFrom({ src: 'Guidelime', private: '/lime debug true' }, null, null)).toEqual({ kind: 'private', source: 'Guidelime', command: '/lime debug true' })
+})
+
 test('the map shows the current step and the three after it that have a place', () => {
   expect(guideMarks(guideFrom(SENT, LIVE, null))).toEqual([
     { n: 2, title: 'The Defias camp', at: { m: 1429, x: 53, y: 49.15 }, current: true },
@@ -63,4 +70,12 @@ test('a command asked by the window is checked', () => {
   expect(guideAskFrom({ c: 'next' }), 'on no guide').toBeNull()
   expect(guideAskFrom({ c: 'cast', g: ID })).toBeNull()
   expect(guideAskFrom({ c: 'next', g: 'a\nb' })).toBeNull()
+})
+
+test("TomTom's arrow and the game's map pin, as the addon sends them (addon/tests/guide-waypoint.test.js)", () => {
+  expect(waypointFrom({ m: 1429, x: 47.69, y: 41.42, label: 'Sell Junk and Repair', from: 'WoWPro' })).toEqual({ m: 1429, x: 47.69, y: 41.42, label: 'Sell Junk and Repair', source: 'WoWPro' })
+  expect(waypointFrom({ m: 1429, x: 47.19, y: 32.23 })).toEqual({ m: 1429, x: 47.19, y: 32.23, source: 'TomTom' })
+  expect(waypointFrom({ m: 1429, x: 47.49, y: 41.56, pin: true })).toEqual({ m: 1429, x: 47.49, y: 41.56 })
+  expect(waypointFrom([]), 'gone').toBeNull()
+  expect(waypointFrom(undefined)).toBeNull()
 })

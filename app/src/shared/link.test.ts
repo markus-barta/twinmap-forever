@@ -116,7 +116,7 @@ test('the window and the phones get the sections the window reads, and only thos
     for (const [, name] of text.matchAll(/state\.sections\??\.(\w+)/g)) read.add(name!)
   }
   expect([...read].sort()).toEqual([...WINDOW_SECTIONS].sort())
-  expect(WINDOW_SECTIONS).toEqual(['char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time'])
+  expect(WINDOW_SECTIONS).toEqual(['char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time', 'waypoint'])
 
   const all = { pos: { x: 1 }, char: { level: 24 }, sheet: { p: {} }, questie: [], quests: {}, model: {} }
   const told = forWindow(link('open', { sections: all, updatedAt: { pos: 1, char: 2, sheet: 3, questie: 4, quests: 5, model: 6 } }))

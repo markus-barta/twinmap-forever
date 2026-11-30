@@ -5,10 +5,10 @@ ns.VERSION = "1.3.0" -- same as the .toc; a test keeps the two in step
 ns.PROTOCOL = 2 -- the app refuses a strip whose protocol it does not know; 2 since the app tells everything through the fonts, so that an app from before says to update itself
 
 -- For every file: a call to the game that may fail or be missing, and values the game may hide (issecretvalue).
-local function Ok(ok, ...) if ok then return ... end end
+local function Ok(ok, ...) if ok then return ... end return nil end -- one nil, not none: type(Try(f)) holds when f fails
 local function IsSecret(v) return issecretvalue and issecretvalue(v) end
 ns.Ok, ns.IsSecret = Ok, IsSecret
-function ns.Try(f, ...) if f then return Ok(pcall(f, ...)) end end
+function ns.Try(f, ...) if f then return Ok(pcall(f, ...)) end return nil end
 function ns.Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
 function ns.Str(v) if type(v) == "string" and not IsSecret(v) then return v end end
 -- A percent of a map.
