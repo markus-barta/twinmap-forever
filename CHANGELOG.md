@@ -2,6 +2,24 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.3.1 - 2026-11-30
+
+### New
+
+- **Seven more guide addons in the Guide panel.** Besides Polestar, the Guide panel now follows the guide you have open in RestedXP, Dugi Guides, Joana's Guides, Guidelime (with TUGs, Sage and its other packs), Azeroth Pilot Reloaded, WoW-Pro and Forever Pathfinder: every step as the addon numbers it, the one you are on, and where each goes on the map. The buttons each addon takes from outside work from Twinmap too (Back, Skip, Next, Done, the choice of the guide), and only those. With more than one installed, the one with a guide open is followed. For Guidelime, type `/lime debug true` once in the game to see the whole guide; without it Twinmap shows only where its arrow points.
+- **Where your arrow points.** The place TomTom's arrow or the game's map pin points at shows on the map, with the line from your character, also without a guide.
+- **The quest log in Now.** The Quests block lists your quests in groups as the game's log heads them (a zone, a class, a profession), the zone you are in first. Each quest shows its XP at your level, in purple when it is about to drop. Under it, Available here lists the quests to pick up in your zone, the nearest first, with their XP, distance and arrow.
+
+### Changed
+
+- **Objective labels with your progress.** Clicking an objective pin lists, under each quest, its objectives as the game words them, with their count, such as "0/8 Crystalized Scales".
+- **More trainers.** The trainer panel knows 537 trainers, seven more than before (among them two warlock, two shaman and a rogue trainer), and more of what some priest and warrior trainers teach.
+- **A simpler Strip page.** The addon's Strip options keep only the pause and the position. The settings of an old trial are gone, and a choice made with them goes back to the default at login.
+
+### Fixed
+
+- **Blackmaw Hold's entrance.** Its door on the map, and the way that leads there, are where players walk in, in northern Azshara.
+
 ## 1.3.0 - 2026-11-29
 
 ### Changed

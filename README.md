@@ -117,7 +117,8 @@ Bags, bank, gear and statistics of every character you play, with a picture of e
 - **Shopping list.** Add a recipe or an item, and Twinmap says what is missing, where to get it and what it all costs, and shows the vendors on the map or puts them on your route.
 - **In your language.** English, Français, Deutsch, Español (España), Español (Latinoamérica), Русский, 한국어 and 简体中文, the app and the addon, with the names of your game in its own language.
 - **Auction House.** The prices of your character's auction house, every hour: what your bags, bank and gear are worth, how a price moved over a day or a week, and an alert when it crosses your line.
-- **Your quests.** Where to hand in what is done and where to find what is left, for every quest of your log, with the XP and money each one gives. With Questie installed, the ones to take as well. It tells you which quests will soon give less XP, and can hide the ones that already do.
+- **Your quests.** Your quest log in groups as the game heads them, the zone you are in first, with where to hand in what is done and where to find what is left, and the XP and money each quest gives. Available here lists the quests to take around you, the nearest first. With Questie installed, the map shows the ones to take as well. It tells you which quests will soon give less XP, and can hide the ones that already do.
+- **Your guide.** The guide you follow in Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro or Forever Pathfinder, step by step in the Guide panel, with the step you are on and the next ones numbered on the map. The buttons of the guide (Back, Skip, Next, Done) work from Twinmap. Where TomTom's arrow or the game's map pin points shows on the map too.
 - **Zone levels.** Every zone tinted by its levels against your character's, in the game's colours.
 - **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore and herbs, each one a layer you turn on or off. Ore and herbs go by kind too, and can hide what no longer raises your skill.
 - **Caves and mines.** Zoom in on a zone and their galleries show through the ground, before you go in.
@@ -148,12 +149,14 @@ Twinmap never touches the game's memory and never plays for you.
 </details>
 
 <details>
-<summary><b>Optional addons: Questie and Shortest Path Forever</b></summary>
+<summary><b>Optional addons: Questie, Shortest Path Forever, guides and TomTom</b></summary>
 
 None of these is needed. When one is installed, Twinmap shows more.
 
 - [Questie](https://www.curseforge.com/wow/addons/questie): the map shows the same quests Questie shows in the game, with the ones you can take. Without it, the map shows the quests of your log.
 - [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever): the journey on the map is the one it plans and guides in the game, on the floor the game guides you on. Without it, Twinmap plans the same journeys by itself, on the walking grid Shortest Path made.
+- Guide addons (Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro, Forever Pathfinder): the Guide panel shows the guide you have open in one of them, and the map its steps. Without one, there is no Guide panel. Guidelime shows its whole guide only after `/lime debug true` in the game.
+- TomTom: the map shows where its arrow points, also when no guide is open.
 
 ![The map draws back from Lakeshire until the whole journey to Ironforge shows, by gryphon and by tram](https://twinmap.app/media/journey.gif)
 </details>
@@ -176,15 +179,14 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 
 - **Group**: quests you share, pins everyone sees
 - **More on the map**: the places you have explored, rares and treasures
-- **Quests**: your whole quest log, chains, item rewards, and a plan for the session
+- **Quests**: chains, item rewards, and a plan for the session
 - **Character**: experience per hour, reputations, a reminder when your trainer has something new
 - **Alerts**: full bags, broken gear, a disconnected game, and why you died
 - **Tools**: a macro builder, your action bars, a talent calculator, a screenshot gallery
-- **Guides**: leveling guides that turn into routes on the map
 - **Global shortcuts** and a **signed installer**
 </details>
 
-> **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can slow it down or pause it, and the pause button at the top of the app pauses it too.
+> **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
 
 ## Feedback
 
