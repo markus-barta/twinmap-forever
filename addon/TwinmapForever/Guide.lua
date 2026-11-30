@@ -12,9 +12,10 @@
 --   keeps its guide to itself (Guidelime without its debug): only its target is sent }.
 --
 -- Section "guide", whole, when it changes (and every minute: nothing acks it, and it is long):
---   { src, v, id, title, group, cmds = { "next", ... }, steps = { { n, title, note, why, lines = { { k, t, q, d, c } }, at = { m, x, y } } } }
+--   { src, v, id, title, group, cmds = { "next", ... }, steps = { { n, title, note, why, ch, lv, lines = { { k, t, q, d, c } }, at = { m, x, y } } } }
 --   n the number the addon's window shows; k the kind of a line (accept, turnin, kill, collect, use, talk, train, vendor,
---   go, hearth, note); q its quest; d 1 when done at the time; c { have, need }; at where the step goes, map and percent.
+--   go, hearth, note); q its quest; d 1 when done at the time; c { have, need }; at where the step goes, map and percent;
+--   ch the name of the chapter that starts at the step, lv the level the step is for (Forever Pathfinder).
 --   Nothing without a guide addon, { src, v, none = true } with no guide open, { src, v, private = command } when the
 --   addon keeps its guide to itself (then "guidelive" has only the target), { src, v, unread = { ... } } when
 --   the addon no longer has a field the reader uses: the app says so instead of showing a guide that is wrong.

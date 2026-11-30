@@ -20,7 +20,8 @@ interface DungeonDoor {
 export const DUNGEON_DOORS: DungeonDoor[] = [
   { map: 2959, name: 'City of Dalaran', zone: 1416, x: 0.08509, y: 0.59261 },
   { map: 2970, name: 'The Drowned City', zone: 1434, x: 0.21317, y: 0.27817 },
-  { map: 2974, name: 'Blackmaw Hold', zone: 1447, x: 0.386, y: 0.332 },
+  // Where the players walk in (31 times in 26 sessions, 23-29 November 2026, all within a yard): MapUtils 1.9.7 has 38.6 33.2.
+  { map: 2974, name: 'Blackmaw Hold', zone: 1447, x: 0.35, y: 0.234 },
   { map: 2994, name: 'Alcaz Prison', zone: 1445, x: 0.75, y: 0.147 },
   { map: 2998, name: 'Excavation Site: Wetlands', zone: 1437, x: 0.47705, y: 0.56244 },
   { map: 2999, name: 'Ruins of Lordaeron', zone: 1420, x: 0.6336, y: 0.6738 },

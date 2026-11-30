@@ -4,7 +4,7 @@
 // design/guides.md, "Formato comune": the app knows the guide addon only by its name.
 
 /** The guide addons the app reads today, by the names the addon of Twinmap gives them (Guide*.lua). */
-export const READ_FROM = ['Polestar', 'Dugi', 'RestedXP', "Joana's Guides", 'Guidelime'] as const
+export const READ_FROM = ['Polestar', 'Dugi', 'RestedXP', "Joana's Guides", 'Guidelime', 'APR', 'Forever Pathfinder', 'WoW-Pro'] as const
 
 /**
  * The guide addons of M14, by their folder among the game's AddOns: with none of them there the Guide panel is not
@@ -25,7 +25,8 @@ type GuideLine = { kind: LineKind; text: string; quest?: number; done: boolean; 
 /** done and skipped behind, current, next ahead; later: a step that is not for now (a level to reach, a choice not made). */
 type StepState = 'done' | 'skipped' | 'current' | 'next' | 'later'
 
-export type GuideStep = { n: number; title: string; note?: string; why?: string; state: StepState; lines: GuideLine[]; at?: GuidePlace }
+/** chapter: the one the step is in (the addon names it where it starts), level: the one the step is for. */
+export type GuideStep = { n: number; title: string; note?: string; why?: string; chapter?: string; level?: number; state: StepState; lines: GuideLine[]; at?: GuidePlace }
 
 /** The commands an addon may have, in the order of the panel's buttons; goto is a click on a step, guide the choice. */
 const COMMANDS = ['prev', 'skip', 'unskip', 'complete', 'next', 'goto', 'guide'] as const
@@ -98,11 +99,13 @@ export function guideFrom(sent: unknown, live: unknown, offered: unknown): Guide
   const id = text(g.id)
   if (!id || !Array.isArray(g.steps) || g.none) return { kind: 'none', source, ...(version && { version }) }
   const steps: GuideStep[] = []
+  let chapter: string | undefined
   for (const s of g.steps) {
     const r = record(s), title = text(r?.title)
     if (!r || !whole(r.n) || !title) continue
-    const note = text(r.note), why = text(r.why), at = place(r.at)
-    steps.push({ n: r.n, title, ...(note && { note }), ...(why && { why }), state: 'next', lines: (Array.isArray(r.lines) ? r.lines : []).map(line).filter((l): l is GuideLine => l !== null), ...(at && { at }) })
+    const note = text(r.note), why = text(r.why), at = place(r.at), level = num(r.lv)
+    chapter = text(r.ch) ?? chapter
+    steps.push({ n: r.n, title, ...(note && { note }), ...(why && { why }), ...(chapter && { chapter }), ...(level !== undefined && { level }), state: 'next', lines: (Array.isArray(r.lines) ? r.lines : []).map(line).filter((l): l is GuideLine => l !== null), ...(at && { at }) })
   }
   const commands = (Array.isArray(g.cmds) ? g.cmds : []).filter((c): c is GuideCommand => (COMMANDS as readonly unknown[]).includes(c))
   const out: Extract<Guide, { kind: 'guide' }> = { kind: 'guide', source, ...(version && { version }), id, title: text(g.title) ?? id, ...(text(g.group) && { group: text(g.group) }), commands, steps, done: 0, guides: [] }

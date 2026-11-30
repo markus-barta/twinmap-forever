@@ -23,7 +23,8 @@
   const current = $derived(g?.current)
   const buttons = $derived(g ? BUTTONS.filter((c) => g.commands.includes(c)) : [])
   // Two steps done before the current one, then all the rest.
-  const shown = $derived(g ? g.steps.slice(Math.max(0, at - 2)) : [])
+  const from = $derived(Math.max(0, at - 2))
+  const shown = $derived(g ? g.steps.slice(from) : [])
   const groups = $derived.by(() => {
     const out = new Map<string, NonNullable<typeof g>['guides']>()
     for (const c of g?.guides ?? []) out.set(c.group ?? '', [...(out.get(c.group ?? '') ?? []), c])
@@ -101,15 +102,16 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>
   <ol class="steps" bind:this={list}>
-    {#each shown as s (s.n)}
+    {#each shown as s, i (s.n)}
       {@const lines = s.state === 'current' ? s.lines : s.state === 'next' || s.state === 'later' ? s.lines.slice(0, AHEAD_LINES) : []}
       {@const click = clickable(s)}
-      <li class="step {s.state}" class:click={!!click && !waiting}>
+      {#if s.chapter && s.chapter !== g.steps[from + i - 1]?.chapter}<li class="chapter">{s.chapter}</li>{/if}
+      <li class="step {s.state}" class:click={!!click && !waiting} class:leveled={s.level !== undefined}>
         {#if click && !waiting}<button class="hit" title={t('app.guide.goTo')} aria-label="{t('app.guide.goTo')}: {s.title}" onclick={() => command(click, s.n)}></button>{/if}
         <span class="n">{#if s.state === 'done'}<Glyph name="check" size={14} />{:else}{s.n}{/if}</span>
         <div>
           <div class="title">{s.title}{#if s.state === 'skipped'}<small>{t('app.guide.skipped')}</small>{/if}</div>
-          {#if s.note && s.state === 'current'}<div class="note">{s.note}</div>{/if}
+          {#if s.note && (s.state === 'current' || s.level !== undefined)}<div class="note">{s.note}</div>{/if}
           {#if s.why}<div class="note">{s.why}</div>{/if}
         </div>
         {#if lines.length}
@@ -120,6 +122,7 @@
             {#if s.lines.length > lines.length && s.state !== 'current'}<li class="more"><span></span><span>{t('app.guide.more', { count: s.lines.length - lines.length })}</span></li>{/if}
           </ul>
         {/if}
+        {#if s.level !== undefined}<span class="level">{s.level}</span>{/if}
       </li>
     {/each}
   </ol>
@@ -224,6 +227,25 @@
     padding: 6px 0 16px;
     list-style: none;
     scrollbar-width: thin;
+  }
+  /* A chapter's name where it starts, and the level a step is for on its right (guides that have them). */
+  .chapter {
+    padding: 12px 16px 4px;
+    font: 600 13px/17px var(--font);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .level {
+    position: absolute;
+    right: 16px;
+    top: 9px;
+    font: var(--t-small);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+  }
+  .step.leveled {
+    padding-right: 40px;
   }
   .step {
     position: relative;

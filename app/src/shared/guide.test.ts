@@ -79,3 +79,20 @@ test("TomTom's arrow and the game's map pin, as the addon sends them (addon/test
   expect(waypointFrom([]), 'gone').toBeNull()
   expect(waypointFrom(undefined)).toBeNull()
 })
+
+test("chapters and levels, as the addon sends Pathfinder's guide (addon/tests/guide-pathfinder.test.js): a chapter named where it starts", () => {
+  const sent = {
+    src: 'Forever Pathfinder', v: '1.10.26', id: 'human-priest/a10', title: 'Human Priest', cmds: [],
+    steps: [
+      { n: 1, title: 'Trainer: Smite', ch: '1. Northshire Valley', lv: 1 },
+      { n: 2, title: 'Class letter', lv: 1 },
+      { n: 3, title: 'Wand at 5', ch: '2. Goldshire and farms', lv: 5 },
+      { n: 4, title: 'No level' },
+    ],
+  }
+  const guide = guideFrom(sent, { id: 'human-priest/a10', cur: 3, st: 'ddcn' }, null)
+  if (guide?.kind !== 'guide') throw new Error('no guide')
+  expect(guide.steps.map((s) => [s.n, s.chapter, s.level])).toEqual([[1, '1. Northshire Valley', 1], [2, '1. Northshire Valley', 1], [3, '2. Goldshire and farms', 5], [4, '2. Goldshire and farms', undefined]])
+  expect(guide.commands).toEqual([])
+  expect(guide.current).toBe(3)
+})
