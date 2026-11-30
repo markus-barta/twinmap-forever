@@ -37,7 +37,7 @@ import { terrainChunks } from './zone-grid'
 
 export const PARCHMENT_ZOOM = 5
 const MARKER = 'done.json'
-const FORMAT = 2 // 1 had no fills of OpenMap
+const FORMAT = 3 // 1 had no fills of OpenMap; 2 showed a picture of another zone over the ground its own did not reach, as a rectangle
 // The game's tables of the pictures: their styles (size and tiles) and their tiles; those of the pieces.
 const UI_MAP_ART_FILE = 1957202, UI_MAP_ART_STYLE_LAYER_FILE = 1957208, UI_MAP_ART_TILE_FILE = 1957210, WORLD_MAP_OVERLAY_TILE_FILE = 1957212
 
@@ -450,6 +450,25 @@ export async function convertParchment(
     edge = next
   }
   for (let i = 0; i < ground.length; i++) if (ground[i] === -1) ground[i] = PAPER
+  // A zone's ground its picture does not reach over (with the two chunks around, which a pixel's fade takes in) goes to
+  // a neighbour's whose picture does: else, pixel by pixel, another picture showed there, its frame a straight line
+  // with no fade nor shade across it (Redridge, the smallest zone, and its neighbours).
+  const reaches = (layer: number, i: number): boolean => {
+    const x = (i % SIDE) + 0.5, y = Math.floor(i / SIDE) + 0.5
+    return [-2, 2].every((dx) => [-2, 2].every((dy) => covers(layer, (x + dx) / PER_UNIT, (y + dy) / PER_UNIT)))
+  }
+  const zoneLayer = (layer: number): boolean => layer >= 2 && layer < zones.length + 2 && !around.has(layer)
+  let short = [...ground.keys()].filter((i) => zoneLayer(ground[i]!) && !reaches(ground[i]!, i))
+  for (let moved = true; moved; ) {
+    moved = false
+    short = short.filter((i) => {
+      const by = neighbours(i).map((j) => ground[j]!).find((l) => l !== ground[i] && zoneLayer(l) && reaches(l, i))
+      if (by === undefined) return true
+      ground[i] = by
+      moved = true
+      return false
+    })
+  }
 
   // Along each border: how far each chunk is from it (in chunks, up to BAND) and the layer across.
   const far = new Uint8Array(SIDE * SIDE).fill(BAND), across = new Int16Array(SIDE * SIDE).fill(-1)

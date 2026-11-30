@@ -57,14 +57,17 @@ const place = /^-?\d{1,6}(\.\d{1,2})?$/
 /** What a sample may say, and nothing else: a name not here is refused. */
 /**
  * The dungeons and raids a sample may be of: the maps of app/src/shared/dungeon-pins.ts and new-dungeon-pins.ts (a
- * test keeps them in step) and the raids of the old world. A dungeon the game adds is refused until it is here.
+ * test keeps them in step), the raids of the old world, and the two raids of Forever, Hyjal Summit (2981) and The
+ * Barrow Deeps (3052). A dungeon the game adds is refused until it is here.
  */
-export const MAPS = new Set([33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 309, 329, 349, 389, 409, 429, 469, 509, 531, 533, 2959, 2970, 2974, 2994, 2998, 2999, 3001, 3039, 3065])
-/** How many of each kind one address may have taken in a day: a few runs of a hundred samples, a session an hour, a report every half hour. */
+export const MAPS = new Set([33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 309, 329, 349, 389, 409, 429, 469, 509, 531, 533, 2959, 2970, 2974, 2981, 2994, 2998, 2999, 3001, 3039, 3052, 3065])
+/** How many of each kind one address may have taken in a day: a few runs of a hundred samples, a session an hour, a report every half hour. The rules may give another number for the samples (address). */
 export const BY_ADDRESS = { minimap: 300, log: 50, errors: 100 } as const
+/** The most the rules may ask for in a day, whatever they say: a slip of the hand must not fill the bucket. */
+export const MOST_A_DAY = 20_000
 const FIELDS: Record<string, RegExp> = {
   run: /^[0-9a-f]{16}$/, // drawn anew at each dungeon entered
-  n: /^\d{1,2}$/, // its number in the run: a run holds a hundred
+  n: /^[12]?\d{1,2}$/, // its number in the run, 0 to 299: a run holds a hundred, and the rest is room for a longer one
   map: /^\d{1,5}$/,
   zoom: /^[0-5]$/,
   app: /^\d{1,3}\.\d{1,3}\.\d{1,3}$/,
@@ -92,17 +95,25 @@ interface Counts {
 
 /**
  * What is switched off without publishing the worker again, in the file rules of the bucket:
- *   { "off": ["minimap"], "maps": [36], "app": "0.14.0" }
+ *   { "off": ["minimap"], "maps": [36], "app": "0.14.0", "daily": 9000, "each": { "249": 1500 }, "address": 900 }
  * off: the kinds of data not taken, "minimap", "log" or "errors" ("*" for all of them); maps: the dungeons not taken, their samples and the bosses and rares of the log alike; app: the
- * oldest version of the app still taken. No file, or a part left out, switches nothing off. A file
- * or a part that cannot be read switches that part off for everyone: a slip of the hand while
- * closing must not leave it open. Read again once a minute at the most (FRESH): a change holds within a minute.
+ * oldest version of the app still taken. And the samples of the minimap taken in a day, in place of the worker's own
+ * numbers: daily from everyone (DAILY), each from one dungeon, as many with a place found and as many without
+ * (MAP_DAILY; a dungeon not named keeps the worker's), address from one address (BY_ADDRESS). No file, or a part
+ * left out, switches nothing off and changes no number. A file or a part that cannot be read switches that part off
+ * for everyone, and a number that is not a whole number from 0 up takes none: a slip of the hand while closing must
+ * not leave it open. Read again once a minute at the most (FRESH): a change holds within a minute.
  */
 interface Rules {
   off?: unknown
   maps?: unknown
   app?: unknown
+  daily?: unknown
+  each?: unknown
+  address?: unknown
 }
+/** A number of the day the rules give in place of the worker's own: none given, the worker's; not a whole number from 0 up, none taken. */
+const ruled = (given: unknown, own: number): number => (given === undefined ? own : Number.isInteger(given) && (given as number) >= 0 ? Math.min(given as number, MOST_A_DAY) : 0)
 type Kind = 'minimap' | 'log' | 'errors'
 
 /** How long the rules, and the count of the day /want answers from, are taken as they were last read. */
@@ -214,8 +225,9 @@ const wantedErrors = (counts: Counts, env: Env): number => Math.max(0, Number(en
 /** How many more sessions of the log are taken today. */
 const wantedLogs = (counts: Counts, env: Env): number => Math.max(0, Number(env.LOG_DAILY) - counts.logs) || 0
 /** How many more samples of a dungeon are taken today, of each kind. */
-function wanted(counts: Counts, env: Env, map: string): { found: number; failed: number } {
-  const room = Number(env.DAILY) - counts.all, each = Number(env.MAP_DAILY), [found, failed] = counts.maps[map] ?? [0, 0]
+function wanted(counts: Counts, env: Env, rules: Rules, map: string): { found: number; failed: number } {
+  const named = rules.each === undefined ? undefined : typeof rules.each === 'object' && rules.each !== null && !Array.isArray(rules.each) ? (rules.each as Record<string, unknown>)[map] : null
+  const room = ruled(rules.daily, Number(env.DAILY)) - counts.all, each = ruled(named, Number(env.MAP_DAILY)), [found, failed] = counts.maps[map] ?? [0, 0]
   const left = (taken: number): number => Math.max(0, Math.min(room, each - taken)) || 0
   return { found: left(found), failed: left(failed) }
 }
@@ -235,7 +247,7 @@ export function sampleFor(said: URLSearchParams, bytes: Uint8Array): { key: stri
   const sizes = new DataView(bytes.buffer, bytes.byteOffset), width = sizes.getUint32(16), height = sizes.getUint32(20)
   if (width !== height || width < 32 || width > 1024) return { error: 'not a minimap' }
   if (!MAPS.has(Number(fields.map))) return { error: 'not a dungeon' }
-  return { key: `${fields.run}/${fields.n!.padStart(2, '0')}.png`, fields }
+  return { key: `${fields.run}/${fields.n!.padStart(2, '0')}.png`, fields } // three figures past 99
 }
 
 const SAID = ['app', 'build', 'locale'] as const // what the app says of the game a session comes from
@@ -346,11 +358,12 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   if (bytes.length > LARGEST_SAMPLE) return answer(413, 'too large')
   const kept = sampleFor(new URL(request.url).searchParams, bytes)
   if ('error' in kept) return answer(400, kept.error)
-  if (fromAddress(env, address, 'minimap') >= BY_ADDRESS.minimap) return refuse(env, 'address', 429)
+  const rules = await rulesOf(env)
+  if (fromAddress(env, address, 'minimap') >= ruled(rules.address, BY_ADDRESS.minimap)) return refuse(env, 'address', 429)
   // ponytail: read, then write: two samples at the same instant count as one, so a day may take a
   // few over DAILY. A Durable Object counts exactly, if that ever matters.
   const day = today(), counts = await countsOf(env, day), map = kept.fields.map!, app = kept.fields.app!, kind = lost(kept.fields) ? 1 : 0
-  const why = ruledOut(await rulesOf(env), 'minimap', map, app) ?? (wanted(counts, env, map)[kind ? 'failed' : 'found'] > 0 ? null : 'enough')
+  const why = ruledOut(rules, 'minimap', map, app) ?? (wanted(counts, env, rules, map)[kind ? 'failed' : 'found'] > 0 ? null : 'enough')
   // The app asks before it sends, so a refusal here is rare: an app that did not ask, or a rule changed meanwhile.
   if (why) return refuse(env, why)
   return keep(env, day, counts, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, (counts) => {
@@ -442,7 +455,7 @@ async function want(request: Request, env: Env, address: string): Promise<Respon
   if (!FIELDS.app!.test(app)) return answer(400, 'not an app')
   const rules = await rulesOf(env), counts = await countsOf(env, today(), false)
   return Response.json({
-    ...(map !== null && MAPS.has(Number(map)) && !ruledOut(rules, 'minimap', map, app) ? { minimap: wanted(counts, env, map) } : {}),
+    ...(map !== null && MAPS.has(Number(map)) && !ruledOut(rules, 'minimap', map, app) ? { minimap: wanted(counts, env, rules, map) } : {}),
     ...(!ruledOut(rules, 'log', null, app) ? { log: { sessions: wantedLogs(counts, env) } } : {}),
     ...(!ruledOut(rules, 'errors', null, app) ? { errors: { reports: wantedErrors(counts, env) } } : {}),
   })

@@ -29,7 +29,7 @@ import { makeProps, propsMade } from './props'
 import { makeStands, standsMade } from './stands'
 import { EncryptedFileError } from './client-files'
 import { convertInteriors, dungeonWorldFile, ENCOUNTERS_FILE, finishedInteriors, INTERIORS_FILE, MAP_FILE, mapEntries, placedIn, ROOM_PICTURES_FILE, roomPictures } from './interiors'
-import { sentKeys } from './keys'
+import { KEYS_FILE, keysUsed, sentKeys } from './keys'
 import { convertHeights, heightsDone } from './heights'
 import { CAVES_FILE, makeCaves, makeUnder } from './caves'
 import { navFrom } from '../shared/nav-data'
@@ -47,8 +47,6 @@ import { convertWorld, dropOtherBuilds, finished, ICONS_FOLDER, MAPS_FILE, PLACE
 // openmap: OpenMap's fills for the parchment, shipped beside the walking grid (scripts/import-openmap.js).
 const { gameFolder, base, nav, openmap } = workerData as { gameFolder: string; base: string; nav: string; openmap?: string }
 const tell = (status: TilesStatus): void => parentPort?.postMessage(status)
-/** In the folder of the build: the game's numbers of the keys the map was made with. */
-const KEYS_FILE = 'keys.json'
 /** In the folder of the build: the language of the game the names were read in (its textLocale). */
 const LOCALE_FILE = 'locale.txt'
 // The game's tables of the dungeons as its finder names them, of the skills, and of the spells (their rank, as Journeyman).
@@ -105,14 +103,7 @@ try {
   // comes from the tables with locked rows, and the insides, are made again. The pictures already
   // kept stay.
   // ponytail: any new key does it, also one that locks no map. Look at which tables name the key if that ever costs.
-  const keys = sentKeys(gameFolder), keysFile = join(folder, KEYS_FILE)
-  let usedKeys: number[] = []
-  try {
-    const listed: unknown = JSON.parse(readFileSync(keysFile, 'utf8'))
-    if (Array.isArray(listed)) usedKeys = listed.filter((k): k is number => typeof k === 'number')
-  } catch {
-    // No list: a map made before the app opened anything, or none yet.
-  }
+  const keys = sentKeys(gameFolder), keysFile = join(folder, KEYS_FILE), usedKeys = keysUsed(folder)
   if ([...keys.keys()].some((k) => !usedKeys.includes(k))) for (const made of [PLACES_FILE, TRAVEL_FILE, INTERIORS_FILE, LIGHT_FILE]) rmSync(join(folder, made), { force: true })
   // The names of zones, places, flights, dungeons, bosses, items, categories and spells are read in the game's language,
   // English where a file has none in it: all made again when the player changes it. A folder that says none was made in English.

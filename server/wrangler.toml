@@ -16,8 +16,8 @@ enabled = true
 
 [vars]
 INBOX = "catubba/twinmap-inbox"
-DAILY = "3000" # samples taken in a day from everyone (a sample is 51 KB on average, 200 KB at the most); 0 takes none
-MAP_DAILY = "100" # of them, from one dungeon: this many where the place was found, and as many where it was not
+DAILY = "3000" # samples taken in a day from everyone (a sample is 51 KB on average, 200 KB at the most); 0 takes none. The rules of the bucket may give another number (daily)
+MAP_DAILY = "100" # of them, from one dungeon: this many where the place was found, and as many where it was not. The rules may give another for a dungeon (each)
 LOG_DAILY = "1000" # sessions of the addon's log taken in a day from everyone (a session is 200 KB at the most, a few hundred bytes as a rule); 0 takes none
 ERRORS_DAILY = "2000" # reports of the app's health taken in a day from everyone (a few kilobytes each, one every half hour at most from an app); 0 takes none
 

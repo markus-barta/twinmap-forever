@@ -155,6 +155,8 @@ export interface Inside {
 /** What the last look at the minimap came to, for whoever has to find out why the arrow is not there: written with the measures of the link. */
 export interface InsideReport {
   dungeon: number
+  /** True in a raid: a run of one holds more samples (samples.ts). */
+  raid?: boolean
   /** Pictures of the dungeon the app has: one a level and one of the open ground; none when the converter kept nothing of it. */
   pictures: number
   /** Why no place is told, when none is: the addon tells no minimap, it turns with the character, its zoom is not one known, no pictures, or none is like it enough. */
@@ -262,7 +264,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       if (!floors.length && made?.id === dungeon && !made.floors) return (report = null), null
       const widths = widthsOf(mini)
       const far = pos.inst.far
-      const said = { dungeon, pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far && [far.x, far.y, far.z, far.r].every(Number.isFinite) ? { far: { x: far.x, y: far.y, z: far.z, r: far.r } } : {}) }
+      const said = { dungeon, ...(pos?.inst?.kind === 'raid' ? { raid: true } : {}), pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far && [far.x, far.y, far.z, far.r].every(Number.isFinite) ? { far: { x: far.x, y: far.y, z: far.z, r: far.r } } : {}) }
       if (!floors.length) return (report = { ...said, why: 'no rooms' }), null
       const known = last && now - last.at <= KEPT ? last : null
       if (!known && now - searchedAt < LOST_FOR) return null

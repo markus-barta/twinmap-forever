@@ -92,10 +92,16 @@ test('the place the addon found from the flight masters goes with the sample, fo
   for (const sample of run.samples) expect(sampleFor(new URLSearchParams({ run: run.id, app: '0.20.0', build: '1.60.1.70959', locale: 'enUS', ...sample.fields }), sample.png)).toHaveProperty('key')
 })
 
-test('a run holds a hundred samples at most', () => {
+test('a run holds a hundred samples at most, three hundred in a raid', () => {
   const samples = startSamples(() => true)
   for (let i = 0; i < 150; i++) samples.take(lost, box(), own, i * 10_000)
   expect(samples.take(null, null, own, 2e6)!.samples).toHaveLength(100)
+  // Three hundred in a raid, half of them at the most where the place was found; the server takes the last number.
+  for (let i = 0; i < 200; i++) samples.take({ ...found(i * 40), raid: true }, box(), own, i * 10_000)
+  for (let i = 0; i < 200; i++) samples.take({ ...lost, raid: true }, box(), own, 2e6 + i * 10_000)
+  const raid = samples.take(null, null, own, 5e6)!.samples
+  expect([raid.length, raid.filter((sample) => sample.fields.score).length, raid.at(-1)!.fields.n]).toEqual([300, 150, '299'])
+  expect(sampleFor(new URLSearchParams({ run: '0123456789abcdef', app: '1.3.2', build: '1.60.1.71139', locale: 'enUS', ...raid.at(-1)!.fields }), raid.at(-1)!.png)).toHaveProperty('key')
   // Standing lost, the same picture again and again is kept once.
   const still = box()
   for (let i = 0; i < 5; i++) samples.take(lost, still, own, i * 10_000)

@@ -10,8 +10,9 @@ import type { InsideReport } from './minimap'
 import { encodePng } from './png'
 
 const SAMPLES_TO = 'https://api.twinmap.app/sample'
-const MOST = 100 // samples of a run: the server numbers them 0 to 99
+const MOST = 100 // samples of a run
 const MOST_FOUND = 50 // of them, where the place was found: the rest of the room is for where it was not
+const IN_A_RAID = 3 // times as many in a run of a raid, longer and wider than a dungeon: the server numbers the samples of a run 0 to 299
 const LARGEST = 200_000 // bytes of a picture the server takes
 // A room is wanted once in a run, however long the run: on the recorded runs (49 minutes each) that is 40 samples in
 // The Hall of Thanes and 26 in Deadmines, where one every five minutes gave 52 and 45, and one every half minute 129 and 115.
@@ -74,8 +75,9 @@ export function startSamples(on: () => boolean): { take: (report: InsideReport |
         const place = report.place, far = report.far, failed = !place || place.score < SURE
         run ??= { id: randomBytes(8).toString('hex'), dungeon: report.dungeon, samples: [], rooms: new Map(), failedAt: -Infinity, found: 0, times: [] }
         const room = place ? `${report.picture} ${Math.floor(place.u / ROOM)} ${Math.floor(place.v / ROOM)}` : ''
-        const due = failed ? now - run.failedAt >= FAILED_EVERY : run.found < MOST_FOUND && now - (run.rooms.get(room) ?? -Infinity) >= ROOM_EVERY
-        const png = due && run.samples.length < MOST && own() ? roundPng(seen) : null
+        const times = report.raid ? IN_A_RAID : 1
+        const due = failed ? now - run.failedAt >= FAILED_EVERY : run.found < MOST_FOUND * times && now - (run.rooms.get(room) ?? -Infinity) >= ROOM_EVERY
+        const png = due && run.samples.length < MOST * times && own() ? roundPng(seen) : null
         // Standing lost, the minimap stays as it is: the same picture is not kept twice in a row.
         if (png && !run.samples.at(-1)?.png.equals(png)) {
           if (failed) run.failedAt = now

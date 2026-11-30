@@ -24,6 +24,7 @@ import { placeWindow, WINDOW, ZOOMS, zoomStep } from '../shared/window'
 import { captureAllowed, findGameWindow, loadCapture, onCaptureProblem, programOf, requestCapture, stopCapture } from './capture'
 import { readHdr } from './hdr'
 import { gameFolderFrom, gameInstallPaths, gameLocale, installedBuild } from './client-files'
+import { gameWrittenAt, mapBehind } from './keys'
 import { homeAddress, LAN_PORT, startLan, type Lan, type Served } from './lan'
 import { startLink } from './link'
 import { startBosses } from './bosses'
@@ -58,6 +59,7 @@ const captureReady = loadCapture().catch((error) => `capture: ${describe(error)}
 const SHOW_EVERY = 50 // ms between updates of the window: a position must be there well before the arrow needs it (BEHIND in glide.ts)
 const LOG_EVERY = 5000 // ms between writes of the measures
 const SHOW_AFTER = 3000 // ms after which the window shows itself even if its page has not said it is drawn
+const GAME_SETTLED = 3000 // ms a file the game wrote is left alone before it is read: the game may still be writing it
 
 const BLANK = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64') // a see-through picture of one pixel
 
@@ -473,7 +475,10 @@ function createWindow(): void {
   )
   let walks = startWalks(gameFolder)
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
+  // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
+  let gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
   const readGame = (): void => {
+    gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
     tiles.stop()
     tiles = startTiles(gameFolder)
     quests.stop()
@@ -1063,6 +1068,21 @@ function createWindow(): void {
     record.note('optional addons', `Questie ${setup.questie ? 'yes' : 'no'}, Shortest Path ${setup.shortestPath ? 'yes' : 'no'}`)
     record.note('map', made.state === 'converting' ? 'being built' : tilesLine(made))
     record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' ? `${heard.word}: ${heard.line}` : heard.word)
+    // The game changed under an open app: the server sent it a key (it reaches the game's cache when the game closes), or
+    // it was brought to another build. What reads the game's files starts again, the map is made again where it has to be,
+    // and the window loads it anew when it is ready. Another build only once the game is heard again: until then its
+    // files may still be coming.
+    if (gameFolder && made.state === 'ready') {
+      const written = gameWrittenAt(gameFolder)
+      if (written !== gameReadAt && Date.now() - written > GAME_SETTLED) {
+        const behind = mapBehind(gameFolder, made.folder)
+        if (!behind) gameReadAt = written
+        else if (behind === 'key' || heard.kind === 'connected' || heard.kind === 'combat') {
+          record.say(`map: made again, the game has a new ${behind}`)
+          readGame()
+        }
+      }
+    }
     // What the game says it has of the sends: a slot gone with no send beside it is a read that went wrong.
     const inbox = inboxFrom(link.snapshot().state.sections.inbox)
     if (inbox) record.note('game has', `send ${inbox.seq}, ${inbox.left} slots left${inbox.off ? `, ${inbox.off}` : ''}`)

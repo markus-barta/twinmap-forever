@@ -1,7 +1,7 @@
 // node --test server/src/index.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import worker, { BY_ADDRESS, fenced, forget, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, MAPS, type Env } from './index.ts'
+import worker, { BY_ADDRESS, fenced, forget, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, MAPS, MOST_A_DAY, type Env } from './index.ts'
 import { DUNGEON_PINS } from '../../app/src/shared/dungeon-pins.ts'
 import { NEW_DUNGEON_PINS } from '../../app/src/shared/new-dungeon-pins.ts'
 
@@ -136,7 +136,7 @@ test('what is not a sample is refused, and nothing is kept', async () => {
     [sample(SAID, png(238, 238, LARGEST_SAMPLE + 1)), 413],
     [sample(short), 400],
     [sample({ ...SAID, name: 'Someone' }), 400],
-    [sample({ ...SAID, n: '100' }), 400],
+    [sample({ ...SAID, n: '300' }), 400],
     [sample({ ...SAID, run: '../../count/x' }), 400],
     [sample({ ...SAID, u: '1', v: '2' }), 400],
     [sample({ ...SAID, u: '1', v: '2', score: '7' }), 400],
@@ -222,6 +222,50 @@ test('the rules in the bucket switch a kind off, leave a dungeon out and ask for
   assert.equal(await taken({ ...SAID, n: '9', app: '1.2.0' }), 503)
   assert.equal((await send(logOf(), e)).response.status, 201)
   assert.equal((count(samples) as { refused: Record<string, number> }).refused.enough, 1)
+})
+
+test("the rules give the numbers of the day in place of the worker's own: from everyone, from a dungeon, from an address", async () => {
+  const samples = bucket(), e = { ...env(true, samples, '2'), DAILY: '100' }
+  const rules = (value: string, of = samples): void => (of.kept.set('rules', { value }), forget(of))
+  // A dungeon named takes its own number; one not named keeps the worker's.
+  rules('{"each":{"36":7}}')
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 7, failed: 7 } })
+  assert.deepEqual(await mini(want('48', e)), { minimap: { found: 2, failed: 2 } })
+  rules('{"each":{}}')
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 2, failed: 2 } })
+  // The number of everyone caps it, and may go past the worker's own; neither past the most a day may hold.
+  rules('{"each":{"36":500},"daily":300}')
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 300, failed: 300 } })
+  rules(`{"each":{"36":${MOST_A_DAY * 2}},"daily":${MOST_A_DAY * 2}}`)
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: MOST_A_DAY, failed: MOST_A_DAY } })
+  // What is not a whole number from 0 up takes none, asked or sent.
+  for (const wrong of ['{"daily":"300"}', '{"daily":-1}', '{"daily":1.5}', '{"each":[36]}', '{"each":7}', '{"each":{"36":"7"}}', '{"each":{"36":null}}', '{"daily":0}', '{"each":{"36":0}}']) {
+    rules(wrong)
+    assert.deepEqual(await mini(want('36', e)), { minimap: { found: 0, failed: 0 } }, wrong)
+    assert.equal((await send(sample(), e)).response.status, 503, wrong)
+  }
+  // The two raids of Forever are taken, and a run may number its samples up to 299.
+  rules('{"each":{"2981":3,"3052":3}}')
+  for (const map of ['2981', '3052']) {
+    assert.deepEqual(await mini(want(map, e)), { minimap: { found: 3, failed: 3 } })
+    assert.equal((await send(sample({ ...SAID, map, n: '299' }), e)).response.status, 201)
+    assert.equal((await send(sample({ ...SAID, map, n: '300' }), e)).response.status, 400)
+  }
+  assert.ok(samples.kept.has(`${today}/0123456789abcdef/299.png`))
+  // From one address: the number of the rules, more or less than the worker's own; one that cannot be read takes none.
+  const others = bucket(), all = { ...env(true, others, '10000'), DAILY: '10000' }
+  const from = (address: string, n: number): Request => {
+    const request = sample({ ...SAID, run: n.toString(16).padStart(16, '0') })
+    request.headers.set('cf-connecting-ip', address)
+    return request
+  }
+  rules('{"address":2}', others)
+  assert.deepEqual([(await send(from('192.0.2.1', 0), all)).response.status, (await send(from('192.0.2.1', 1), all)).response.status, (await send(from('192.0.2.1', 2), all)).response.status], [201, 201, 429])
+  assert.equal((await send(from('192.0.2.2', 3), all)).response.status, 201)
+  rules(`{"address":${BY_ADDRESS.minimap + 1}}`, others)
+  assert.equal((await send(from('192.0.2.1', 4), all)).response.status, 201)
+  rules('{"address":"many"}', others)
+  assert.equal((await send(from('192.0.2.3', 5), all)).response.status, 429)
 })
 
 test('what is kept is listed and given to who has the secret, and to nobody else', async () => {
