@@ -2,6 +2,18 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.4.0 - 2026-11-30
+
+### Changed
+
+- **The map follows the game while Twinmap is open.** When the server unlocks a raid or a dungeon for you, or the game moves to a new build, Twinmap makes its map again by itself, with no restart. A key the server sends during a session reaches the game's files when the game closes: close the game and open it again, Twinmap can stay open.
+- **Flight routes start off.** The net of flight routes no longer covers the whole continent from the first run: Filters > World > Flight routes starts unticked, and if you have Twinmap already it is unticked once. Tick it again and it stays on. The flight masters and the flights of a journey are shown as before.
+- **More minimap pictures from raids.** With Help improve Twinmap on, a run of a raid sends up to 300 pictures of the minimap instead of 100, so Twinmap learns to find you in the raids that open on 9 December. A run of a dungeon stays at 100.
+
+### Fixed
+
+- **Zone borders on the World map look.** On the 2D map drawn as World map, zones such as Redridge Mountains, Burning Steppes, Dun Morogh, Silithus, Un'Goro Crater and Azshara no longer show a rectangle of another tone over their neighbours. The map is painted again at the next start.
+
 ## 1.3.1 - 2026-11-30
 
 ### New
