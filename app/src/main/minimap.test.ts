@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Piece } from '../shared/inside'
 import { viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
-import { mosaicOfGround, mosaicOfPieces, startInside } from './minimap'
+import { locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
 
 test('outside dungeons and raids the screen is never read', () => {
   const inside = startInside(() => 'C:\nowhere')
@@ -261,4 +261,68 @@ test('after losing the place, the level it was on is the first looked through', 
   expect(inside.look(pos, () => noise, 7000)).not.toBeNull() // the place of a moment ago is still shown
   expect(inside.look(pos, () => shown(levels[0]!, 1380, 2340), 9500)).toMatchObject({ level: 0 })
   expect(inside.report()!.report.lostFor).toBe(0)
+})
+
+test('a place less like the minimap is taken once every picture is looked through and none puts it elsewhere', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  // A quarter of the minimap covered, and no place known: found at the width of under a roof, but not like enough to be taken from that look alone.
+  const box = covered(shown(only, 1300, 2300), 0.25)
+  expect(inside.look(pos, () => box, 3000)).toBeNull()
+  // At the width of the open nothing is like it. With that every look is made: the next one at the first width takes the place.
+  expect(inside.look(pos, () => box, 6000)).toBeNull()
+  const found = inside.look(pos, () => box, 9000)!
+  expect(Math.hypot(found.u - 1300, found.v - 2300)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.place!.score).toBeLessThan(0.75)
+})
+
+test('a place less like the minimap is not taken while another picture puts it elsewhere as well', () => {
+  // Two levels with the same rooms a hundred yards apart: the minimap is as like the one as the other.
+  const lower = twoLevels()[0]!, grey = new Float32Array(lower.grey.length)
+  for (let y = 100; y < lower.height; y++) for (let x = 100; x < lower.width; x++) grey[y * lower.width + x] = lower.grey[(y - 100) * lower.width + x - 100]!
+  const inside = startInside(() => 'anywhere', () => [lower, { ...lower, grey, level: 1 }])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  const box = covered(shown(lower, 1300, 2300), 0.25)
+  for (let now = 3000; now <= 30000; now += 3000) expect(inside.look(pos, () => box, now)).toBeNull()
+  expect(inside.report()!.report.why).toBe('not sure')
+  expect(Math.max(...inside.report()!.report.scores!.map((s) => s ?? 0))).toBeGreaterThan(0.65)
+})
+
+// A level with a long room in its middle ("0.1") and the rest of it another room ("0.2"), and the minimap as the game
+// draws it from the long room when it leaves the other out.
+function roomAlone(): { level: Mosaic; minimap: (u: number, v: number) => Box } {
+  const level: Mosaic = { ...twoLevels()[0]!, level: undefined, rooms: ['0.1', '0.2'] }
+  const inRoom = (x: number, y: number): boolean => x >= 240 && x < 360 && y >= 285 && y < 315
+  level.owner = Uint16Array.from({ length: level.width * level.height }, (_, i) => (level.grey[i]! ? (inRoom(i % level.width, Math.floor(i / level.width)) ? 1 : 2) : 0))
+  const alone = { ...level, grey: level.grey.map((g, i) => (level.owner![i] === 1 ? g : 0)) }
+  return { level, minimap: (u, v) => shown(alone, u, v) }
+}
+
+test('a room the game draws alone is found on a picture of its own, and followed there', () => {
+  const { level, minimap } = roomAlone(), pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  // With the level as it is, rooms and all: the minimap is too unlike it where the character is, at every look.
+  const without = startInside(() => 'anywhere', () => [level], {})
+  for (let now = 3000; now <= 15000; now += 3000) expect(without.look(pos, () => minimap(1300, 2300), now)).toBeNull()
+  // With the table saying the long room is drawn without the other: found, and like its own picture.
+  const inside = startInside(() => 'anywhere', () => [level], { 36: { '0.1': '0.2' } })
+  let found = inside.look(pos, () => minimap(1300, 2300), 3000)
+  for (let now = 6000; !found && now <= 15000; now += 3000) found = inside.look(pos, () => minimap(1300, 2300), now)
+  expect(Math.hypot(found!.u - 1300, found!.v - 2300)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.place!.score).toBeGreaterThan(0.8)
+  expect(inside.report()!.report.scores![0]).toBeLessThan(0.65)
+  // A few yards on, half a second later: still there.
+  const next = inside.look(pos, () => minimap(1304, 2301), 15600)!
+  expect(Math.hypot(next.u - 1304, next.v - 2301)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.why).toBeUndefined()
+})
+
+test('a place on the picture of a room drawn alone counts only inside that room', () => {
+  const { level, minimap } = roomAlone(), alone = roomsAlone(level, { '0.1': '0.2' })
+  expect(alone).toHaveLength(1)
+  expect(locateAlone(level, alone, minimap(1300, 2300), 0, 300)!.score).toBeGreaterThan(0.8)
+  // The minimap of the level with every room, from a place in the other room: nothing of the long room's picture is it.
+  expect(locateAlone(level, alone, shown(level, 1150, 2150), 0, 300)).toBeNull()
+  // A room the picture does not have, or no table: no rooms drawn alone.
+  expect(roomsAlone(level, { '0.9': '0.2' })).toHaveLength(0)
+  expect(roomsAlone(level, undefined)).toHaveLength(0)
 })

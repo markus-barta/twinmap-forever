@@ -10,6 +10,11 @@
 -- hidden while it runs and what was tracked is given back after. It stops for the rest of the
 -- dungeon when the player tracks something else, and for the rest of the session when the game hides
 -- the distance, a call fails, or too few flight masters answer.
+--
+-- Another addon may find the place the same way: MapUtils and the other addons of D4KiR share one
+-- locator (the global D4_InstancePos, read in MapUtils 1.9.14; nothing of it is copied here). Two
+-- addons super-tracking in turn spoil each other's distances, so while theirs runs ours does not, and
+-- ours starts again when theirs ends.
 local _, ns = ...
 
 local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
@@ -35,7 +40,15 @@ local last = {}
 local fix, foundAt, misses, vx, vy = nil, 0, 0, 0, 0
 local tries = 0
 local saved
+local owed -- what the player tracked before, still to give back: the other locator took over while ours ran
 local solveAt = 0
+
+-- The other locator is at work.
+local function Theirs()
+  local reg = D4_InstancePos
+  local pos = type(reg) == "table" and reg.pos
+  return type(pos) == "table" and pos.active == true
+end
 
 -- 3x3 by Cramer's rule: m row by row, b the right side.
 local function Solve3(m, b)
@@ -150,6 +163,13 @@ local function Hide(hidden)
   if SuperTrackedFrame then Try(SuperTrackedFrame.SetAlpha, SuperTrackedFrame, hidden and 0 or 1) end
 end
 
+-- What the player tracked before is tracked again.
+local function GiveBack(what)
+  if what.kind and what.id then Try(C_SuperTrack.SetSuperTrackedMapPin, what.kind, what.id) end
+  if what.waypoint then Try(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+  if what.quest and what.quest ~= 0 then Try(C_SuperTrack.SetSuperTrackedQuestID, what.quest) end
+end
+
 -- chosen: the player chose what to track meanwhile, and that stays as it is.
 local function Stop(chosen)
   if not running then return end
@@ -159,13 +179,32 @@ local function Stop(chosen)
     return Hide(false)
   end
   Try(C_SuperTrack.ClearSuperTrackedMapPin)
-  if saved then
-    if saved.kind and saved.id then Try(C_SuperTrack.SetSuperTrackedMapPin, saved.kind, saved.id) end
-    if saved.waypoint then Try(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-    if saved.quest and saved.quest ~= 0 then Try(C_SuperTrack.SetSuperTrackedQuestID, saved.quest) end
-  end
+  if saved then GiveBack(saved) end
   saved = nil
   Hide(false)
+end
+
+-- The other locator started while ours ran: the pin is its own now and is left as it is. It took our
+-- flight master for what the player tracked, and gives that back when it ends: what the player
+-- really tracked is owed until then (Settle).
+local function HandOver()
+  running, fix, node = false, nil, nil
+  owed, saved = saved, nil
+  Hide(false)
+end
+
+-- The other locator ended. A flight master of ours left tracked is the one it gave back in the
+-- player's place, and nothing tracked is what it leaves when it saved nothing: what is owed is
+-- tracked again. Anything else is the player's choice meanwhile, and stays.
+local function Settle()
+  local kind, id = Try(C_SuperTrack.GetSuperTrackedMapPin)
+  local stray = false
+  for _, n in ipairs(kind == PIN and ns.FLIGHT_MASTERS or {}) do stray = stray or n[1] == id end
+  local quest = Num(Try(C_SuperTrack.GetSuperTrackedQuestID))
+  local nothing = kind == nil and not (quest and quest ~= 0) and Try(C_SuperTrack.IsSuperTrackingUserWaypoint) ~= true
+  if stray then Try(C_SuperTrack.ClearSuperTrackedMapPin) end
+  if stray or nothing then GiveBack(owed) end
+  owed = nil
 end
 
 local function Switch(now)
@@ -277,15 +316,22 @@ local function Solve(now)
   fix, foundAt, misses = { x = x, y = y, z = z, r = miss }, now, 0
 end
 
+-- Waypoint UI redraws its waypoint at every change of what is super-tracked: switched a few times a
+-- second, the game's tooltip closed as soon as it opened (a player's report, Waypoint UI 1.7). With it
+-- loaded the locator does not run.
+local function WaypointUI()
+  return C_AddOns and Try(C_AddOns.IsAddOnLoaded, "WaypointUI") == true
+end
+
 local function Wanted()
-  if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS then return false end
+  if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
   if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetDistance) then return false end
   local _, kind, map = ns.Instance()
   if kind ~= "party" and kind ~= "raid" then
     yielded = nil
     return false
   end
-  return map ~= yielded and Num((Try(UnitPosition, "player"))) == nil
+  return map ~= yielded and not Theirs() and Num((Try(UnitPosition, "player"))) == nil
 end
 
 local function Start(now)
@@ -303,8 +349,11 @@ frame:SetScript("OnUpdate", function(_, elapsed)
   sinceLook = sinceLook + elapsed
   if sinceLook < 1 and not running then return end -- the game is asked nothing between two looks
   local now = GetTime()
+  -- Looked at every frame while ours runs: a pin of theirs must not be read as the player's choice.
+  if running and Theirs() then HandOver() end
   if sinceLook >= 1 then
     sinceLook = 0
+    if owed and not Theirs() then Settle() end
     local wanted = Wanted()
     if wanted and not running then Start(now) elseif running and not wanted then Stop() end
   end

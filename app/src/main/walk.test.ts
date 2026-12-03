@@ -94,11 +94,11 @@ test('a folder with no Shortest Path Forever in it gives no grid', () => {
   expect(readAddonNav(join(__dirname, 'nowhere'), 0)).toBeNull()
 })
 
-test('the grid shipped is the one of Shortest Path Forever 1.48.1, and says so from the head of its files', () => {
+test('the grid shipped is the one of Shortest Path Forever 1.51.5, and says so from the head of its files', () => {
   expect(shipped.format).toBe(4)
-  expect(shipped.from).toBe('Shortest Path Forever 1.48.1')
+  expect(shipped.from).toBe('Shortest Path Forever 1.51.5')
   const grid = gridOf(join(__dirname, '..', '..', 'resources', 'nav'))
-  expect(grid).toContain('"from":"Shortest Path Forever 1.48.1"')
+  expect(grid).toContain('"from":"Shortest Path Forever 1.51.5"')
   expect(grid).toContain(shipped.source[1]!) // the bake: another bake of the same version is another grid
   expect(grid).not.toContain('"packed"')
   expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n')

@@ -5,6 +5,9 @@
 // Map 0.30.2 by Tarolg, MIT License, Copyright (c) 2026 Tarolg.
 // The names of the dungeons, their split in wings (part) and what to show (bounds) are One for All's.
 // Both notices are in THIRD-PARTY-LICENSES.
+// Five bosses do not stand where One for All has them, but in the middle of the places where the players who
+// share data killed them (MOVED in design/interiors/ofa-pins.js): Roogug, Ramstein the Gorger, Stonespine,
+// Pusillin, with the east side of his wing's bounds, and Magmatus.
 //
 // The places are in the map's own yards, as the rooms in interiors.json: u east and v south from
 // the top left of the square of 64 x 64 blocks.
@@ -93,7 +96,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
     bounds: [14913.9, 14709.1, 15809.3, 15250.5],
     entrance: [15522.4, 15124.4],
     bosses: [
-      ['Roogug', 15485.1, 14923.7],
+      ['Roogug', 15322.6, 14988.3],
       ['Aggem Thorncurse', 15603.1, 14984.4],
       ['Death Speaker Jargba', 15655.4, 14920.2],
       ['Overlord Ramtusk', 15426.6, 14863.5],
@@ -331,10 +334,10 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Nerub\'enkan', 20595.5, 13211.7],
       ['Maleki the Pallid', 20714.4, 13030.9],
       ['Magistrate Barthilas', 20685.8, 13403.4],
-      ['Ramstein the Gorger', 20414.4, 13033.8],
+      ['Ramstein the Gorger', 20489.8, 13049.1],
       ['Baron Rivendare', 20403, 13030.8],
       ['Skul', 20553.5, 13463.1],
-      ['Stonespine', 20681.6, 13224.8],
+      ['Stonespine', 20674.6, 13272.8],
     ],
   },
   {
@@ -368,12 +371,12 @@ export const DUNGEON_PINS: DungeonPins[] = [
   {
     name: 'Dire Maul: East',
     map: 429,
-    bounds: [17204.6, 16731.8, 17574.7, 17161.6],
+    bounds: [17204.6, 16731.8, 17822, 17161.6],
     bosses: [
       ['Zevrim Thornhoof', 17514.7, 17101.6],
       ['Hydrospawn', 17505.1, 17062.1],
       ['Lethtendris', 17507.8, 17072.1],
-      ['Pusillin', 17264.6, 16980.5],
+      ['Pusillin', 17762, 17052.3],
       ['Alzzin the Wildshaper', 17493.9, 16791.8],
     ],
   },
@@ -451,7 +454,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
     entrance: [17066.1, 17173],
     bosses: [
       ['Faldrim Anvilmar', 17068, 16986],
-      ['Magmatus', 17174, 16904.4],
+      ['Magmatus', 17246.9, 16919.5],
       ['Plunder', 17069.7, 16907.3],
       ['Durgen Dirgehammer', 17071.4, 16740.8],
     ],

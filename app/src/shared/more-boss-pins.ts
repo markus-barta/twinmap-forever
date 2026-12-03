@@ -7,7 +7,6 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [289, 'Kirtonos the Herald', 16973.0, 16741.5], // the Brazier of the Herald, where he is summoned (gameobject 175564)
   [289, 'Ras Frostwhisper', 16925.4, 17091.8], // spawn
   [289, 'Darkmaster Gandling', 17072.1, 16885.9], // where the instance script summons him (scholomance.h)
-  [329, 'Timmy the Cruel', 20254.3, 13452.0], // where the script summons him (stratholme.h)
   [329, 'Malor the Zealous', 20193.5, 13445.6], // spawn
   [230, 'Ribbly Screwspigot', 17234.4, 16188.2], // spawn
   [109, 'Weaver', 17017.6, 17562.8], // 16 kills
@@ -20,4 +19,6 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [2959, 'Atrexis the Grave Knight', 16745.9, 16845.8], // 30 kills
   [329, 'Ezra Grimm', 20366.3, 13584.6], // 7 kills
   [329, 'Black Guard Swordsmith', 20752.1, 13243.8], // 3 kills
+  [329, 'Timmy the Cruel', 20253.2, 13407.5], // 21 kills, in the square: the script summons him at its south gate
+  [289, 'Kormok', 16928.0, 17083.3], // 3 kills
 ]

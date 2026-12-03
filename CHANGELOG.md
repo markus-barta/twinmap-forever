@@ -2,6 +2,18 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.4.1 - 2026-12-02
+
+### Changed
+
+- **Your arrow in dungeons, in more places.** When Twinmap has no place for you inside a dungeon, it finds one in more cases: also where the minimap is less like its map, as long as nothing puts you elsewhere. From some rooms the game draws only that room on the minimap, and there the arrow was often missing: the courtyard of Shadowfang Keep, rooms of Scarlet Monastery, Blackrock Spire and Dire Maul. Twinmap now knows those rooms. In small dungeons it looks again up to twice a second instead of every two seconds.
+- **Walks on foot in the cities.** Without Shortest Path Forever installed, paths on foot follow the grid of its version 1.51.5: in Stormwind and Orgrimmar they no longer take shortcuts the ground does not allow, climb cliffs or cut between floors, and the exits of caves are found.
+
+### Fixed
+
+- **Boss pins where the fights are.** Roogug in Razorfen Kraul, Ramstein the Gorger, Timmy the Cruel and Stonespine in Stratholme, Pusillin in Dire Maul and Magmatus in The Hall of Thanes stand where players kill them. Kormok has a pin in Scholomance.
+- **Dungeons with MapUtils.** With Help improve Twinmap on and MapUtils installed, the two addons no longer take the tracked pin from each other: what you tracked before the dungeon is tracked again when you leave it.
+
 ## 1.4.0 - 2026-11-30
 
 ### Changed

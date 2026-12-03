@@ -82,7 +82,7 @@ export const OUTDOOR_YARDS = [466.67, 400, 333.33, 266.67, 200, 133.33]
 
 const KEEP = 0.8 // of the radius: the rim has buttons over it
 const ARROW = 0.1 // of the radius, around the middle: the arrow of the character and the dots of the party
-export const SURE = 0.75 // a likeness under this is not a place: the arrow goes, it does not guess
+export const SURE = 0.75 // a place this like the minimap is sure; under it, it is taken only a step from the last one, or with nothing like it elsewhere (main/minimap.ts)
 const STEPS = [6, 2, 1] // yards a pixel, from the look at the whole dungeon to the last yard
 const NEAR = 12 // yards around the last place where the next is looked for: more than a second of running
 export const LIT = 40 // of 255: a pixel of the minimap lighter than this shows something; its background under a roof is black

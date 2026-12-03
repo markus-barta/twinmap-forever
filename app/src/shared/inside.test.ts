@@ -104,7 +104,7 @@ test('the bosses the pins lacked are marked killed by the name the game gives th
   expect(fights(289, 'Kirtonos').has(nameOfBoss('Kirtonos the Herald'))).toBe(true)
   expect(fights(289, 'Ras Frostwhisperer').has(nameOfBoss('Ras Frostwhisper'))).toBe(true)
   // Those placed by the players' kills, by the number of their fight, in every language.
-  for (const [map, id] of [[109, 3587], [109, 3588], [129, 2781], [230, 230], [230, 2791], [2959, 3301], [2959, 3310], [2959, 3311], [329, 2797], [329, 2795]]) {
+  for (const [map, id] of [[109, 3587], [109, 3588], [129, 2781], [230, 230], [230, 2791], [2959, 3301], [2959, 3310], [2959, 3311], [329, 2797], [329, 2795], [329, 474], [289, 3055]]) {
     const pin = MORE_BOSS_PINS.find(([m, name]) => m === map && killedIn({ map, list: [], ids: [id] }, map).has(nameOfBoss(name)))
     expect(pin, `fight ${id}`).toBeDefined()
   }

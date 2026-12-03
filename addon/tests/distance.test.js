@@ -58,6 +58,15 @@ test('with the programme off, nothing is pinned and no place is told', () => {
   assert.equal(addon.lua('return PINNED == nil and SuperTrackedFrame.alpha == 1'), 'true');
 });
 
+test('with Waypoint UI loaded, nothing is pinned and no place is told', () => {
+  const addon = world(true);
+  addon.lua('local was = C_AddOns.IsAddOnLoaded; C_AddOns.IsAddOnLoaded = function(name) return name == "WaypointUI" or was(name) end');
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(addon.lua('return PINNED == nil and QUEST == 123 and SuperTrackedFrame.alpha == 1'), 'true');
+});
+
 test('where the game tells the place itself, the flight masters are not asked', () => {
   const addon = world(true);
   enter(addon);
@@ -80,6 +89,58 @@ test('the player tracking something else stops it for the rest of the dungeon', 
   addon.run(10);
   assert.ok(positions(addon).slice(after).every((p) => !p.inst?.far), 'no place told after');
   assert.equal(addon.lua('return QUEST'), '456');
+});
+
+// The locator of MapUtils, as ours sees it: the global its addons share, the pin it hops, and at its start and its
+// end what it does with what it finds tracked (kept and given back, unless it is a flight master it used itself).
+const theirsStarts = (addon) => addon.lua('THEIRS_KEPT = PINNED; D4_InstancePos = { pos = { active = true } }; C_SuperTrack.SetSuperTrackedMapPin(2, 999)');
+const theirsEnds = (addon) => addon.lua('D4_InstancePos.pos.active = false; PINNED = THEIRS_KEPT');
+
+test('the locator of another addon starting while ours runs gets the pin, and ours starts again when it ends', () => {
+  const addon = world(true);
+  addon.lua('PINNED = { 1, 77 }'); // a pin of the map the player tracks
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
+
+  theirsStarts(addon);
+  const after = positions(addon).length;
+  addon.lua('GAME.far.x = GAME.far.x + 30');
+  addon.run(10);
+  assert.equal(addon.lua('return PINNED[1] .. " " .. PINNED[2]'), '2 999', 'its pin is left alone');
+  assert.ok(positions(addon).slice(after).every((p) => !p.inst?.far), 'no place told meanwhile');
+
+  // It ends inside the dungeon, giving back our flight master as if the player had tracked it: ours runs again.
+  theirsEnds(addon);
+  addon.run(12);
+  assert.ok(off(lastFar(addon), addon) < 0.2, 'a place is told again');
+
+  // Out of the dungeon the player's own pin is back, not a flight master.
+  addon.lua('GAME.instance, GAME.north, GAME.west = nil, -8913, 554; GAME.zone, GAME.sub, GAME.map, GAME.x, GAME.y = "Stormwind City", "", 1453, 0.5, 0.5');
+  addon.fire('PLAYER_ENTERING_WORLD');
+  addon.run(2);
+  assert.equal(addon.lua('return PINNED[1] .. " " .. PINNED[2] .. " " .. QUEST .. " " .. SuperTrackedFrame.alpha'), '1 77 123 1');
+});
+
+test('the other locator ending with the dungeon leaves what the player tracked, and one already running keeps ours off', () => {
+  const addon = world(true);
+  addon.lua('PINNED = { 1, 77 }');
+  enter(addon);
+  addon.run(12);
+  theirsStarts(addon);
+  addon.run(3);
+  addon.lua('GAME.instance, GAME.north, GAME.west = nil, -8913, 554; GAME.zone, GAME.sub, GAME.map, GAME.x, GAME.y = "Stormwind City", "", 1453, 0.5, 0.5');
+  theirsEnds(addon);
+  addon.fire('PLAYER_ENTERING_WORLD');
+  addon.run(2);
+  assert.equal(addon.lua('return PINNED[1] .. " " .. PINNED[2] .. " " .. SuperTrackedFrame.alpha'), '1 77 1');
+
+  // In the next dungeon theirs is at work before ours looks: nothing of ours is pinned.
+  addon.lua('PINNED = nil; D4_InstancePos.pos.active = true');
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(addon.lua('return PINNED == nil and SuperTrackedFrame.alpha == 1'), 'true');
 });
 
 test('a distance the game hides stops it, with the pin given back', () => {
