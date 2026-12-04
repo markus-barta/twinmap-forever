@@ -49,6 +49,7 @@ export default {
       zones: '지명',
       relief: '지형',
       levels: '지역 레벨',
+      unexplored: '미탐험 지역',
       caves: '동굴',
       dungeons: '던전',
       routes: '비행 경로',

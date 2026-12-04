@@ -31,6 +31,9 @@ export const COLOURS = {
   // yellow paper, on the minimap's ground it takes #d2642d.
   levels: { red: '#d2642d', orange: '#ff8040', yellow: '#ffd100', green: '#40bf40', grey: '#808080' },
   levelsRedOnParchment: '#d24b4b',
+  // What the character shown has not explored, on both looks of the map (Map.svelte): shaded blue as MapUtils shades it on the
+  // game's own map (its tint of start, 0.6, 0.6 and 1 in reveal.lua), chosen by the player on its picture.
+  unexplored: '#9999ff',
   legs: { flight: '#33ff59', boat: '#00bfff', zeppelin: '#ff591a', tram: '#ff8000', lift: '#ff8000' } as Record<string, string>,
 } as const
 

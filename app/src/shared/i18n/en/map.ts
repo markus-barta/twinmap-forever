@@ -64,6 +64,8 @@ export default {
       relief: 'Relief',
       // Each zone tinted by its levels against the character's, in the game's colours of difficulty (red, orange, yellow, green, grey).
       levels: 'Zone levels',
+      // The parts of each zone the character shown has not explored yet, shaded blue on the map as the game's addons shade them.
+      unexplored: 'Unexplored areas',
       caves: 'Caves',
       // The doors of the dungeons on the world map.
       dungeons: 'Dungeons',

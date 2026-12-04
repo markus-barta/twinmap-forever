@@ -11,11 +11,15 @@
 // over its own ground, the fills too.
 // Across a border the two pictures fade into each other over a chunk or two, and along it each is shaded towards the
 // middle of the two, so zones painted in other tones meet without a step. A city is its own map on its own ground, and
-// where that map does not reach, the zone around it. Every explorable piece is painted, as if all were explored.
+// where that map does not reach, the zone around it. Every explorable piece is painted, as if all were explored, and
+// for each piece is kept how much of each pixel it paints: the map shades those a character has not explored.
 //
 // Kept: <continent folder>/parchment/<zoom>/<column>/<row>.png, zoom 0 to 5 (5 is the detail of the zones' pictures,
 // about 4 yards a pixel; the map enlarges it above), and 6 and 7 over the cities, whose maps are drawn about a yard a
-// pixel.
+// pixel. The pieces in parchment/pieces.json,
+// { [zone's map]: { "x:y": [left, top, width, height] } } in pixels of zoom 5, each with parchment/pieces/<map>-<x>-<y>.png,
+// a black picture of that size whose alpha is how much of each pixel the piece paints. x and y: where the piece sits on its zone's
+// picture, as the character sheet tells the pieces explored (Sheet.lua).
 //
 // The game's files are read here; the tiles are painted and kept on a few threads of their own (parchment-worker.ts),
 // which share what painting takes instead of copying it.
@@ -37,7 +41,7 @@ import { terrainChunks } from './zone-grid'
 
 export const PARCHMENT_ZOOM = 5
 const MARKER = 'done.json'
-const FORMAT = 3 // 1 had no fills of OpenMap; 2 showed a picture of another zone over the ground its own did not reach, as a rectangle
+const FORMAT = 4 // 3 had no pieces; 1 had no fills of OpenMap; 2 showed a picture of another zone over the ground its own did not reach, as a rectangle
 // The game's tables of the pictures: their styles (size and tiles) and their tiles; those of the pieces.
 const UI_MAP_ART_FILE = 1957202, UI_MAP_ART_STYLE_LAYER_FILE = 1957208, UI_MAP_ART_TILE_FILE = 1957210, WORLD_MAP_OVERLAY_TILE_FILE = 1957212
 
@@ -339,16 +343,23 @@ export async function convertParchment(
     for (const t of tiles) put(t.file, t.x, t.y, t.cutout)
     return { width, height, rgb }
   }
-  // A map's whole picture: its tiles, and every piece over them.
-  const pictureOf = (mapId: number): Picture | undefined => {
+  // A map's picture: its size, the size of its tiles, and its pieces (WorldMapOverlay: 2 and 3 their size, 4 and 5 where
+  // they sit).
+  const artOf = (mapId: number) => {
     const artId = xArt.rows.find((r) => r.parent === mapId)?.int(1)
     const art = arts.rows.find((r) => r.id === artId)
     const style = art && styles.rows.find((r) => r.parent === art.int(2) && r.int(0) === 0)
     if (!art || !style) return undefined
-    const tw = style.int(3), th = style.int(4)
-    return drawn(style.int(1), style.int(2), [
-      ...artTiles.rows.filter((r) => r.parent === artId).map((t) => ({ file: t.int(3), x: t.int(1) * tw, y: t.int(0) * th, cutout: false })),
-      ...overlays.rows.filter((r) => r.int(1) === artId).flatMap((o) => overlayTiles.rows.filter((r) => r.parent === o.id).map((t) => ({ file: t.int(3), x: o.int(4) + t.int(1) * tw, y: o.int(5) + t.int(0) * th, cutout: true }))),
+    return { id: art.id, width: style.int(1), height: style.int(2), tw: style.int(3), th: style.int(4), pieces: overlays.rows.filter((r) => r.int(1) === art.id) }
+  }
+  // A map's whole picture: its tiles, and every piece over them.
+  const pictureOf = (mapId: number): Picture | undefined => {
+    const art = artOf(mapId)
+    if (!art) return undefined
+    const { tw, th } = art
+    return drawn(art.width, art.height, [
+      ...artTiles.rows.filter((r) => r.parent === art.id).map((t) => ({ file: t.int(3), x: t.int(1) * tw, y: t.int(0) * th, cutout: false })),
+      ...art.pieces.flatMap((o) => overlayTiles.rows.filter((r) => r.parent === o.id).map((t) => ({ file: t.int(3), x: o.int(4) + t.int(1) * tw, y: o.int(5) + t.int(0) * th, cutout: true }))),
     ])
   }
   const layerOf = (m: GameMap): Layer => {
@@ -555,6 +566,58 @@ export async function convertParchment(
     const x = i % SIDE, y = Math.floor(i / SIDE)
     calm[i] = x >= 2 && y >= 2 && x < SIDE - 2 && y < SIDE - 2 && far[i] === BAND && [-2, -1, 0, 1, 2].every((d) => far[i + d * SIDE - 2] === BAND && far[i + d * SIDE + 2] === BAND && far[i - 2 * SIDE + d] === BAND && far[i + 2 * SIDE + d] === BAND) ? 1 : 0
   }
+  // How much of each pixel of zoom 5 each piece paints: its picture's alpha, times how much of the pixel is its zone's
+  // ground, weighed as detail() weighs the chunks around a pixel. A parchment of before is made again from nothing; one
+  // cut short goes on.
+  if (existsSync(joinPath(folder, MARKER))) rmSync(folder, { recursive: true, force: true })
+  const pieces: Record<string, Record<string, number[]>> = {}
+  {
+    const scale = 2 ** PARCHMENT_ZOOM
+    const share = (layer: number, u: number, v: number): number => {
+      const fx = u * PER_UNIT - 0.5, fy = v * PER_UNIT - 0.5, cx = Math.floor(fx), cy = Math.floor(fy)
+      let mine = 0, all = 0
+      for (let gy = Math.max(0, cy - 1); gy <= cy + 2 && gy < SIDE; gy++) {
+        const wy = Math.max(0, 1 - Math.abs(fy - gy) / 2)
+        for (let gx = Math.max(0, cx - 1); gx <= cx + 2 && gx < SIDE; gx++) {
+          const w = Math.max(0, 1 - Math.abs(fx - gx) / 2) * wy
+          all += w
+          if (ground[gy * SIDE + gx] === layer) mine += w
+        }
+      }
+      return all ? mine / all : 0
+    }
+    zones.forEach((m, n) => {
+      const layer = n + 2, l = layers[layer]!, art = artOf(m.id)
+      if (!art) return
+      const per = (l.br.x - l.tl.x) / art.width, perY = (l.br.y - l.tl.y) / art.height // units a pixel of the picture
+      for (const o of art.pieces) {
+        const ow = o.int(2), oh = o.int(3), ox = o.int(4), oy = o.int(5), alpha = new Uint8Array(ow * oh)
+        for (const t of overlayTiles.rows.filter((r) => r.parent === o.id)) {
+          const f = read(t.int(3))
+          if (!f) continue
+          const c = decodeBlpCutout(f), left = t.int(1) * art.tw, top = t.int(0) * art.th
+          for (let y = 0; y < c.height && top + y < oh; y++) for (let x = 0; x < c.width && left + x < ow; x++) alpha[(top + y) * ow + left + x] = c.rgba[(y * c.width + x) * 4 + 3]!
+        }
+        const x0 = Math.floor((l.tl.x + ox * per) * scale), y0 = Math.floor((l.tl.y + oy * perY) * scale)
+        const w = Math.ceil((l.tl.x + (ox + ow) * per) * scale) - x0, h = Math.ceil((l.tl.y + (oy + oh) * perY) * scale) - y0
+        const mask = new Uint8Array(w * h * 4) // black, the alpha what the piece paints
+        let any = false
+        for (let y = 0; y < h; y++) {
+          const v = (y0 + y + 0.5) / scale, py = Math.round((v - l.tl.y) / perY - 0.5) - oy
+          if (py < 0 || py >= oh) continue
+          for (let x = 0; x < w; x++) {
+            const u = (x0 + x + 0.5) / scale, px = Math.round((u - l.tl.x) / per - 0.5) - ox
+            const a = px >= 0 && px < ow ? alpha[py * ow + px]! : 0
+            if (a && (mask[(y * w + x) * 4 + 3] = Math.round(a * share(layer, u, v)))) any = true
+          }
+        }
+        if (!any) continue
+        ;(pieces[m.id] ??= {})[`${ox}:${oy}`] = [x0, y0, w, h]
+        keep(joinPath(folder, 'pieces', `${m.id}-${ox}-${oy}.png`), () => encodePng(mask, w, h, 4))
+      }
+    })
+  }
+
   // Tiles only where some chunk is not of the one colour of the open sea; the rest, and the parts of a tile below with
   // nothing under them, that colour, which the map shows around the tiles too.
   const chunksPerTile = TILE / (2 ** PARCHMENT_ZOOM / PER_UNIT)
@@ -586,7 +649,6 @@ export async function convertParchment(
       if (rgb) made++
       return rgb
     }
-    if (existsSync(joinPath(folder, MARKER))) rmSync(folder, { recursive: true, force: true })
     await tile(0, 0, 0)
     // Over the cities, closer zooms: every tile that holds some of a city's ground.
     const closer: Record<number, number[][]> = {}
@@ -598,6 +660,7 @@ export async function convertParchment(
     }
     await Promise.all(kept)
     mkdirSync(folder, { recursive: true })
+    writeFileSync(joinPath(folder, 'pieces.json'), JSON.stringify(pieces))
     writeFileSync(joinPath(folder, MARKER), JSON.stringify({ tiles: made, format: FORMAT, sea: [...sea].map(Math.round), closer }))
     return made
   } finally {

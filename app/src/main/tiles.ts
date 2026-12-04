@@ -73,6 +73,9 @@ export function servedFile(base: string, path: string): string | null {
   // The ground of the 3D view (heights.ts): a continent's, or a dungeon's that has one (dungeons.ts).
   const levels = /^\/([a-z]+|i\d{1,5})\/levels\/(\d)\/(\d{1,2})\/(\d{1,2})\.bin$/.exec(path)
   if (levels) return joinPath(base, levels[1]!, 'levels', levels[2]!, levels[3]!, `${levels[4]}.bin`)
+  // The pieces of the game's map a character may have explored (parchment.ts): a continent's list, a piece's picture.
+  const piece = /^\/([a-z]+)\/parchment\/pieces(?:\.json|\/(\d{1,5}-\d{1,4}-\d{1,4})\.png)$/.exec(path)
+  if (piece) return piece[2] ? joinPath(base, piece[1]!, 'parchment', 'pieces', `${piece[2]}.png`) : joinPath(base, piece[1]!, 'parchment', 'pieces.json')
   // The zone of each chunk of a continent (zone-grid.ts).
   const zones = /^\/([a-z]+)\/zones\.bin$/.exec(path)
   if (zones) return joinPath(base, zones[1]!, 'zones.bin')

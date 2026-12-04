@@ -527,3 +527,25 @@ test('the tooltips of items no longer carried leave the saved sheet once the app
   const kept = addon.lua('local out = {} for key in pairs(TwinmapForeverSheet.tips) do out[#out + 1] = key end table.sort(out) return table.concat(out, " ")');
   assert.equal(kept, 'item:6948 spell:709');
 });
+
+test('the explored pieces of each zone go out with the sheet; one explored later comes at once, and a login that tells them late is waited for', () => {
+  const addon = enterWorld(`${WORLD}; GAME.explored = { [1429] = { { 458, 208 }, { 12, 300, true }, { 100, 40 } }, [1436] = { { 7, 9 } } }`);
+  addon.run(10);
+  assert.deepEqual(sheets(addon).at(-1).p.explored, { 1429: ['100:40', '458:208'], 1436: ['7:9'] }, 'a piece shown only under the mouse went out, or a zone with nothing explored');
+  const first = sheets(addon).at(-1);
+  appHolds(addon, first.code, first.rev);
+
+  addon.lua('table.insert(GAME.explored[1436], { 300, 1 })');
+  addon.fire('MAP_EXPLORATION_UPDATED');
+  addon.run(3);
+  const later = sheets(addon).at(-1);
+  assert.deepEqual(later.p, { explored: { 1429: ['100:40', '458:208'], 1436: ['300:1', '7:9'] } });
+
+  // At login the game tells nothing yet: the pieces come with a read a little later, with no word from the game.
+  const late = enterWorld();
+  late.run(10);
+  assert.equal(sheets(late).at(-1).p.explored, undefined);
+  late.lua('GAME.explored = { [1411] = { { 5, 5 } } }');
+  late.run(31);
+  assert.deepEqual(sheets(late).at(-1).p.explored, { 1411: ['5:5'] });
+});

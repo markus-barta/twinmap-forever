@@ -39,6 +39,7 @@ export const LAYER_GROUPS = [
       { id: 'zones', built: true },
       { id: 'relief', built: true },
       { id: 'levels', built: true, off: true }, // off until the player ticks it
+      { id: 'unexplored', built: true },
       { id: 'caves', built: true },
       { id: 'dungeons', built: true },
       { id: 'routes', built: true, off: true }, // off until the player ticks it: a net of lines over the whole continent

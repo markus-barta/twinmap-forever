@@ -45,6 +45,7 @@ export default {
       zones: 'Названия мест',
       relief: 'Рельеф',
       levels: 'Уровни зон',
+      unexplored: 'Неисследованные области',
       caves: 'Пещеры',
       dungeons: 'Подземелья',
       routes: 'Маршруты полетов',

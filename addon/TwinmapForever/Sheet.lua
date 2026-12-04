@@ -38,6 +38,9 @@
 --   travel  { bind, stone, fast } bind: where the hearthstone is bound, as GetBindLocation names it; stone: missing with
 --           no hearthstone in the bags, else the second of the server (GetServerTime) it is ready at, 0 when ready;
 --           fast: true when the character has the ability of the faster flights
+--   explored { [zone's map] = { "x:y", ... } } the pieces of each zone's map the character has explored, as the game's map
+--           lights them: where each sits on the zone's picture (offsetX and offsetY of GetExploredMapTextures, which are
+--           columns 4 and 5 of the client's WorldMapOverlay). A zone with nothing explored is left out
 local _, ns = ...
 
 -- The containers by the game's own numbers, as Bagnon takes them. On Forever (in the game, 17
@@ -589,6 +592,42 @@ local function Travel()
   return out
 end
 
+-- The explored pieces of every zone of Azeroth's map (947), keyed as MapUtils keys them (reveal.lua): by their place
+-- alone. Pieces shown only under the mouse are left out. Read again when the game says the exploring changed, and every
+-- EXPLORE_AGAIN seconds: at login the game tells it late (OpenMap, design map-look.md). A read that finds nothing at all
+-- is one made too early, and keeps what was read before.
+local EXPLORE_AGAIN, AZEROTH, ZONE = 30, 947, 3
+local zones, exploredOut, exploredAt = nil, nil, 0
+
+local function Explored(now)
+  if now < exploredAt or not (C_Map and C_MapExplorationInfo) then return exploredOut end
+  exploredAt = now + EXPLORE_AGAIN
+  if not zones then
+    local list = Try(C_Map.GetMapChildrenInfo, AZEROTH, ZONE, true)
+    if type(list) ~= "table" then return exploredOut end
+    zones = {}
+    for _, m in ipairs(list) do
+      if type(m) == "table" and Num(m.mapID) then zones[#zones + 1] = m.mapID end
+    end
+  end
+  local out, any = {}, false
+  for _, map in ipairs(zones) do
+    local here = {}
+    local textures = Try(C_MapExplorationInfo.GetExploredMapTextures, map) -- nil where nothing is explored
+    for _, t in ipairs(type(textures) == "table" and textures or {}) do
+      if type(t) == "table" and Num(t.offsetX) and Num(t.offsetY) and t.isShownByMouseOver ~= true then
+        here[#here + 1] = string.format("%d:%d", t.offsetX, t.offsetY)
+      end
+    end
+    if #here > 0 then
+      table.sort(here)
+      out[tostring(map)], any = here, true
+    end
+  end
+  if any then exploredOut = out end
+  return exploredOut
+end
+
 local bankOpen = false
 
 -- The pieces as the game tells them now. The bank only while it is open: the game tells it no other time.
@@ -612,6 +651,7 @@ local function Read(s)
   pieces.trainers = Trainers(s)
   pieces.flights = Flights(s)
   pieces.travel = Travel()
+  pieces.explored = Explored(now)
   return pieces
 end
 
@@ -792,7 +832,7 @@ frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("UNIT_SPELLCAST_SENT")
 frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRAIT_CONFIG_UPDATED",
-  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED" }) do
+  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED", "MAP_EXPLORATION_UPDATED" }) do
   pcall(frame.RegisterEvent, frame, event) -- one the game does not have is left out
 end
 -- A trainer's window is read on its own clock, not the strip's: paused, the strip takes no sheet, and
@@ -812,6 +852,8 @@ frame:SetScript("OnEvent", function(_, event, recipe, ...)
   if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
     -- The player's casts only: SENT says (unit, target, cast, spell), SUCCEEDED (unit, cast, spell).
     if recipe == "player" and Num(select(event == "UNIT_SPELLCAST_SENT" and 3 or 2, ...)) == BEAST_TRAINING then beastAt = GetTime() end
+  elseif event == "MAP_EXPLORATION_UPDATED" then
+    exploredAt = 0
   elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
     bankOpen = event == "BANKFRAME_OPENED"
   elseif event == "TAXIMAP_OPENED" or event == "TAXIMAP_CLOSED" or event == "TAXI_NODE_STATUS_CHANGED" then

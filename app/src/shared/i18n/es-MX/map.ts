@@ -44,6 +44,7 @@ export default {
       zones: 'Nombres de lugares',
       relief: 'Relieve',
       levels: 'Nivel de las zonas',
+      unexplored: 'Zonas sin explorar',
       caves: 'Cuevas',
       dungeons: 'Calabozos',
       routes: 'Rutas de vuelo',

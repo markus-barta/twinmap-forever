@@ -168,7 +168,10 @@ test('the window is given only the files the converter writes', () => {
   expect(servedFile(base, '/rooms/211409.dxt')).toBe(join(base, 'rooms', '211409.dxt'))
   expect(servedFile(base, '/i36/blocks/33/31.dxt')).toBe(join(base, 'i36', 'blocks', '33', '31.dxt'))
   expect(servedFile(base, '/i2959/3/4/4.png')).toBe(join(base, 'i2959', '3', '4', '4.png'))
-  for (const path of ['/azeroth/done.json', '/../secret.png', '/azeroth/../../5/1/1.png', '/azeroth/blocks/1/1.dxt/..', '/azeroth/5/1/1.PNG', '/AZEROTH/5/1/1.png', '', '/rooms/../maps.json', '/rooms/x.dxt', '/rooms/1.png', '/i36/done.json', '/36/5/1/1.png', '/other.json']) {
+  // The pieces of the game's map a character may have explored.
+  expect(servedFile(base, '/azeroth/parchment/pieces.json')).toBe(join(base, 'azeroth', 'parchment', 'pieces.json'))
+  expect(servedFile(base, '/azeroth/parchment/pieces/1429-458-208.png')).toBe(join(base, 'azeroth', 'parchment', 'pieces', '1429-458-208.png'))
+  for (const path of ['/azeroth/done.json', '/../secret.png', '/azeroth/../../5/1/1.png', '/azeroth/blocks/1/1.dxt/..', '/azeroth/5/1/1.PNG', '/AZEROTH/5/1/1.png', '', '/rooms/../maps.json', '/rooms/x.dxt', '/rooms/1.png', '/i36/done.json', '/36/5/1/1.png', '/other.json', '/azeroth/parchment/pieces/../done.json', '/azeroth/parchment/pieces/1429.png']) {
     expect(servedFile(base, path), path).toBeNull()
   }
 })

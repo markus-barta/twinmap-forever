@@ -44,6 +44,7 @@ export default {
       zones: 'Noms des lieux',
       relief: 'Relief',
       levels: 'Niveau des zones',
+      unexplored: 'Zones inexplorées',
       caves: 'Grottes',
       dungeons: 'Donjons',
       routes: 'Trajets aériens',

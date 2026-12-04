@@ -63,3 +63,14 @@ export function mergeSheet(sheets: Sheets, news: SheetNews, now: number): Sheets
 export function heldOf(sheets: Sheets): Record<string, { code: string; rev: number }> {
   return Object.fromEntries(Object.entries(sheets).map(([key, s]) => [key, { code: s.code, rev: s.rev }]))
 }
+
+/**
+ * The pieces of each zone's map a character has explored (the sheet's piece "explored", Sheet.lua), checked: by the
+ * zone's map, the place of each piece on the zone's picture, "x:y". A zone not there has none explored. Undefined when the
+ * sheet does not tell them (no character, or an addon from before): the map then shows every piece as explored.
+ */
+export function exploredOf(pieces: Record<string, unknown> | undefined): Record<string, string[]> | undefined {
+  const explored = pieces?.explored
+  if (!isObject(explored)) return undefined
+  return Object.fromEntries(Object.entries(explored).map(([map, list]) => [map, Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && /^\d+:\d+$/.test(p)) : []]))
+}

@@ -45,6 +45,7 @@ export default {
       zones: 'Ortsnamen',
       relief: 'Relief',
       levels: 'Zonenstufen',
+      unexplored: 'Unerkundete Gebiete',
       caves: 'Höhlen',
       dungeons: 'Dungeons',
       routes: 'Flugrouten',

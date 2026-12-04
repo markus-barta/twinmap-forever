@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from './sheet'
+import { exploredOf, heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from './sheet'
 
 const KEY = 'Catubbio Sucameli'
 const first = { key: KEY, code: 'a1b2c3d4', rev: 4, p: { who: { name: KEY, level: 24 }, money: 3440, bags: [{ b: 0, n: 16, s: [[3, 159, 5]] }], gear: [] } }
@@ -38,4 +38,10 @@ test('what the file holds is read back, and what is not a sheet is dropped', () 
   expect(sheetsFrom(JSON.parse(JSON.stringify(sheets)))).toEqual(sheets)
   expect(sheetsFrom({ x: { code: 1 }, ...sheets })).toEqual(sheets)
   expect(sheetsFrom('junk')).toEqual({})
+})
+
+test('the explored pieces are read checked; a sheet without them tells nothing', () => {
+  expect(exploredOf({ explored: { 1429: ['458:208', 7, 'x:y'], 1436: 'junk' } })).toEqual({ 1429: ['458:208'], 1436: [] })
+  expect(exploredOf({ money: 3 })).toBeUndefined()
+  expect(exploredOf(undefined)).toBeUndefined()
 })

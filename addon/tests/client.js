@@ -293,6 +293,21 @@ const STUB = `
     SetUserWaypoint = function(point) WAYPOINT = point end,
     ClearUserWaypoint = function() WAYPOINT, TRACKED = nil, nil end,
     GetUserWaypoint = function() if WAYPOINT then return { uiMapID = WAYPOINT.m, position = CreateVector2D(WAYPOINT.x, WAYPOINT.y) } end end,
+    -- The zones of Azeroth's map: Elwynn, Westfall, Durotar.
+    GetMapChildrenInfo = function(map, kind, all)
+      if map == 947 and kind == 3 and all then return { { mapID = 1429 }, { mapID = 1436 }, { mapID = 1411 } } end
+      return {}
+    end,
+  }
+  -- GAME.explored = { [map] = { { x, y, mouse }, ... } }: the pieces of each zone explored, where they sit; mouse, one shown only under the mouse.
+  C_MapExplorationInfo = {
+    GetExploredMapTextures = function(map)
+      local pieces = GAME.explored and GAME.explored[map]
+      if not pieces then return nil end
+      local out = {}
+      for i, p in ipairs(pieces) do out[i] = { textureWidth = 256, textureHeight = 128, offsetX = p[1], offsetY = p[2], isShownByMouseOver = p[3] == true, fileDataIDs = { 1 } } end
+      return out
+    end,
   }
   function CreateVector2D(x, y) return { x = x, y = y, GetXY = function(self) return self.x, self.y end } end
   C_Minimap = { GetViewRadius = function() return GAME.miniRadius end }

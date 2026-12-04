@@ -66,7 +66,8 @@
   // at: when the position was read off the game, in milliseconds.
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
-  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -404,6 +405,7 @@
   // A continent chosen as the game's map (Settings > Appearance), once it is made, is its parchment instead: zoom 5 under
   // everything, stretched above, and 6 and 7 over the cities, which have them only there; its sea all round. Its ground
   // put again only when it changes. folder: none for a dungeon without ground.
+
   let grounded = ''
   function ground(folder: string, opacity = 1): void {
     if (!map) return
@@ -497,6 +499,61 @@
     void zoneGrid(world.name).then((grid) => {
       if (grid && asked === tintFor) tint = new TintLayer({ picture: tinted(grid, at, onParchment), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, keepBuffer: 4, zIndex: 4, opacity, className: 'tint' }).addTo(view)
     })
+  })
+  // The pieces of the zones the character shown has not explored, shaded as MapUtils shades them on the game's own map:
+  // the map stays whole, and what is left to explore stands out. A layer of its own (Unexplored areas), on both looks,
+  // laid in multiply (.unexplored below): each piece's picture (main/parchment.ts, made with the parchment whatever the
+  // look) is black, its alpha how much of each pixel of zoom 5 it paints, and is filled here with the colour. Over the
+  // levels' tint, which would take the blue away. 2D only.
+  type PieceList = Record<string, Record<string, [number, number, number, number]>>
+  const pieceLists = new Map<string, Promise<PieceList>>(), pieceMasks = new Map<string, Promise<HTMLImageElement | null>>()
+  const piecesOf = (folder: string): Promise<PieceList> => {
+    if (!pieceLists.has(folder)) pieceLists.set(folder, fetch(`${TILES}/${folder}/parchment/pieces.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
+    return pieceLists.get(folder)!
+  }
+  const maskOf = (folder: string, name: string): Promise<HTMLImageElement | null> => {
+    const url = `${TILES}/${folder}/parchment/pieces/${name}.png`
+    if (!pieceMasks.has(url)) pieceMasks.set(url, new Promise((done) => {
+      const image = new Image()
+      image.onload = () => done(image)
+      image.onerror = () => done(null)
+      image.src = url
+    }))
+    return pieceMasks.get(url)!
+  }
+  const UnexploredLayer = L.GridLayer.extend({
+    createTile(this: L.GridLayer & { options: { folder: string; explored: Record<string, string[]> } }, coords: L.Coords, done: L.DoneCallback) {
+      const { folder, explored } = this.options, canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      void (async () => {
+        const f = 2 ** (coords.z - PARCHMENT_ZOOM), left = coords.x * 256, top = coords.y * 256, wanted: Promise<[HTMLImageElement | null, number, number, number, number]>[] = []
+        for (const [zone, pieces] of Object.entries(await piecesOf(folder))) {
+          const seen = new Set(explored[zone] ?? [])
+          for (const [piece, [x, y, w, h]] of Object.entries(pieces)) {
+            const l = x * f - left, t = y * f - top
+            if (!seen.has(piece) && l < 256 && t < 256 && l + w * f > 0 && t + h * f > 0) wanted.push(maskOf(folder, `${zone}-${piece.replace(':', '-')}`).then((m) => [m, l, t, w * f, h * f]))
+          }
+        }
+        const g = canvas.getContext('2d')!
+        g.globalCompositeOperation = 'lighter' // two pieces that overlap shade as much as one whole
+        for (const [image, l, t, w, h] of await Promise.all(wanted)) if (image) g.drawImage(image, l, t, w, h)
+        g.globalCompositeOperation = 'source-in'
+        g.fillStyle = COLOURS.unexplored
+        g.fillRect(0, 0, 256, 256)
+        done(undefined, canvas)
+      })()
+      return canvas
+    },
+  }) as unknown as new (options: L.GridLayerOptions & { folder: string; explored: Record<string, string[]> }) => L.GridLayer
+  // As a string: the sheets come again with every change of any piece, the same pieces explored put nothing again.
+  const exploredKey = $derived(explored ? JSON.stringify(explored) : '')
+  let unexplored: L.Layer | undefined
+  $effect(() => {
+    unexplored?.remove()
+    const world = WORLDS.find((w) => w.continent === continent)
+    unexplored = maps.length > 0 && layers.unexplored && exploredKey && !inside && !threeD && world && parchment?.[world.name] && map
+      ? new UnexploredLayer({ folder: world.name, explored: JSON.parse(exploredKey), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, maxNativeZoom: PARCHMENT_ZOOM, keepBuffer: 4, zIndex: 5, className: 'unexplored' }).addTo(map)
+      : undefined
   })
   // The same zones name the points of the map, the labels, the search and the pins (zoneAt): both continents, as a search finds on either.
   $effect(() => {
@@ -3076,6 +3133,9 @@
   }
   .map :global(.tint) {
     mix-blend-mode: color;
+  }
+  .map :global(.unexplored) {
+    mix-blend-mode: multiply;
   }
   .map :global(.leaflet-container) {
     font: inherit;
