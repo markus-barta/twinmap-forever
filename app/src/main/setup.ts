@@ -5,10 +5,12 @@ import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { after, type SetupStatus } from '../shared/setup'
 import { ZOOMS } from '../shared/window'
+import { webKeptOf, type WebKept } from '../shared/web-pages'
 import { workspacesOf, type Workspaces } from '../shared/workspaces'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
 import { GUIDE_FOLDERS } from '../shared/guide'
+import { accentOf, DEFAULT_THEME, densityOf, themeOf } from '../shared/themes'
 
 const ADDONS = ['_forever_', 'Interface', 'AddOns']
 
@@ -41,6 +43,14 @@ export interface Settings {
   seenVersion?: string
   /** The workspaces of the window and the one open (M20), as the renderer laid them out; missing until it first did. */
   workspaces?: Workspaces
+  /** The Web panel (M28): the pages the player saved, and the address open last. */
+  web?: WebKept
+  /** The theme of the whole app (M29, shared/themes.ts); missing is the default. */
+  theme?: string
+  /** The accent over the theme's (M29-F6): 'faction', 'class' or '#rrggbb'; missing is the theme's own. */
+  accent?: string
+  /** Compact rows (M29-F6); missing is normal. */
+  density?: 'compact'
 }
 
 /** The settings as they were saved; nothing where the file is missing or is not ours. */
@@ -48,8 +58,8 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces } = read as Record<string, unknown>
-    const spaces = workspacesOf(workspaces)
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density } = read as Record<string, unknown>
+    const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
       ...(setupDone === true ? { setupDone } : {}),
@@ -63,6 +73,10 @@ export function readSettings(file: string): Settings {
       ...(typeof lang === 'string' && /^([a-z]{2}[A-Z]{2}|pseudo(-[a-z]{2})?)$/.test(lang) ? { lang } : {}),
       ...(typeof seenVersion === 'string' && /^\d+\.\d+\.\d+$/.test(seenVersion) ? { seenVersion } : {}),
       ...(spaces ? { workspaces: spaces } : {}),
+      ...(pages ? { web: pages } : {}),
+      ...(themeOf(theme) !== DEFAULT_THEME ? { theme: themeOf(theme) } : {}),
+      ...(accentOf(accent) !== 'theme' ? { accent: accentOf(accent) } : {}),
+      ...(densityOf(density) === 'compact' ? { density: 'compact' as const } : {}),
     }
   } catch {
     return {}
@@ -132,5 +146,8 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     version,
     onTop: settings.onTop === true,
     participate: settings.participate ?? null,
+    theme: settings.theme ?? DEFAULT_THEME,
+    accent: settings.accent ?? 'theme',
+    density: settings.density ?? 'normal',
   }
 }

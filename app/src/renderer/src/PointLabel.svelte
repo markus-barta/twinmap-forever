@@ -12,6 +12,7 @@
   import { gone, pop } from './motion'
   import { TILES } from './web'
   import { t } from '../../shared/i18n'
+  import type { Wowhead } from '../../shared/wowhead'
 
   let {
     title,
@@ -36,6 +37,8 @@
     onclose,
     dungeons = [], // on a door: the dungeons and raids behind it whose maps the app has
     ondungeon,
+    wowhead, // its page on Wowhead (M28-F3): a link under the distance opens it
+    onwowhead,
   }: {
     title: string
     ring?: boolean
@@ -58,6 +61,8 @@
     onremove: () => void
     onclose: () => void
     dungeons?: { id: number; name: string; raid: boolean }[]
+    wowhead?: Wowhead
+    onwowhead?: (page: Wowhead) => void
     ondungeon?: (id: number) => void
   } = $props()
 
@@ -125,6 +130,7 @@
   {#each notes as note}<p>{note}</p>{/each}
   {#if where}<p class="dim">{where}</p>{/if}
   {#if way}<p>{t('map.label.far', { far: way.far, time: way.time })}</p>{/if}
+  {#if wowhead && onwowhead}<button class="wowhead" onclick={() => onwowhead(wowhead)}>{t('map.label.wowhead')}<Glyph name="outside" size={14} /></button>{/if}
   <!-- The maps behind a door, on a row of their own above the others: one is Dungeon Map, or Raid Map; several, a button each by its name. -->
   {#if dungeons.length}
     <div class="go maps">
@@ -154,12 +160,12 @@
     stroke-linecap: round;
   }
   .rim {
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 6;
   }
   circle {
     fill: var(--gold);
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 2;
   }
   .ring {
@@ -168,7 +174,7 @@
     stroke-width: 3;
   }
   .ring.rim {
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 6;
   }
 
@@ -182,14 +188,14 @@
     border-radius: 7px;
     background: var(--grain), var(--float);
     box-shadow:
-      0 0 0 1px #000,
-      0 6px 16px #000000b3;
+      0 0 0 1px var(--ink),
+      0 6px 16px var(--shade-b3);
   }
   h3 {
     margin: 0 20px 0 0;
     font: 400 18px/22px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .pic {
     width: 22px;
@@ -197,7 +203,7 @@
     margin: 0 8px -5px 0;
     border-radius: 2px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   /* The name of a saved pin is written over: it looks like the title until it is pointed at or held. */
@@ -211,14 +217,14 @@
     background: none;
     font: 400 18px/22px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .name:hover {
     border-color: var(--bronze-600);
   }
   .name:focus {
     border-color: var(--gold-pale);
-    background: #0008;
+    background: var(--shade-88);
     outline: none;
   }
   p {
@@ -246,6 +252,24 @@
   }
   .maps .btn {
     flex: 1;
+  }
+  /* Open on Wowhead: a link of the page, under the distance (chosen on the preview of M28-F1). */
+  .wowhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 -2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: 400 15px/19px var(--font);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .wowhead:hover {
+    color: var(--link-over);
   }
   .close {
     position: absolute;

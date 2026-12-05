@@ -45,6 +45,8 @@ ns.texts.koKR = {
   ["alerts.belowHour"] = "경매장 가격 하락: {item}, {price} ({limit} 미만, {hour} 기준 가격).",
   ["alerts.above"] = "경매장 가격 상승: {item}, {price} ({limit} 초과).",
   ["alerts.aboveHour"] = "경매장 가격 상승: {item}, {price} ({limit} 초과, {hour} 기준 가격).",
+  ["alerts.undercut"] = "내 경매 언더컷: {item}, 개당 {limit}, 경매장 {price}.",
+  ["alerts.undercutHour"] = "내 경매 언더컷: {item}, 개당 {limit}, 경매장 {price} ({hour} 기준 가격).",
 
   ["strip.reminder"] = "Twinmap: 미니맵을 가리지 말고,\n회전 없이 끝까지 축소하십시오",
   ["strip.tip"] = "던전 안에서는 이 미니맵으로 위치를 찾습니다.",

@@ -71,10 +71,11 @@ const rgb = (c: number): number[] => [((c >> 16) & 255) / 255, ((c >> 8) & 255) 
  * from the widest in, as far in as the place is. Null for a map with no light of its own.
  */
 export function coloursAt(facts: LightFacts, map: number, x: number, y: number, minutes: number): Colours | null {
-  const here = facts.lights.filter((l) => l[0] === map), whole = here.find((l) => l[4] === 0)
+  // The map's own: the one with no reach, or where there is none (Zephras Isle and seven others), the one at the map's origin.
+  const here = facts.lights.filter((l) => l[0] === map), whole = here.find((l) => l[4] === 0) ?? here.find((l) => l[1] === 0 && l[2] === 0)
   if (!whole) return null
   let c = dayAt(facts.days[whole[5]]!, minutes)
-  const near = here.filter((l) => l[4] > 0 && Math.hypot(l[1] - x, l[2] - y) < l[4]).sort((a, b) => b[4] - a[4])
+  const near = here.filter((l) => l !== whole && l[4] > 0 && Math.hypot(l[1] - x, l[2] - y) < l[4]).sort((a, b) => b[4] - a[4])
   for (const l of near) {
     const w = Math.min(1, (l[4] - Math.hypot(l[1] - x, l[2] - y)) / Math.max(1, l[4] - l[3])), o = dayAt(facts.days[l[5]]!, minutes)
     c = c.map((part, n) => part.map((v, k) => v + (o[n]![k]! - v) * w)) as Colours

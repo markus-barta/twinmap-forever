@@ -43,6 +43,13 @@ test('the light of an hour is told against noon: 1 at noon, a map with no light 
   expect(lightAt(FACTS, 5, 0, 0, NOON)).toBeNull()
 })
 
+test("a map whose own light has a reach, at the map's origin (Zephras Isle): that one is the map's, everywhere", () => {
+  const island: LightFacts = { ...FACTS, lights: [[2991, 0, 0, 18.6, 34, 1], [2991, 100, 0, 10, 30, 2]] }
+  expect(lightAt(island, 2991, 3000, 1000, NOON)).toEqual({ light: [1, 1, 1], fog: [1, 1, 1] })
+  expect(lightAt(island, 2991, 3000, 1000, 0)).toEqual(lightAt(FACTS, 0, 1000, 1000, 0))
+  expect(coloursAt(island, 2991, 105, 0, NOON)![0]).toEqual([1, 0, 0]) // the others still lie over it
+})
+
 test('the sun rises in the north-east, is in the north-west halfway and highest, sets in the south-west; the moon at night', () => {
   const [ex, , ez] = sunAt(5 * 60)
   expect(ex).toBeGreaterThan(0)

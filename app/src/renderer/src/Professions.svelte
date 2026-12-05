@@ -175,7 +175,7 @@
     height: 30px;
     border-radius: 3px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .name {
@@ -189,13 +189,13 @@
     height: 14px;
     overflow: hidden;
     border-radius: 2px;
-    background: #0008;
+    background: var(--shade-88);
     box-shadow: inset 0 0 0 1px var(--bronze-700);
   }
   .bar i {
     position: absolute;
     inset: 0 auto 0 0;
-    background: linear-gradient(#3a7bd5, #1d3f7a);
+    background: linear-gradient(var(--game-bar-top), var(--game-bar-low));
   }
   .bar b {
     position: relative;
@@ -203,8 +203,8 @@
     font: 600 11px/14px var(--font);
     font-variant-numeric: tabular-nums;
     text-align: center;
-    color: #fff;
-    text-shadow: 0 1px 0 #000;
+    color: var(--white);
+    text-shadow: var(--engrave);
   }
   .recipes {
     overflow-y: auto;
@@ -303,7 +303,7 @@
     width: 22px;
     height: 22px;
     border-radius: 2px;
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   li span {
     min-width: 0;
@@ -334,16 +334,16 @@
   }
   /* The colours of the game's window: a sure skill-up, a likely one, a seldom one, none. */
   .optimal {
-    color: #ff8040;
+    color: var(--game-orange);
   }
   .medium {
-    color: #ffff00;
+    color: var(--game-yellow);
   }
   .easy {
-    color: #40bf40;
+    color: var(--game-green);
   }
   .trivial {
-    color: #808080;
+    color: var(--game-grey);
   }
   li.no span {
     color: var(--text-off);

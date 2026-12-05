@@ -1,5 +1,5 @@
 // Brings the walking grid of Shortest Path Forever (cjber, GPL-3.0-or-later) into the app: the
-// terrain of the two continents as its Nav/*.lua hold it, and which cells and edges are road, one
+// terrain of the two continents and of Zephras Isle as its Nav/*.lua hold it, and which cells and edges are road, one
 // JSON file a continent in resources/nav. Nothing is decoded here: the packed blocks are copied as
 // they are, and the app reads them with the format told in the head of Nav/Nav0.lua.
 //   node scripts/import-nav.js "<game>\_forever_\Interface\AddOns\ShortestPathForever"
@@ -34,7 +34,7 @@ const coverage = /coverage symbol/.test(fs.readFileSync(path.join(from, 'Data', 
 
 const to = path.join(__dirname, '..', 'resources', 'nav');
 fs.mkdirSync(to, { recursive: true });
-for (const map of [0, 1]) {
+for (const map of [0, 1, 2991]) { // the worlds of src/shared/world.ts
   const head = fs.readFileSync(path.join(from, 'Nav', `Nav${map}.lua`), 'utf8');
   const num = (name) => Number(new RegExp(`\\b${name} = (-?[\\d.]+)`).exec(head)[1]);
   const packed = Object.fromEntries(FIELDS.map((field) => [field, {}]));

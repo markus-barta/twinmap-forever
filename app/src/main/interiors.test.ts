@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
@@ -6,6 +6,7 @@ import { expect, test } from 'vitest'
 import type { Row, Table } from '../shared/wdc5'
 import { EncryptedFileError } from './client-files'
 import type { Piece } from '../shared/inside'
+import { WORLDS } from '../shared/world'
 import { buildingOf, convertInteriors, finishedInteriors, INTERIORS_FILE, layOut, levelsOf, mapEntries, placedIn, roomPictures, solidBlocks, type Building, type Placed } from './interiors'
 
 const MIDDLE = (32 * 1600) / 3
@@ -185,17 +186,19 @@ test('a dungeon is converted once: its pictures as the game has them, its ground
       { id: 36, name: 'Deadmines', kind: 'dungeon' as const, worldFile: 100, bosses: ['Edwin VanCleef'] },
       { id: 43, name: 'Wailing Caverns', kind: 'dungeon' as const, worldFile: 200, bosses: [] },
       { id: 99, name: 'Gone', kind: 'raid' as const, worldFile: 999, bosses: [] },
+      // the worlds, with the building of Wailing Caverns standing on each
+      ...WORLDS.map((w) => ({ id: w.continent, name: w.name, kind: 'world' as const, worldFile: 200, bosses: [] })),
     ]
     // Room 1 is the lower: its picture is drawn first. File 78 is not in the game, 79 is encrypted.
     const pictures = new Map([[500, [{ room: 0, across: 0, up: 0, file: 77 }, { room: 1, across: 0, up: 0, file: 77 }, { room: 0, across: 0, up: 0, file: 78 }, { room: 0, across: 0, up: 0, file: 79 }]]])
     const made = convertInteriors(maps, pictures, read, folder)
 
-    expect(made.maps.map((m) => [m.id, m.kind, m.ground, m.pieces.length])).toEqual([[36, 'dungeon', 'i36', 2], [43, 'dungeon', null, 2]])
+    expect(made.maps.map((m) => [m.id, m.kind, m.ground, m.pieces.length])).toEqual([[36, 'dungeon', 'i36', 2], [43, 'dungeon', null, 2], ...WORLDS.map((w) => [w.continent, 'world', w.name, 2])])
     expect(made.maps[0]!.pieces.map((p) => p.bottom)).toEqual([30, 55])
     expect(made.maps[0]!.bosses).toEqual(['Edwin VanCleef'])
     // The two rooms are far apart on the ground: neither is over the other. Both are of the map's one building.
     expect(made.maps[0]!.pieces.map((p) => [p.level, p.building])).toEqual([[0, 0], [0, 0]])
-    expect(made.dropped).toBe(4)
+    expect(made.dropped).toBe(4 + 2 * WORLDS.length)
     // The picture is kept as the game has it: the same DXT1 blocks.
     expect(inflateSync(readFileSync(join(folder, 'rooms', '77.dxt')))).toEqual(room.subarray(148 + 1024))
     expect(existsSync(join(folder, 'i36', 'blocks', '32', '32.dxt'))).toBe(true)
@@ -205,6 +208,9 @@ test('a dungeon is converted once: its pictures as the game has them, its ground
     expect(finishedInteriors(folder)).toEqual(made)
     expect(reads).toBe(0)
     expect(JSON.parse(readFileSync(join(folder, INTERIORS_FILE), 'utf8')).format).toBe(4)
+    // A list made before Zephras Isle was drawn is made again.
+    writeFileSync(join(folder, INTERIORS_FILE), JSON.stringify({ ...made, maps: made.maps.filter((m) => m.id !== 2991) }))
+    expect(finishedInteriors(folder)).toBeNull()
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }

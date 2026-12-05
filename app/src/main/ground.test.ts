@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { levelBytes, LEVELS, MIX_SIDE, TEXTURE_BYTES, unpackGround } from '../shared/ground'
+import { WORLDS } from '../shared/world'
 import type { ClientFiles } from './client-files'
 import { groundAsked, groundBlock, groundDxt1, groundList, groundMaker, groundPile, groundPlace, pileOf } from './ground'
 
@@ -73,9 +74,9 @@ test('the paths of the ground are told from the others', () => {
   expect(groundAsked('/azeroth/ground.json')).toBe(-1)
   expect(groundAsked('/kalimdor/ground/textures.bin')).toBe(-2)
   expect(groundAsked('/kalimdor/ground/40/31.bin')).toBe(4096 + 31 * 64 + 40)
-  expect(groundAsked('/i209/ground.json')).toBe(-1 - (2 + 209))
-  expect(groundAsked('/i209/ground/30/31.bin')).toBe((2 + 209) * 4096 + 31 * 64 + 30)
-  expect(groundPlace(2 + 209)).toBe('i209')
+  expect(groundAsked('/i209/ground.json')).toBe(-1 - (WORLDS.length + 209))
+  expect(groundAsked('/i209/ground/30/31.bin')).toBe((WORLDS.length + 209) * 4096 + 31 * 64 + 30)
+  expect(groundPlace(WORLDS.length + 209)).toBe('i209')
   expect(groundPlace(1)).toBe('kalimdor')
   expect(groundAsked('/i123456/ground.json')).toBeNull()
   expect(groundAsked('/nowhere/ground.json')).toBeNull()
@@ -116,9 +117,9 @@ test("the ground is made when first asked for: a continent's textures, then a bl
 
     // a dungeon's the same way, from its own world file, in its own folder
     const dungeon = groundMaker(() => files, folder, (map) => (map === 209 ? 775971 : null))
-    expect(dungeon(-1 - (2 + 209))).toBe(true)
+    expect(dungeon(-1 - (WORLDS.length + 209))).toBe(true)
     expect(JSON.parse(readFileSync(groundList(folder, 'i209'), 'utf8')).textures).toEqual([800, 900])
-    expect(dungeon((2 + 209) * 4096 + 2 * 64 + 3)).toBe(true)
+    expect(dungeon((WORLDS.length + 209) * 4096 + 2 * 64 + 3)).toBe(true)
     expect(unpackGround(inflateSync(readFileSync(groundBlock(folder, 'i209', 3, 2))))!.textures).toEqual([900, 800])
     expect(dungeon(-1 - (2 + 33))).toBe(false)
   } finally {

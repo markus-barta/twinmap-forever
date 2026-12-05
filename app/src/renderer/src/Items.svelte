@@ -352,7 +352,7 @@
     overflow: hidden;
     border-radius: 3px;
     background: radial-gradient(circle at 50% 40%, var(--stone-700), var(--stone-950)) center / cover;
-    box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--bronze-700);
+    box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--bronze-700);
     color: var(--text-off);
     font: var(--t-small);
     text-align: center;
@@ -368,7 +368,7 @@
     padding: 18px 8px 7px;
     color: var(--text-dim);
     text-align: left;
-    background: linear-gradient(transparent, #000d);
+    background: linear-gradient(transparent, var(--shade-dd));
   }
   .picture .when {
     margin-right: auto;
@@ -385,7 +385,7 @@
     text-decoration: none;
     cursor: pointer;
     background: linear-gradient(var(--stone-600), var(--stone-800));
-    box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 1px #000, 0 0 0 2px var(--bronze-600);
+    box-shadow: inset 0 1px 0 var(--glint-1f), 0 0 0 1px var(--ink), 0 0 0 2px var(--bronze-600);
   }
   .pbtn:hover {
     color: var(--gold);
@@ -397,7 +397,7 @@
     place-content: center;
     gap: 12px;
     padding: 24px;
-    background: #0c0a08e6;
+    background: var(--stone-950-e6);
   }
   .picture .wait p {
     margin: 0;
@@ -422,7 +422,7 @@
     gap: 0 22px;
     margin-top: 14px;
     padding-top: 10px;
-    box-shadow: 0 -1px 0 #ffffff14;
+    box-shadow: 0 -1px 0 var(--glint-14);
   }
   .stats h4 {
     grid-column: span 2;
@@ -483,7 +483,7 @@
     height: 44px;
     border-radius: 4px;
     background: var(--stone-950);
-    box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--q, var(--stone-600));
+    box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--q, var(--stone-600));
     transition: opacity 0.12s;
   }
   .cell img {
@@ -498,11 +498,11 @@
     right: 3px;
     bottom: 1px;
     font: 600 12px/1 var(--font);
-    color: #fff;
-    text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000;
+    color: var(--white);
+    text-shadow: 0 0 2px var(--ink), 0 0 2px var(--ink), 0 0 2px var(--ink);
   }
   .cell.free {
-    box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--stone-700);
+    box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--stone-700);
   }
   .cell .slot {
     position: absolute;
@@ -519,12 +519,12 @@
     left: 4px;
     bottom: 4px;
     height: 3px;
-    background: #ffd200;
-    box-shadow: 0 0 0 1px #000;
+    background: var(--game-wear);
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .cell .wear.broken {
     width: 36px !important;
-    background: #ff3b30;
+    background: var(--game-broken);
   }
   .cell.off {
     opacity: 0.22;
@@ -574,13 +574,13 @@
   }
   td {
     padding: 3px 10px;
-    border-bottom: 1px solid #ffffff0a;
+    border-bottom: 1px solid var(--glint-0a);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   tbody tr:hover td {
-    background: #ffffff08;
+    background: var(--glint-08);
   }
   .num {
     text-align: right;
@@ -600,8 +600,8 @@
     flex: none;
     width: 26px;
     height: 26px;
-    border: 1px solid #000;
-    background: #000;
+    border: 1px solid var(--ink);
+    background: var(--ink);
     box-shadow: 0 0 0 1px var(--bronze-700);
   }
   .ico img {
@@ -610,13 +610,13 @@
     height: 100%;
   }
   .nm {
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .other {
     cursor: pointer;
   }
   .other:hover td {
-    background: #ffffff0d;
+    background: var(--glint-0d);
   }
   h2 {
     margin: 22px 0 6px;

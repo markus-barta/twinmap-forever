@@ -6,17 +6,18 @@
 //   prices/<region>/<house>/<YYYY-MM-DD>.json  the day so far (UTC): lowest, mean typical, mean count, hours seen
 //   prices/<region>/index.json               the houses and the time of their snapshot
 // An item's key is its number, and the bonus lists of its kind after a colon ("6567:12718": of the Eagle).
-// The API's terms keep any of its data 30 days at most: the bucket drops what is older than 8 days.
+// The API's terms keep any of its data 30 days at most: each region takes away the days' files before the last 30 (M26-F11).
 //   node --env-file=<file with BNET_CLIENT_ID, BNET_CLIENT_SECRET and the R2_ values> server/prices/prices.ts
 //   DRY=<folder> node --env-file=<file with the BNET_ values> server/prices/prices.ts   (a folder in place of the bucket)
 import { createHash, createHmac } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { DayFile as Day, HoursFile as Hours, Listing as ListingFile, Point } from '../../app/src/shared/ah'
 
 const REGIONS = ['eu', 'us', 'kr', 'tw'] // every region Forever is played in; China has an API of its own
 const RULESET = 1 // every ruleset lists the same houses with the same auctions (seen 21 November 2026)
 const HOURS = 24
+const DAYS = 30 // the days' files kept, today the last of them: the most the API's terms allow
 const CACHE = 'public, max-age=300'
 
 export interface Auction {
@@ -84,8 +85,20 @@ export function nextDay(old: Day | null, day: string, at: string, listing: Listi
   return { day, hours: [...base.hours, at], keys }
 }
 
+/** The days' files among these keys that are older than the last DAYS days, `today` (YYYY-MM-DD, UTC) the last of them. */
+export function stale(keys: string[], today: string): string[] {
+  const first = new Date(Date.parse(today) - (DAYS - 1) * 86_400_000).toISOString().slice(0, 10)
+  return keys.filter((key) => (key.match(/\/(\d{4}-\d\d-\d\d)\.json$/)?.[1] ?? first) < first)
+}
+
 // Storage: the bucket through R2's S3 interface, or a folder for a trial.
-export interface Store { get(key: string): Promise<string | null>; put(key: string, body: string): Promise<void> }
+export interface Store {
+  get(key: string): Promise<string | null>
+  put(key: string, body: string): Promise<void>
+  /** Every key starting with the prefix. */
+  list(prefix: string): Promise<string[]>
+  delete(key: string): Promise<void>
+}
 
 const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
 const hmac = (key: string | Buffer, data: string): Buffer => createHmac('sha256', key).update(data).digest()
@@ -124,7 +137,7 @@ export async function again(send: () => Promise<Response>, tries = 3, wait = 200
   }
 }
 
-function r2(account: string, id: string, secret: string, bucket = 'twinmap-prices'): Store {
+export function r2(account: string, id: string, secret: string, bucket = 'twinmap-prices'): Store {
   const url = (key: string) => `https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`
   const sign = (method: string, key: string, headers: Record<string, string> = {}, body?: string) => signed({ method, url: url(key), headers, body, id, secret, region: 'auto', now: new Date() })
   return {
@@ -139,6 +152,23 @@ function r2(account: string, id: string, secret: string, bucket = 'twinmap-price
       const r = await again(() => fetch(url(key), { method: 'PUT', headers: sign('PUT', key, headers, body), body }))
       if (!r.ok) throw new Error(`R2 PUT ${key}: ${r.status} ${await r.text()}`)
     },
+    async list(prefix) {
+      const keys: string[] = []
+      for (let next: string | undefined; ; ) {
+        const query = `?list-type=2&prefix=${encodeURIComponent(prefix)}${next ? `&continuation-token=${encodeURIComponent(next)}` : ''}`
+        const at = `https://${account}.r2.cloudflarestorage.com/${bucket}${query}`
+        const r = await again(() => fetch(at, { headers: signed({ method: 'GET', url: at, id, secret, region: 'auto', now: new Date() }) }))
+        if (!r.ok) throw new Error(`R2 LIST ${prefix}: ${r.status}`)
+        const xml = await r.text()
+        keys.push(...[...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]!))
+        next = xml.includes('<IsTruncated>true</IsTruncated>') ? xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1] : undefined
+        if (!next) return keys
+      }
+    },
+    async delete(key) {
+      const r = await again(() => fetch(url(key), { method: 'DELETE', headers: sign('DELETE', key) }))
+      if (!r.ok && r.status !== 404) throw new Error(`R2 DELETE ${key}: ${r.status}`)
+    },
   }
 }
 
@@ -146,6 +176,11 @@ export function folder(root: string): Store {
   return {
     async get(key) { try { return readFileSync(join(root, key), 'utf8') } catch { return null } },
     async put(key, body) { mkdirSync(dirname(join(root, key)), { recursive: true }); writeFileSync(join(root, key), body) },
+    async list(prefix) {
+      const dir = prefix.slice(0, prefix.lastIndexOf('/') + 1)
+      try { return readdirSync(join(root, dir), { recursive: true }).map((name) => dir + String(name).replaceAll('\\', '/')).filter((key) => key.startsWith(prefix) && statSync(join(root, key)).isFile()) } catch { return [] }
+    },
+    async delete(key) { rmSync(join(root, key), { force: true }) },
   }
 }
 
@@ -185,6 +220,15 @@ export async function region(name: string, bearer: string, store: Store, log: (l
     }
   }
   await store.put(`prices/${name}/index.json`, JSON.stringify({ region: name, made: new Date().toISOString(), houses } satisfies Index))
+  // The days older than the last 30 go, also those of a run that failed or a house no longer listed.
+  try {
+    const old = stale(await store.list(`prices/${name}/`), new Date().toISOString().slice(0, 10))
+    for (const key of old) await store.delete(key)
+    if (old.length) log(`${name}: ${old.length} days older than ${DAYS} taken away`)
+  } catch (error) {
+    failed++
+    log(`${name} days not taken away: ${(error as Error).message}`)
+  }
   return failed
 }
 

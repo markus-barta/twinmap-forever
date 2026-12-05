@@ -2,6 +2,25 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.5.0 - 2026-12-05
+
+### New
+
+- **Coming Soon: Themes**
+- **Zephras Isle on the map.** The island of Forever is on the map, in 2D and in 3D, with a button of its own beside Kalimdor and Eastern Kingdoms. Its quests, trainers and vendors stand on it, the zeppelins from Dalaran and from Skywatcher Plateau are drawn up to its tower, and the journeys Twinmap plans take them and walk the island along its roads. In 3D, day and night follow the game's hour there too.
+- **A Web panel.** Add panel > Web shows a page beside the map: an address on the web, or an HTML page or a PDF on your PC, such as your guild's notes or a cheat sheet of your own. Pages open in tabs over its bar, the star keeps a page in Pages, and your tabs come back the next time you open Twinmap. The page runs on its own, with nothing of Twinmap in it.
+- **Open on Wowhead.** The label of a quest, an NPC, an object or an item on the map, and the page of an item at the Auction House, have a link to its page in the Forever section of Wowhead. It opens in a tab of the Web panel, which is added to the workspace if it has none. On a phone or a tablet it opens a new tab of the browser.
+- **The Auction House helps you decide.** Where to buy: Blackwater beside your faction's house, and the other faction's on asking. Deals under the usual price, under the vendor price and under what disenchanting gives. What each recipe costs and leaves, and what your shopping list costs. In My items, the price to sell each item at. Buying a number of pieces from the cheapest lots. Saved and recent searches. Your own auctions, with an alert when one is undercut. Every chart reads under the pointer, zooms and goes back 30 days.
+- **Unexplored areas.** What the character shown has not explored is shaded blue, on both looks of the map. Filters > World > Unexplored areas turns it off.
+
+### Changed
+
+- **Ore and herbs by profession.** A character with Mining sees ore, one with Herbalism sees herbs, and the others do not. Ticking Ore or Herbs in Filters is a choice for that character, and it wins over the profession. Ore or herbs you had turned off stay off for every character until you turn them on again for one.
+
+### Fixed
+
+- **Tooltips beside Waypoint UI.** With Help improve Twinmap on and Waypoint UI installed, the game's tooltips no longer close as soon as they open inside dungeons.
+
 ## 1.4.1 - 2026-12-02
 
 ### Changed

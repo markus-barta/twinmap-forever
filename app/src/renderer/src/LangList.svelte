@@ -48,7 +48,7 @@
   }
   button[aria-checked='true'] {
     border-color: var(--gold);
-    background: #0004;
+    background: var(--shade-44);
     color: var(--gold);
   }
   button:disabled {

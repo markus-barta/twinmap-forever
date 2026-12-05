@@ -16,7 +16,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } 
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { navFrom, type NavData, type NavField } from '../shared/nav-data'
-import { BLOCK_YARDS } from '../shared/world'
+import { BLOCK_YARDS, WORLDS } from '../shared/world'
 import { thin } from './trip'
 
 const OFFROAD = 1.5 // a yard off the road counts as this many on it
@@ -78,19 +78,17 @@ export function readAddonNav(folder: string, map: number): NavData | null {
  * again when it changes. Empty where there is no file.
  */
 export function gridOf(folder: string): string {
-  return [0, 1]
-    .map((continent) => {
-      const file = join(folder, `nav${continent}.json`), head = Buffer.alloc(2048)
-      if (!existsSync(file)) return ''
-      const fd = openSync(file, 'r')
-      try {
-        const read = readSync(fd, head, 0, head.length, 0), text = head.toString('utf8', 0, read)
-        return text.slice(0, text.includes('"cx0"') ? text.indexOf('"cx0"') : read)
-      } finally {
-        closeSync(fd)
-      }
-    })
-    .join('\n')
+  return WORLDS.map(({ continent }) => {
+    const file = join(folder, `nav${continent}.json`), head = Buffer.alloc(2048)
+    if (!existsSync(file)) return ''
+    const fd = openSync(file, 'r')
+    try {
+      const read = readSync(fd, head, 0, head.length, 0), text = head.toString('utf8', 0, read)
+      return text.slice(0, text.includes('"cx0"') ? text.indexOf('"cx0"') : read)
+    } finally {
+      closeSync(fd)
+    }
+  }).join('\n')
 }
 
 /**

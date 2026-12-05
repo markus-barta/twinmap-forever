@@ -74,12 +74,12 @@
     max-height: calc(100vh - 32px);
     padding: 24px 24px 0;
     border: 1px solid var(--bronze-600);
-    box-shadow: 0 0 0 1px #000, 0 12px 40px #000c;
+    box-shadow: 0 0 0 1px var(--ink), 0 12px 40px var(--shade-cc);
     overflow: auto;
     color: var(--text);
   }
   dialog::backdrop {
-    background: #000a;
+    background: var(--shade-aa);
   }
   h1 {
     margin: 0 24px 4px 0;
@@ -95,7 +95,7 @@
     justify-content: space-between;
     margin: 18px 0 8px;
     padding-bottom: 4px;
-    border-bottom: 1px solid var(--bronze-700, #0006);
+    border-bottom: 1px solid var(--bronze-700, var(--shade-66));
     font-size: 13px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -126,7 +126,7 @@
     display: block;
     width: 100%;
     margin: 8px 0 0;
-    border: 1px solid var(--bronze-700, #0006);
+    border: 1px solid var(--bronze-700, var(--shade-66));
   }
   .fixed li,
   .note {

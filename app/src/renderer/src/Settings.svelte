@@ -19,6 +19,8 @@
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
   import { QUALITIES, QUALITY_NAMES, qualityOf, type Quality } from '../../shared/quality'
   import { around, langNow, metresOn, metricOffered, num, t, type Key } from '../../shared/i18n'
+  import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
+  import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
   let { setup, tiles, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
@@ -48,6 +50,38 @@
   const pick = (key: Cat): void => {
     cat = key
     sessionStorage.setItem('settings', key)
+  }
+  // Appearance in two tabs (M29-F4): the map's choices, and the themes of the whole app; the tab chosen is kept for the
+  // session. A phone has the map's alone: the theme is chosen on the computer.
+  type Look = 'map' | 'themes'
+  let look = $state<Look>(inApp && sessionStorage.getItem('appearance') === 'themes' ? 'themes' : 'map')
+  const lookAt = (to: Look): void => {
+    look = to
+    sessionStorage.setItem('appearance', to)
+  }
+  // The theme on show: one picked here at once, before the app tells it back; the app's otherwise.
+  let pickedTheme = $state<string | null>(null)
+  const themeOn = $derived(pickedTheme ?? setup.theme ?? DEFAULT_THEME)
+  const useTheme = (name: string): void => {
+    pickedTheme = name
+    showTheme(name)
+    void window.twinmap.setTheme(name)
+  }
+  // The accent and the density over any theme (M29-F6), the same way: shown at once, kept by the app. A colour being
+  // picked is shown as the pointer moves, and kept when the picker closes.
+  let pickedAccent = $state<string | null>(null), pickedDensity = $state<Density | null>(null)
+  const accentOn = $derived(pickedAccent ?? setup.accent ?? 'theme')
+  const densityOn = $derived(pickedDensity ?? setup.density ?? 'normal')
+  const whole = (): Whole => ({ theme: themeOn, accent: accentOn, density: densityOn })
+  const useAccent = (accent: string, keep = true): void => {
+    pickedAccent = accent
+    showLook(whole())
+    if (keep) void window.twinmap.setAccent(accent)
+  }
+  const useDensity = (density: Density): void => {
+    pickedDensity = density
+    showLook(whole())
+    void window.twinmap.setDensity(density)
   }
 
   const parties = thirdParties(licences)
@@ -125,6 +159,44 @@
         <label class="choice"><input type="checkbox" class="check" checked={setup.onTop} onchange={(e) => window.twinmap.setOnTop(e.currentTarget.checked)} />{t('settings.window.onTop')}</label>
       {/if}
     {:else if cat === 'appearance'}
+      {#if inApp}
+        <div class="tabs" role="tablist" aria-label={t('settings.categories.appearance')}>
+          <button role="tab" aria-selected={look === 'map'} class:on={look === 'map'} onclick={() => lookAt('map')}>{t('settings.appearanceTabs.map')}</button>
+          <button role="tab" aria-selected={look === 'themes'} class:on={look === 'themes'} onclick={() => lookAt('themes')}>{t('settings.appearanceTabs.themes')}</button>
+        </div>
+      {/if}
+      {#if look === 'themes'}
+        <!-- The themes of the whole app (M29): a card each, with a picture of the app in it; the one on show has the edge and the tick. -->
+        <div class="themes" role="radiogroup" aria-label={t('settings.appearanceTabs.themes')}>
+          {#each THEMES as name (name)}
+            <button class="theme" class:on={themeOn === name} role="radio" aria-checked={themeOn === name} onclick={() => useTheme(name)}>
+              <img src={THEME_PICTURES[name]} alt="" width="560" height="350" loading="lazy" />
+              {#if themeOn === name}<span class="tick"><Glyph name="check" size={14} /></span>{/if}
+              <b>{themeName(name)}</b>
+              <small>{t(`settings.themes.lines.${name}` as Key)}</small>
+            </button>
+          {/each}
+          <p class="theme soon">{t('settings.themes.soon')}</p>
+        </div>
+        <!-- Over any theme: the accent, of the theme, of the character's side or class, or a colour; and the density. -->
+        <div class="setting">
+          <h3 class="sub">{t('settings.accent.label')}</h3>
+          <div class="line accents">
+            {#each ['theme', 'faction', 'class'] as const as kind (kind)}
+              <button class="chip" class:on={accentOn === kind} aria-pressed={accentOn === kind} onclick={() => useAccent(kind)}>{t(`settings.accent.${kind}`)}</button>
+            {/each}
+            {#each ACCENT_SWATCHES as colour (colour)}
+              <button class="swatch" class:on={accentOn === colour} aria-pressed={accentOn === colour} aria-label={colour} style:background={colour} onclick={() => useAccent(colour)}></button>
+            {/each}
+            <input type="color" class="field colour" aria-label={t('settings.accent.own')} value={accentOn.startsWith('#') ? accentOn : ACCENT_SWATCHES[0]} oninput={(e) => useAccent(e.currentTarget.value, false)} onchange={(e) => useAccent(e.currentTarget.value)} />
+          </div>
+          <p class="hint">{t('settings.accent.hint')}</p>
+        </div>
+        <div class="setting">
+          <label class="choice">{t('settings.density.label')} <select class="field size" value={densityOn} onchange={(e) => useDensity(densityOf(e.currentTarget.value))}><option value="normal">{t('settings.density.normal')}</option><option value="compact">{t('settings.density.compact')}</option></select></label>
+          <p class="hint">{t('settings.density.hint')}</p>
+        </div>
+      {:else}
       <!-- The side of the map holds only where a workspace lays the map and Now side by side as at first (frame.svelte.ts). -->
       <div class="setting">
         <label class="choice">{t('settings.layout.label')} <select class="field size" disabled={!layout.sided} value={layout.mapRight ? 'right' : 'left'} onchange={(e) => setMapRight(e.currentTarget.value === 'right')}><option value="left">{t('settings.layout.left')}</option><option value="right">{t('settings.layout.right')}</option></select></label>
@@ -155,6 +227,7 @@
         <label class="choice">{t('settings.objectives.label')} <select class="field size" value={objectives.look} onchange={(e) => setObjectiveLook(e.currentTarget.value as typeof objectives.look)}>{#each objectiveLooks as look (look)}<option value={look}>{t(`settings.objectives.${look}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.objectives.hint')}</p>
       </div>
+      {/if}
     {:else if cat === 'graphics'}
       <!-- Quality (M23-F34): sets the switches under it at once; one of them changed makes it Custom, which is not chosen. -->
       <div class="setting">
@@ -308,7 +381,7 @@
     height: min(640px, calc(100vh - 32px));
     padding: 0;
     border: 1px solid var(--bronze-600);
-    box-shadow: 0 0 0 1px #000, 0 12px 40px #000c;
+    box-shadow: 0 0 0 1px var(--ink), 0 12px 40px var(--shade-cc);
     overflow: hidden;
     color: var(--text);
   }
@@ -317,7 +390,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
   dialog::backdrop {
-    background: #000a;
+    background: var(--shade-aa);
   }
   nav {
     display: flex;
@@ -325,15 +398,15 @@
     gap: 2px;
     min-width: 0;
     padding: 16px 8px;
-    border-right: 1px solid #0008;
-    background: #0003;
+    border-right: 1px solid var(--shade-88);
+    background: var(--shade-33);
     overflow-y: auto;
   }
   h1 {
     margin: 0 12px 14px;
     font: var(--t-title);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   nav button {
     display: flex;
@@ -351,11 +424,11 @@
   }
   nav button:hover {
     color: var(--text);
-    background: #ffffff08;
+    background: var(--glint-08);
   }
   nav button.on {
     border-left-color: var(--gold);
-    background: #ffffff0d;
+    background: var(--glint-0d);
     color: var(--gold);
   }
   .x {
@@ -383,6 +456,124 @@
     margin: 0 32px 0 0;
     font: var(--t-title);
     color: var(--gold);
+  }
+  /* The tabs of Appearance (M29-F4): words on a line, the one on show over a bar of the accent. */
+  .tabs {
+    display: flex;
+    gap: 20px;
+    margin: -4px 32px 0 0;
+    box-shadow: inset 0 -1px 0 var(--glint-14);
+  }
+  .tabs button {
+    padding: 0 2px 8px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--text);
+  }
+  .tabs button.on {
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  /* The themes: cards as wide as fits, a picture of the app, the name and a line. */
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  .theme {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--glint-1a);
+    border-radius: 4px;
+    background: var(--shade-33);
+    font: inherit;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .theme:hover {
+    border-color: var(--glint-44);
+  }
+  .theme.on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .theme img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--shade-88);
+  }
+  .theme b {
+    font-weight: 600;
+  }
+  .theme small {
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
+  .theme .tick {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--ink);
+  }
+  /* The accents: words in a pill, then round swatches, then the picker of any colour. */
+  .accents {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--glint-1f);
+    border-radius: 13px;
+    background: none;
+    font: var(--t-small);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .chip:hover {
+    color: var(--text);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--shade-66);
+    cursor: pointer;
+  }
+  .swatch.on {
+    border-color: var(--white);
+  }
+  .theme.soon {
+    place-content: center;
+    min-height: 170px;
+    border-style: dashed;
+    color: var(--text-off);
+    text-align: center;
+    cursor: default;
   }
   /* A row: its label and control, or its subtitle, then the notes small under it. */
   .setting {
@@ -466,8 +657,8 @@
     flex: none;
     width: 104px;
     height: 104px;
-    background: #fff;
-    fill: #000;
+    background: var(--white);
+    fill: var(--ink);
     shape-rendering: crispEdges;
   }
   .address {
@@ -495,7 +686,7 @@
     min-height: 36px;
   }
   .found div + div {
-    box-shadow: inset 0 1px 0 #ffffff12;
+    box-shadow: inset 0 1px 0 var(--glint-12);
   }
   .found dt {
     display: flex;
@@ -519,7 +710,7 @@
     margin-right: 2px;
     border-radius: 50%;
     background: var(--done);
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .found i.off {
     background: var(--text-off);
@@ -560,7 +751,7 @@
     padding: 0;
   }
   .field.colour::-webkit-color-swatch {
-    border: 1px solid #000;
+    border: 1px solid var(--ink);
     border-radius: 2px;
   }
   kbd {
@@ -570,8 +761,8 @@
     background: linear-gradient(var(--stone-500), var(--stone-700));
     box-shadow:
       0 0 0 1px var(--bronze-600),
-      0 0 0 2px #000,
-      inset 0 1px 0 #ffffff2e;
+      0 0 0 2px var(--ink),
+      inset 0 1px 0 var(--glint-2e);
     font: 500 13px/20px var(--font);
     color: var(--gold);
     text-align: center;
@@ -599,7 +790,7 @@
     text-wrap: pretty;
   }
   details details {
-    box-shadow: inset 0 -1px 0 #ffffff14;
+    box-shadow: inset 0 -1px 0 var(--glint-14);
     color: var(--text);
   }
   summary {
@@ -615,7 +806,7 @@
     color: var(--gold);
   }
   summary:hover {
-    background-color: #ffffff0f;
+    background-color: var(--glint-0f);
   }
   summary span,
   .dim {

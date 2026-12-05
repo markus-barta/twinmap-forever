@@ -5,6 +5,7 @@
   import { TILES } from './web'
   import { unitsOfPlace, type Point } from '../../shared/geo'
   import type { Yards } from '../../shared/inside'
+  import type { Wowhead } from '../../shared/wowhead'
   import type { Continent, GameMap } from '../../shared/maps'
   import { wayOf, whereIs } from '../../shared/now'
   import { best, dungeonsOf, fold, type Dungeon } from '../../shared/search'
@@ -17,7 +18,7 @@
   import { kept as keptByApp } from './kept.svelte'
   import { savedFrom } from '../../shared/saved'
 
-  export interface Place { continent: Continent; at: Point; title: string; where?: string; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number }
+  export interface Place { continent: Continent; at: Point; title: string; where?: string; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number; wowhead?: Wowhead }
   // onadd: puts an item found on the shopping list of the character picked (M10-F4).
   let { ready, onpick, pos, side, onadd }: { ready: boolean; onpick: (place: Place) => void; pos?: { map?: number; x?: number; y?: number }; side?: string; onadd?: (item: number) => void } = $props()
 
@@ -94,7 +95,7 @@
         const by = f.inside.door && doors.find((d) => d.maps?.includes(dungeon.id) && d.entrance === f.inside!.door)
         const at = by ? { x: by.x, y: by.y } : dungeon.at, yards = me && me.continent === dungeon.continent ? wayOf(me.at, at).yards : undefined
         const what = t('map.search.foundIn', { what: f.note, zone: dungeon.name })
-        ;(f.does ? doers : named).push({ continent: dungeon.continent, at, title: f.name, where: dungeon.name, note: by ? t('map.search.foundIn', { what, zone: t(`map.pins.doors.${by.entrance!}`) }) : what, yards, dungeon: { id: dungeon.id, at: { u: f.inside.u, v: f.inside.v } } })
+        ;(f.does ? doers : named).push({ continent: dungeon.continent, at, title: f.name, where: dungeon.name, note: by ? t('map.search.foundIn', { what, zone: t(`map.pins.doors.${by.entrance!}`) }) : what, yards, dungeon: { id: dungeon.id, at: { u: f.inside.u, v: f.inside.v } }, ...(f.wowhead && { wowhead: f.wowhead }) })
         continue
       }
       const zone = byArea.get(f.area) // a place in a zone the app has no map of cannot be shown
@@ -102,7 +103,7 @@
       const at = unitsOfPlace(zone.rect!, f.x, f.y)
       // How far, when the character is on the same continent: there is no walking to the other.
       const yards = me && me.continent === zone.continent ? wayOf(me.at, at).yards : undefined
-      ;(f.does ? doers : named).push({ continent: zone.continent!, at, title: f.name, where: placeText(f, zone.name), note: t('map.search.foundIn', { what: f.note, zone: zone.name }), yards, ...(f.item && { item: f.item }) })
+      ;(f.does ? doers : named).push({ continent: zone.continent!, at, title: f.name, where: placeText(f, zone.name), note: t('map.search.foundIn', { what: f.note, zone: zone.name }), yards, ...(f.item && { item: f.item }), ...(f.wowhead && { wowhead: f.wowhead }) })
     }
     // Who does what was typed comes first, the nearest first; then what is called so, unless it is one of them.
     // A result with a way on foot known tells its yards, the others those of the crow.
@@ -126,7 +127,7 @@
 
   function pick(result: Result | undefined): void {
     if (!result) return
-    onpick({ continent: result.continent, at: result.at, title: result.title, where: result.where, whole: result.whole, dungeon: result.dungeon, item: result.item })
+    onpick({ continent: result.continent, at: result.at, title: result.title, where: result.where, whole: result.whole, dungeon: result.dungeon, item: result.item, wowhead: result.wowhead })
     open = false
   }
 
@@ -227,7 +228,7 @@
     height: 20px;
     border-radius: 2px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .name {

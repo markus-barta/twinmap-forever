@@ -2,7 +2,8 @@
 -- a part "alert" and the alert's number each. Said in chat once, to the character that set the alert:
 -- another one in game waits, and the right one hears it at its next login. Only read and printed.
 -- value: { who = name and surname, t = the alert's number, name = the item, at = the lowest price now,
--- when = "below", "above" or "appears", price = the line, h = the hour of the prices }.
+-- when = "below", "above" or "appears", price = the line, h = the hour of the prices, mine = true for one of the
+-- character's own auctions undercut, price then being its price of one (M26-F9) }.
 local _, ns = ...
 
 local function Money(copper)
@@ -27,6 +28,6 @@ ns.receivers.alert = function(a, part)
   if said[part] or a.who ~= ns.Key() or type(a.name) ~= "string" or not (Whole(a.at) and Whole(a.price)) then return end
   said[part] = true
   local name, hour = a.name:gsub("|", "||"), type(a.h) == "string" and a.h:match("^%d%d:%d%d$")
-  local key = a.when == "appears" and "alerts.again" or a.when == "above" and "alerts.above" or "alerts.below"
+  local key = a.mine == true and "alerts.undercut" or a.when == "appears" and "alerts.again" or a.when == "above" and "alerts.above" or "alerts.below"
   ns.Say(hour and key .. "Hour" or key, { item = name, price = Money(a.at), limit = Money(a.price), hour = hour })
 end

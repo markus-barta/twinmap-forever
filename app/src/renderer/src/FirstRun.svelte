@@ -172,7 +172,7 @@
     margin: 0;
     font: 400 34px/40px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .intro {
     max-width: 60ch;

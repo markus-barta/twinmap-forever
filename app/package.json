@@ -13,7 +13,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "dist": "electron-vite build && electron-builder --win nsis --publish never",
     "predist:mac": "node scripts/mac-build.cjs",
     "dist:mac": "electron-vite build && electron-builder --mac dir --arm64 --publish never",

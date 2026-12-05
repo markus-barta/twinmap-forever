@@ -217,6 +217,12 @@ local function Ruleset()
   return presence:match("^.- %- (.-) %- ") or presence:match("^.- %- (.+)$")
 end
 
+-- What tells the house the character stands at: also kept with its auctions (Sheet.lua).
+function ns.HouseHints()
+  local faction = Str(Try(UnitFactionGroup, "player"))
+  return { region = Str(Try(GetCurrentRegionName)), rs = Ruleset(), side = (faction == "Alliance" and "A") or (faction == "Horde" and "H") or nil, nh = AtNeutralHouse() }
+end
+
 -- Level and experience, for the bar at the foot of the app's panel. Nothing at the level cap but the level.
 -- The side too ("A" or "H"): the app shows only who serves it. And what tells the auction house the
 -- character sells at (the app's Auction House section): the region, the ruleset, the neutral town.

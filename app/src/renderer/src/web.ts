@@ -2,6 +2,7 @@
 // there. In the browser of a phone on the home network nothing has: this file puts one there
 // that hears the app on /events and asks it things on /call/<name> (main/lan.ts answers both).
 import type { LinkSnapshot } from '../../shared/link'
+import type { Look } from '../../shared/themes'
 import { feedbackLink } from '../../shared/feedback'
 import { pageOf } from '../../shared/setup'
 import { t } from '../../shared/i18n'
@@ -66,12 +67,15 @@ if (!inApp) {
     onTips: on('tips'),
     itemSources: call('item-sources', { sold: [], drops: [], found: [] }),
     onPrices: on('prices'),
+    onPricesBeside: () => {}, // the houses beside stay on the computer (M26-F3)
     ahHouse: call('ah-house', undefined),
     ahAgain: call('ah-again', undefined),
     ahHistory: call('ah-history', {}),
+    ahDayLows: call('ah-day-lows', null),
     onAlerts: on('alerts'),
     ahAlert: call('ah-alert', undefined),
     ahUnalert: call('ah-unalert', undefined),
+    ahUndercut: call('ah-undercut', true),
     // What belongs to the computer stays on the computer.
     chooseGameFolder: () => Promise.resolve(t('app.web.chooseOnComputer')),
     openCurseForge: (addon?: string) => Promise.resolve(void window.open(pageOf(addon), '_blank', 'noopener')),
@@ -83,11 +87,19 @@ if (!inApp) {
     setOnTop: () => Promise.resolve(),
     setZoom: () => Promise.resolve(),
     setWorkspaces: () => Promise.resolve(), // a phone has the defaults (M20-F13 gives it its own)
+    // The Web panel's pages are kept on the computer; here a page opens in a tab of this browser.
+    setWeb: () => Promise.resolve(),
+    pickWebFile: () => Promise.resolve(null),
+    openWebOutside: (url: string) => Promise.resolve(void window.open(url, '_blank', 'noopener')),
     setGpu: () => Promise.resolve(),
     restart: () => Promise.resolve(),
     lang: call('lang', 'enUS'),
     setLang: () => Promise.resolve(), // the language is chosen on the computer
     langAsked: () => Promise.resolve(),
+    look: call<Look | null>('look', null),
+    setTheme: () => Promise.resolve(), // the look is chosen on the computer
+    setAccent: () => Promise.resolve(),
+    setDensity: () => Promise.resolve(),
     newsSeen: () => Promise.resolve(),
     zoomBy: () => Promise.resolve(),
     setLan: () => Promise.resolve(),

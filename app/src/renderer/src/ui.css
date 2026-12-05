@@ -64,7 +64,8 @@
   --bronze-300: #eacba4;
 
   /* Gold: the ivory of the mark, for titles and labels. The yellow of the game is kept for quests (--quest). The plate of the next stop is ivory too, with a bronze band. */
-  --gold: #eacba4;
+  --accent: #eacba4; /* the accent the player may change (M29-F6): the gold is made of it */
+  --gold: var(--accent);
   --gold-pale: #fff2dd;
   --plate-top: #fff2dd;
   --plate-mid: #eacba4;
@@ -110,6 +111,119 @@
   --float: #06141df5;
   --float-edge: #cfb08a;
 
+  /* Black and white, and the shades and glints made of them, for edges, shadows, veils and the light on a raised part.
+     The two figures after the name are the alpha in hex (shade-cc is #000 at cc). --engrave: the dark line under a
+     letter cut in the stone. */
+  --white: #fff;
+  --engrave: 0 1px 0 var(--ink);
+  --shade-33: #0003;
+  --shade-44: #0004;
+  --shade-55: #0005;
+  --shade-66: #0006;
+  --shade-88: #0008;
+  --shade-99: #0009;
+  --shade-aa: #000a;
+  --shade-b3: #000000b3;
+  --shade-cc: #000c;
+  --shade-dd: #000d;
+  --glint-06: #ffffff06;
+  --glint-08: #ffffff08;
+  --glint-0a: #ffffff0a;
+  --glint-0d: #ffffff0d;
+  --glint-0f: #ffffff0f;
+  --glint-10: #ffffff10;
+  --glint-12: #ffffff12;
+  --glint-14: #ffffff14;
+  --glint-1a: #ffffff1a;
+  --glint-1f: #ffffff1f;
+  --glint-22: #fff2;
+  --glint-2e: #ffffff2e;
+  --glint-44: #fff4;
+  --glint-55: #fff5;
+  --glint-66: #fff6;
+  --glint-cc: #fffc;
+
+  /* The same colours as above, seen through: the alpha in hex after the name. */
+  --gold-0a: #eacba40a;
+  --gold-1f: #eacba41f;
+  --gold-26: #eacba426;
+  --gold-33: #eacba433;
+  --gold-4d: #eacba44d;
+  --gold-70: #eacba470;
+  --gold-glow: rgb(234 203 164 / 0.55);
+  --stone-950-66: #0c0a0866;
+  --stone-950-e6: #0c0a08e6;
+  --service-1f: #7fc8ff1f;
+  --service-22: #7fc8ff22;
+  --service-88: #7fc8ff88;
+  --quest-0d: #ffd1000d;
+
+  /* The edge and the light on top of a red button over the map; the dots of the stud between two panels under the
+     pointer; the deep end of the blue disc; the top of a tab of the Web panel. */
+  --btn-edge: #120b05;
+  --btn-shine: #ffb09a66;
+  --stud-dot-over: #fff6dc;
+  --disc-deep: #072a40;
+  --tab-top: #3a2f26;
+
+  /* A link to a page out of Twinmap, and under the pointer. */
+  --link: #7fb8f0;
+  --link-over: #a9d1f7;
+
+  /* Prices going up and down, a warning, and the small labels of the Auction House (M26): ground and letters. */
+  --rise: #8fe39a;
+  --fall: #ff8a7a;
+  --warn: #ffb86b;
+  --tag-ah-bg: #1f4d2a;
+  --tag-bad-bg: #4d1f1f;
+  --tag-vendor-bg: #4d3a1f;
+  --tag-vendor: #e3c48f;
+  --tag-disenchant-bg: #33204d;
+  --tag-disenchant: #c9a3f5;
+  --tag-cd-bg: #2c3340;
+  --tag-cd: #a9bcd6;
+  --badge-bg: #7a1d14;
+  --badge-text: #ffd9d2;
+  --chart-bar-on: #8a7259;
+  --chart-bar-label: #e8d7b5;
+  --chart-blackwater: #7ddc7a;
+  --chart-other: #ff8a7a;
+  --chart-grid: #ffffff12;
+  --chart-empty: #ffffff05;
+
+  /* What a theme leaves as it is. The game's own colours, as its windows have them: the colours of a recipe or a
+     talent for the character's skill, a worn and a broken item, the bar of a profession, the tooltip. */
+  --game-orange: #ff8040;
+  --game-yellow: #ffff00;
+  --game-green: #40bf40;
+  --game-grey: #808080;
+  --game-talent-off: #666;
+  --game-talent-edge: #555;
+  --game-wear: #ffd200;
+  --game-broken: #ff3b30;
+  --game-bar-top: #3a7bd5;
+  --game-bar-low: #1d3f7a;
+  --game-tooltip: rgb(8 9 22 / 0.96);
+  --game-tooltip-edge: #9aa3b5;
+  --game-tooltip-rule: #9aa3b555;
+  --game-tooltip-text: #cfc6b6;
+  /* And what the map draws on itself (M21 is its look): names of places and services, ships and zeppelins, a boss, and
+     the game's colours of a node for the character's skill. */
+  --map-label: #fff;
+  --map-label-small: #efe6d2;
+  --map-edge: #000;
+  --map-sea: #000;
+  --map-dock: #10161c;
+  --map-ship: #00bfff;
+  --map-zeppelin: #ff591a;
+  --map-boss-glow: #a3201a99;
+  --map-dead: #a39a8c;
+  --map-red: #ff3b30;
+  --map-orange: #ffa040;
+  --map-yellow: #ffe23a;
+  --map-green: #52d052;
+  --map-grey: #9a9a9a;
+
   /* Type */
   --font: 'Barlow Semi Condensed', 'Sofia Sans Semi Condensed', 'Segoe UI', sans-serif;
   --display: Marcellus, Forum, Georgia, serif;
@@ -127,7 +241,13 @@
 
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .85 0 0 0 0 .6 0 0 0 .24 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 
+  /* Density (M29-F6): 0 normal, 1 compact; the heights of rows, titles of blocks and items of menus are made of it. */
+  --dense: 0;
+
   caret-color: var(--gold);
+}
+:root[data-density='compact'] {
+  --dense: 1;
 }
 
 /* The page says its language (main.ts): Korean and Chinese get their fonts, the Latin letters and the numbers staying in
@@ -421,7 +541,7 @@ body {
 .band {
   display: flex;
   align-items: center;
-  height: 31px;
+  height: calc(31px - var(--dense) * 5px);
   margin: 0;
   padding: 0 16px 0 14px;
   font: var(--t-title);
@@ -463,7 +583,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 26px;
+  height: calc(26px - var(--dense) * 5px);
   padding: 0 16px;
   border: 0;
   background: none;
@@ -498,7 +618,7 @@ body {
   content: '';
   position: absolute;
   left: 5px;
-  top: 10px;
+  top: calc(10px - var(--dense) * 2.5px);
   width: 5px;
   height: 5px;
   rotate: 45deg;
@@ -513,7 +633,7 @@ body {
 }
 /* An objective under its quest. */
 .row.small {
-  height: 20px;
+  height: calc(20px - var(--dense) * 3px);
   padding-left: 28px;
   font: var(--t-small);
   color: var(--text-dim);
@@ -670,7 +790,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 26px;
+  height: calc(26px - var(--dense) * 4px);
   padding: 0 12px;
   border: 0;
   background: none;

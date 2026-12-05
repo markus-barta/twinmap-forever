@@ -148,7 +148,7 @@
   }
   /* The game's own green for what is still to do. */
   .free {
-    color: #40bf40;
+    color: var(--game-green);
   }
   .tabs {
     display: none;
@@ -181,7 +181,7 @@
     width: 22px;
     height: 22px;
     border-radius: 3px;
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .tabs span,
   h3 span {
@@ -238,11 +238,11 @@
   }
   svg path {
     fill: none;
-    stroke: #666;
+    stroke: var(--game-talent-off);
     stroke-width: 0.08;
   }
   svg polygon {
-    fill: #666;
+    fill: var(--game-talent-off);
   }
   svg .lit path {
     stroke: var(--gold);
@@ -260,20 +260,20 @@
     height: 100%;
     border-radius: 4px;
     box-shadow:
-      0 0 0 1px #000,
-      0 0 0 2px #555;
+      0 0 0 1px var(--ink),
+      0 0 0 2px var(--game-talent-edge);
     filter: grayscale(1) brightness(0.45);
   }
   .t.some img {
     filter: none;
     box-shadow:
-      0 0 0 1px #000,
-      0 0 0 2px #40bf40;
+      0 0 0 1px var(--ink),
+      0 0 0 2px var(--game-green);
   }
   .t.full img {
     filter: none;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--gold);
   }
   .t b {
@@ -282,7 +282,7 @@
     bottom: -6px;
     min-width: 22px;
     padding: 0 3px;
-    border: 1px solid #000;
+    border: 1px solid var(--ink);
     border-radius: 3px;
     background: var(--stone-950);
     font: 600 11px/14px var(--font);
@@ -290,7 +290,7 @@
     color: var(--text-off);
   }
   .t.some b {
-    color: #40bf40;
+    color: var(--game-green);
   }
   .t.full b {
     color: var(--gold);

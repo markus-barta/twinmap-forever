@@ -119,5 +119,13 @@ export const GLYPHS = {
   play: 'M5.500 3.750 12 8 5.500 12.250Z',
   // A stack of coins and one standing in front, like the game's mark of the auction house.
   coins: 'M1.5 4.5a3.5 1.5 0 1 0 7 0a3.5 1.5 0 1 0-7 0ZM1.5 4.5v7a3.5 1.5 0 0 0 7 0v-7M1.5 7a3.5 1.5 0 0 0 7 0M1.5 9.25a3.5 1.5 0 0 0 7 0M14.5 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM11.5 9.25v2.5',
+  // The bar of the Web panel (M28): back, forward, reload, open outside, save, a file of the PC, the saved pages.
+  back: 'M10 3 5 8l5 5',
+  forward: 'M6 3l5 5-5 5',
+  reload: 'M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3',
+  outside: 'M9 3h4v4M13 3 7 9M11 9.5V13H3V5h3.5',
+  star: 'M8 2.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9L8 11l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5Z',
+  file: 'M4 2h5l3 3v9H4ZM9 2v3h3',
+  lines: 'M3 4h10M3 8h10M3 12h7',
 } as const
 export type GlyphName = keyof typeof GLYPHS

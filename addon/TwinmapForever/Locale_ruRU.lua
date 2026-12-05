@@ -45,6 +45,8 @@ ns.texts.ruRU = {
   ["alerts.belowHour"] = "на аукционе: {item} за {price}, ниже {limit} (цены на {hour}).",
   ["alerts.above"] = "на аукционе: {item} за {price}, выше {limit}.",
   ["alerts.aboveHour"] = "на аукционе: {item} за {price}, выше {limit} (цены на {hour}).",
+  ["alerts.undercut"] = "ваш лот перебит: {item} по {limit} за шт., на аукционе {price}.",
+  ["alerts.undercutHour"] = "ваш лот перебит: {item} по {limit} за шт., на аукционе {price} (цены на {hour}).",
 
   ["strip.reminder"] = "Twinmap: мини-карту не закрывать,\nне поворачивать, отдалить до конца",
   ["strip.tip"] = "В подземельях приложение находит вас по этой мини-карте.",

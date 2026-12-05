@@ -57,6 +57,7 @@ export default {
   continents: {
     easternKingdoms: 'Royaumes de l’Est',
     kalimdor: 'Kalimdor',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -161,6 +162,7 @@ export default {
   label: {
     pinName: 'Nom du repère',
     far: '{far}, {time}',
+    wowhead: 'Ouvrir sur Wowhead',
     dungeonMap: 'Carte du donjon',
     raidMap: 'Carte du raid',
     send: 'Envoyer au jeu',

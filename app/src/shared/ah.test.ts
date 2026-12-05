@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as ah from './ah'
-import { ahItems, categoriesOf, chartDays, dayOfHours, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, search, typical, type AhNames, type Listing } from './ah'
+import { ahItems, categoriesOf, chartDays, dayOfHours, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, priceScale, search, typical, type AhNames, type Listing } from './ah'
 import type { ItemFacts } from './items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from '../main/client-files'
 import { sentKeys } from '../main/keys'
@@ -186,4 +186,126 @@ test('the history of a key: the day from the hours is the day the server writes,
   expect(h.hours.map((x) => x.at)).toEqual([snaps[0]![0], at])
   expect(h.days).toEqual([{ day: '2026-11-20', p: [900, 900, 1, 1] }, { day: '2026-11-21', p: [950, 950, 2, 1] }])
   expect(chartDays(at)).toEqual(['2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21'])
+  expect([chartDays(at, 30).length, chartDays(at, 30)[0], chartDays(at, 30).at(-1)]).toEqual([30, '2026-10-23', '2026-11-21'])
+})
+
+test('the chart scale leaves out a spike on a few pieces and follows the rest (M26-F1)', () => {
+  // The Arcanist's Cookbook of 3 December: 13.5g all day, then 60, 55 and 55g.
+  const day = [...Array<number>(42).fill(135000), 600000, 550000, 550000]
+  expect(priceScale(day)).toEqual({ hi: 200000, step: 50000 })
+  expect(priceScale([100000, 120000])).toEqual({ hi: 150000, step: 50000 })
+  expect(priceScale([3, 0])).toEqual({ hi: 4, step: 1 })
+  expect(priceScale([]).hi).toBe(0)
+})
+
+test('the houses beside (M26-F3): Blackwater, the other side when asked, none beside Blackwater; what is worth buying there to sell here', () => {
+  const home = { region: 'EU', ruleset: 2, side: 'A' } as const
+  expect(ah.besideOf(home, false).map(houseNumber)).toEqual([117])
+  expect(ah.besideOf(home, true).map(houseNumber)).toEqual([117, 114])
+  expect(ah.besideOf({ ...home, side: 'H' }, true).map(houseNumber)).toEqual([117, 111])
+  expect(ah.besideOf({ ...home, side: 'N' }, true)).toEqual([])
+  const at = '2026-12-03T15:17:00.000Z'
+  const here: Listing = { region: 'eu', house: 111, name: '', snapshot: at, items: { 1: [[1000, 4]], 2: [[100, 1]], 3: [[1000, 1]], 4: [[500, 2]] } }
+  // 1: after 5% 950; lots there under it: 900 x 3, 940 x 1 (960 is not). 2: dearer there. 3: 960 is not under 950. 4: not there, 5: not here.
+  const there: Listing = { ...here, house: 117, items: { 1: [[960, 5], [900, 3], [940, 1]], 2: [[200, 1]], 3: [[960, 1]], 5: [[1, 1]] } }
+  expect(ah.cheaperAt(here, there)).toEqual([{ key: '1', here: 1000, there: 900, each: 50, pieces: 4, gain: 50 * 3 + 10 }])
+})
+
+test('deals (M26-F4): what it usually costs at least is the median of the lowest of each day; under the usual, the vendor, disenchanting', () => {
+  const at = '2026-12-03T15:17:00.000Z'
+  const day = (d: string, lows: Record<string, number>): ah.DayFile => ({ day: d, hours: [], keys: Object.fromEntries(Object.entries(lows).map(([k, p]) => [k, [p, p, 1, 1]])) })
+  const days: Record<string, ah.DayFile | null> = {
+    '2026-11-27': day('2026-11-27', { 100: 100, 200: 100, 300: 7 }),
+    '2026-11-28': day('2026-11-28', { 100: 110, 200: 110, 300: 7 }),
+    '2026-11-29': day('2026-11-29', { 100: 90, 200: 90, 300: 7 }),
+    '2026-11-30': day('2026-11-30', { 100: 100, 200: 100 }),
+    '2026-12-01': day('2026-12-01', { 100: 120, 200: 120 }),
+    '2026-12-02': null, // not had: no network
+  }
+  // The day of the snapshot from its hours only: 80, not the 999 of the day before.
+  const hours: ah.HoursFile = { hours: ['2026-12-02T23:17:00.000Z', '2026-12-03T14:17:00.000Z', at], keys: { 100: [[999, 1, 1], [95, 1, 1], [80, 1, 1]], 200: [null, null, [80, 1, 1]], 300: [null, null, [7, 1, 1]] } }
+  const lows = ah.dayLows(hours, days, at)
+  expect(lows.days).toEqual(chartDays(at))
+  expect(lows.missing).toEqual(['2026-12-02'])
+  expect(lows.lows['100']).toEqual([100, 110, 90, 100, 120, null, 80])
+  expect(lows.lows['300']).toBeUndefined() // on sale 4 days of the 7
+  // 80 90 100 100 110 120: the higher middle one.
+  expect(ah.usualOf(lows.lows['100'])).toBe(100)
+  expect(ah.usualOf([1, 2, 3, 4, null, null, null])).toBeNull()
+
+  const facts: ItemFacts = {
+    100: ['Cloth', 1, 10, 7, 5, 0, 1, 0, 5, 0, 0, 20],
+    200: ['Junk', 0, 1, 15, 0, 0, 1, 0, 1, 0, 0, 1],
+    300: ['Ore', 1, 0, 7, 7, 0, 1, 0, 5, 0, 0, 20],
+    400: ['Trinket', 1, 500, 15, 0, 0, 1, 0, 1, 0, 0, 1],
+    4310: ['Gloves', 2, 300, 4, 1, 1500, 1, 0, 18, 17, 10, 1],
+  }
+  const listing: Listing = {
+    region: 'eu', house: 111, name: '', snapshot: at,
+    items: { 100: [[75, 10], [80, 5], [90, 100]], 200: [[10, 5]], 300: [[1, 1]], 400: [[450, 2], [499, 1], [500, 3]], 4310: [[400, 1], [476, 2], [477, 1], [478, 1]], 10940: [[100, 5]], 10939: [[1000, 2]], 10978: [[300, 9]] },
+  }
+  const items = ahItems(listing, facts, NAMES), row = (d: ah.Deal): unknown[] => [d.key, d.worth, d.lowest, d.pieces, d.gain]
+  // Under the usual: 20% under 100 is 80 at most, 75 x 10 and 80 x 5; the poor Junk left out, the Ore without 5 days.
+  expect(ah.dealsOf('usual', items, listing, lows).map(row)).toEqual([['100', 100, 75, 15, 25 * 10 + 20 * 5]])
+  expect(ah.dealsOf('usual', items, listing, null)).toEqual([])
+  // Under the vendor: under 500, no cut.
+  expect(ah.dealsOf('vendor', items, listing, lows).map(row)).toEqual([['400', 500, 450, 3, 50 * 2 + 1]])
+  // Under disenchanting: 503 on average (see above), 477 after the cut: 400 x 1 and 476 x 2.
+  expect(ah.dealsOf('disenchant', items, listing, lows).map(row)).toEqual([['4310', 477, 400, 3, 77 + 1 * 2]])
+  expect(ah.dealLimit('usual', 100)).toBe(80)
+  expect(ah.dealLimit('vendor', 500)).toBe(499)
+})
+
+test('buying N (M26-F7): the cheapest lots first, the last one in part; fewer on sale than asked takes them all', () => {
+  const ladder: [number, number][] = [[95, 4], [100, 10], [120, 5], [400, 1]]
+  // 12: 4 at 95 and 8 of the 10 at 100.
+  expect(ah.buyN(ladder, 12)).toEqual({ got: 12, cost: 4 * 95 + 8 * 100, last: 100, taken: [4, 8] })
+  // Exactly the first lot.
+  expect(ah.buyN(ladder, 4)).toEqual({ got: 4, cost: 380, last: 95, taken: [4] })
+  // More than the 20 on sale: all of them, short by 80.
+  expect(ah.buyN(ladder, 100)).toEqual({ got: 20, cost: 380 + 1000 + 600 + 400, last: 400, taken: [4, 10, 5, 1] })
+  expect(ah.buyN([], 5)).toEqual({ got: 0, cost: 0, last: 0, taken: [] })
+})
+
+test('the price to sell at (M26-F6): under the lowest, past a few far under the typical, the usual with none on sale', () => {
+  const at = (lots: [number, number][] | undefined, usual: number | null): unknown[] => {
+    const s = ah.sellAt(lots, usual)
+    return [s.price, s.how, s.under, s.high]
+  }
+  // A lowest like the rest: 1 copper under it, nothing cheaper.
+  expect(at([[105, 10], [100, 5], [110, 20]], 100)).toEqual([99, 'lowest', 0, false])
+  // Two lots far under the typical (105): an exception, under the first lot that is not one; the two stay under it.
+  const alone = ah.sellAt([[10, 1], [20, 1], [100, 10], [105, 10], [110, 20]], 100)
+  expect([alone.price, alone.how, alone.base, alone.under]).toEqual([99, 'past', 100, 2])
+  expect(alone.passed).toEqual({ lots: 2, pieces: 2, typical: 105, share: 2 / 42 })
+  // Three far under, but 3 pieces of 100: still an exception.
+  expect(at([[10, 1], [11, 1], [12, 1], [100, 97]], null)).toEqual([99, 'past', 3, false])
+  // Three far under with a third of the pieces: they are the price now.
+  expect(at([[50, 10], [55, 10], [60, 10], [100, 60]], null)).toEqual([49, 'lowest', 0, false])
+  // All of them far under: nothing to go past.
+  expect(at([[1, 1]], null)).toEqual([1, 'lowest', 0, false])
+  // None on sale: what it usually costs at least; without that, nothing to say.
+  expect(at(undefined, 120)).toEqual([120, 'usual', 0, false])
+  expect(at([], null)).toEqual([null, 'none', 0, false])
+  // Over 1.5 times the usual: it may not sell.
+  expect(at([[300, 1], [310, 5]], 150)).toEqual([299, 'lowest', 0, true])
+  expect(at([[300, 1], [310, 5]], 200)).toEqual([299, 'lowest', 0, false])
+})
+
+test('a recipe costs its materials at the lowest or a vendor, sells at the lower of lowest and usual after the cut', () => {
+  const listing: Listing = { region: 'eu', house: 111, name: '', snapshot: '2026-12-04T10:00:00Z', items: { 1: [[50, 3], [40, 10]], 2: [[30, 1]], 9: [[1000, 2], [1200, 2]] } }
+  const usual = (key: string): number | null => (key === '9' ? 900 : null)
+  const vendor = (item: number): number | null => (item === 2 ? 25 : item === 3 ? 4 : null)
+  const c = ah.craftOf({ spell: 18560, line: 197, item: 9, makes: 2, takes: [[1, 2], [2, 1], [3, 5]] }, listing, usual, vendor)
+  // 2 x 40 at the AH, 1 x 25 from a vendor (under 30), 5 x 4 from a vendor (not on sale here).
+  expect(c.materials.map((m) => [m.item, m.each, m.from])).toEqual([[1, 40, 'ah'], [2, 25, 'vendor'], [3, 4, 'vendor']])
+  expect(c.cost).toBe(80 + 25 + 20)
+  // Usually 900 under 1000 now: 855 after the cut, two made.
+  expect([c.at, c.sells, c.profit, c.onSale, c.cooldown]).toEqual([900, 1710, 1710 - 125, 4, true])
+  // A material nobody sells: no cost; what is not on sale: no price.
+  const none = ah.craftOf({ spell: 1, line: 171, item: 8, makes: 1, takes: [[7, 1]] }, listing, usual, vendor)
+  expect([none.cost, none.sells, none.profit, none.cooldown]).toEqual([null, null, null, false])
+  // From the cheapest lots: 12 is 10 at 40 and 2 at 50; more than on sale takes all there is.
+  expect(ah.cheapestOf(listing, '1', 12)).toEqual({ got: 12, cost: 500, lots: [[40, 10], [50, 2]] })
+  expect(ah.cheapestOf(listing, '1', 99).got).toBe(13)
 })

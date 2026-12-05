@@ -7,7 +7,7 @@ import { writeAtomic } from './atomic'
 import { alertAfter, alertFrom, type Alert, type Listing } from '../shared/ah'
 
 /** What the game is told of a met alert. */
-export type AlertNews = { who: string; t: number; name: string; at: number; when: Alert['when']; price: number; h: string }
+export type AlertNews = { who: string; t: number; name: string; at: number; when: Alert['when']; price: number; h: string; mine?: true }
 
 export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send: (parts: Record<string, AlertNews | false>) => void, now = Date.now): { all: () => Alert[]; set: (asked: unknown, listing: Listing | null) => void; remove: (t: unknown) => void; check: (listing: Listing | null) => void } {
   let alerts: Alert[] = []
@@ -36,7 +36,7 @@ export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send:
       const after = alertAfter(a, listing)
       if (after === a) return a
       changed = true
-      if (after.met && after.at !== null && a.game) parts[`alert${a.t}`] = { who: a.who, t: a.t, name: a.name, at: after.at, when: a.when, price: a.price, h: hour(after.met) }
+      if (after.met && after.at !== null && a.game) parts[`alert${a.t}`] = { who: a.who, t: a.t, name: a.name, at: after.at, when: a.when, price: a.price, h: hour(after.met), ...(a.auction !== undefined ? { mine: true as const } : {}) }
       return after
     })
     if (!changed) return

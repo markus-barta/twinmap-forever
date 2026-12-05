@@ -13,7 +13,7 @@ const sheets: Sheets = {
 test('the one in game comes first, the others by when they were last seen', () => {
   const known = knownOf(sheets, 'Catubbio Sucameli')
   expect(known.map((k) => k.key)).toEqual(['Catubbio Sucameli', 'Brunilde Ferrozampa', 'Ottavio Malvento', 'Nessuno'])
-  expect(known[0]).toEqual({ key: 'Catubbio Sucameli', class: 'WARLOCK', color: '#9482c9', level: 29, line: 'Level 29 Gnome Warlock', live: true, seen: 1000 })
+  expect(known[0]).toEqual({ key: 'Catubbio Sucameli', class: 'WARLOCK', color: '#9482c9', level: 29, line: 'Level 29 Gnome Warlock', live: true, seen: 1000, side: 'A' })
   expect(known[2]!.line).toBe('Level 12 Night Elf Mage')
   expect(known[3]).toEqual({ key: 'Nessuno', color: 'var(--text)', line: '', live: false, seen: 500 })
   expect(knownOf(sheets, null)[0]!.key).toBe('Brunilde Ferrozampa')

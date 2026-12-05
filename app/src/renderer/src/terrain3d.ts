@@ -17,7 +17,7 @@ import { BLOCK_ZOOM, HOLE, unpackLevels, type Levels } from '../../shared/levels
 import { pictureOfBlock } from '../../shared/pixels'
 import { STANDS_FILE, type Stands } from '../../shared/stands'
 import { DRY, TAR } from '../../shared/water'
-import { BLOCKS, BLOCK_YARDS, WORLDS } from '../../shared/world'
+import { BLOCKS, BLOCK_YARDS, FLOORS, WORLDS } from '../../shared/world'
 import { Buildings, DUNGEON_CUT } from './buildings3d'
 import { Daylight } from './daylight3d'
 import { Ground } from './ground3d'
@@ -115,6 +115,25 @@ interface Node {
   used: number
 }
 
+/** 1 for a chunk of land: one of a zone, or of none closed in by those (a lake); 0 for one of none that reaches the edge. */
+export function landOf(zones: Uint16Array): Uint8Array {
+  const side = Math.sqrt(zones.length), land = new Uint8Array(zones.length).fill(1), open: number[] = []
+  const out = (i: number): void => {
+    if (zones[i] || !land[i]) return
+    land[i] = 0
+    open.push(i)
+  }
+  for (let k = 0; k < side; k++) [k, (side - 1) * side + k, k * side, k * side + side - 1].forEach(out)
+  while (open.length) {
+    const i = open.pop()!, x = i % side
+    if (x > 0) out(i - 1)
+    if (x < side - 1) out(i + 1)
+    if (i >= side) out(i - side)
+    if (i < zones.length - side) out(i + side)
+  }
+  return land
+}
+
 // A file of the map as the converter keeps it, deflated; null where there is none.
 export const inflated = (url: string): Promise<Uint8Array<ArrayBuffer> | null> =>
   fetch(url)
@@ -186,6 +205,12 @@ export class Terrain {
   rooms: { pieces: Piece[]; level?: number; open?: boolean } | null = null
   private solids = new Map<number, Uint8Array | null | undefined>() // the pictures of the rooms asked about, by file: undefined while one is read
   private stood: number | null = null // the height the character last stood at in the dungeon on show
+  // A world with a floor (FLOORS: Zephras Isle over its void) draws its ground on its land only: all but the chunks of no
+  // zone in its zones.bin (main/zone-grid.ts) that reach the edge of the world through others of none. That leaves out
+  // the void and the narrow seams in it, as the 2D map does, and keeps the lakes, which have no zone either.
+  private land: Promise<Uint8Array | null> | null = null
+  private landGrid: Uint8Array | null = null
+  private floor = -Infinity
   private other: { y: number; since: number } | null = null // another floor under it, and since when
   private turning: ((now: number) => void) | null = null
   private materials: {
@@ -382,6 +407,10 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.drop()
     this.folder = folder
     this.bare = bare
+    const floor = bare ? undefined : FLOORS[WORLDS.find((w) => w.name === folder)?.continent ?? -1]
+    this.floor = floor ?? -Infinity
+    this.landGrid = null
+    this.land = floor === undefined ? null : inflated(`${TILES}/${folder}/zones.bin`).then((b) => b && landOf(new Uint16Array(b.buffer)))
     this.stood = null
     this.other = null
     ;(this.scene.fog as THREE.Fog).color.set(bare ? VOID : SKY)
@@ -1056,6 +1085,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
       }
       const key = block ?? `${n.z} ${n.x} ${n.y}`
       const texture = await this.picture(key, n)
+      if (this.land) this.landGrid = await this.land
       if (folder !== this.folder) return
       n.picture = key
       n.grid = gridOf(levels, n.z, n.x, n.y)
@@ -1160,8 +1190,18 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     const pos = new Float32Array(count * 3),
       uv = new Float32Array(count * 2),
       normal = new Float32Array(count * 3)
+    // On a world with a floor, a point of its ground is drawn on its land only, over the floor (see land).
+    const landOf = this.land && this.landGrid, floor = this.floor, side = landOf ? Math.sqrt(landOf.length) : 0, chunk = WORLD / side
+    const onLand = (x: number, z: number): boolean => {
+      // a point on the edge of chunks is on land when one of them is
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+        const c = Math.floor((x + dx) / chunk), r = Math.floor((z + dz) / chunk)
+        if (c >= 0 && r >= 0 && c < side && r < side && landOf![r * side + c]) return true
+      }
+      return false
+    }
     const h = g.heights,
-      ok = (i: number, j: number): boolean => Number.isFinite(h[i * N + j]!)
+      ok = (i: number, j: number): boolean => Number.isFinite(h[i * N + j]!) && h[i * N + j]! >= floor && (!landOf || onLand(x0 + j * step, z0 + i * step))
     const at = (i: number, j: number): number => {
       const v = h[Math.min(N - 1, Math.max(0, i)) * N + Math.min(N - 1, Math.max(0, j))]!
       return Number.isFinite(v) ? v : h[i * N + j]!

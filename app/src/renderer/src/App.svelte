@@ -1,6 +1,7 @@
 <script lang="ts">
   // The main screen: the top row with the state of the link, the map in its frame, and the Now panel.
   import { travellingOf } from '../../shared/hearth'
+  import { showLook, showWho } from './themes'
   import { experience, keptSections, linkStatus, type LinkSnapshot } from '../../shared/link'
   import { minutesFrom } from '../../shared/light'
   import { groupFrom } from '../../shared/group'
@@ -39,8 +40,9 @@
   import Professions from './Professions.svelte'
   import Spellbook from './Spellbook.svelte'
   import Talents from './Talents.svelte'
+  import Web from './Web.svelte'
   import Auction from './Auction.svelte'
-  import { homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type PricesTold } from '../../shared/ah'
+  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
   import SpellPopup from './SpellPopup.svelte'
   import NpcPanel from './NpcPanel.svelte'
@@ -142,6 +144,8 @@
       return
     }
     if (JSON.stringify(told) !== JSON.stringify(setup)) setup = told
+    // Another theme, accent or density chosen on the computer: the whole page shows it at once, here and on a phone.
+    showLook(told)
     // On a phone there are no steps to go through, only the wait for them to be done on the computer: it ends by itself.
     if (inApp) onSetup ??= !told.done
     else onSetup = !told.done
@@ -258,9 +262,16 @@
     localStorage.setItem('ahSeen', JSON.stringify(liveHouse))
   })
   const house = $derived(chosenHouse ?? seenHouse)
+  // The houses beside it (M26-F3): Blackwater, and the other side's when the player asks for it, kept for this window.
+  let otherSide = $state(localStorage.getItem('ahOtherSide') === 'yes')
+  const beside = $derived(house ? besideOf(house, otherSide) : [])
   $effect(() => {
-    if (house) void window.twinmap.ahHouse(house.region, houseNumber(house))
+    if (house) void window.twinmap.ahHouse(house.region, houseNumber(house), beside.map(houseNumber))
   })
+  function showOtherSide(on: boolean): void {
+    otherSide = on
+    localStorage.setItem('ahOtherSide', on ? 'yes' : 'no')
+  }
   function chooseHouse(h: House | null): void {
     chosenHouse = h
     if (h) localStorage.setItem('ahChosen', JSON.stringify(h))
@@ -270,6 +281,12 @@
   window.twinmap.onPrices((told) => {
     prices = told
   })
+  let besideTold = $state.raw<(PricesTold | null)[]>([null, null])
+  window.twinmap.onPricesBeside((i, told) => {
+    besideTold = besideTold.map((x, j) => (j === i ? told : x))
+  })
+  // Each house beside with its prices, none until they come.
+  const besides = $derived(beside.map((h, i): { house: House; listing: Listing | null } => ({ house: h, listing: besideTold[i]?.house === houseNumber(h) && besideTold[i]?.region === h.region ? besideTold[i]!.listing : null })))
   // Alerts on prices (M18-F10), every character's: the met ones show in Now under Attention too, and a click there opens them.
   let alerts = $state.raw<Alert[]>([])
   window.twinmap.onAlerts((all) => {
@@ -294,6 +311,8 @@
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)
   const shown = $derived(shownOf(characters, picked))
+  // An accent of the side or the class (M29-F6) follows the character shown.
+  $effect(() => showWho(shown?.side, shown?.class ? shown.color : undefined))
   const mapReady = $derived(tiles?.state === 'ready')
   const insideReady = $derived(tiles?.state === 'ready' && !!tiles.interiors && !tiles.interiors.problem)
   let wrong = $state('') // what was wrong with the folder the player picked
@@ -550,7 +569,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} />
+      <Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} />
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -670,8 +689,9 @@
   {/each}
   <div class="sec" use:section={'professions'}><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></div>
   <div class="sec" use:section={'spellbook'}><Spellbook {sheets} {shown} ready={mapReady} /></div>
+  <div class="sec" use:section={'web'}><Web kept={setup?.web} ready={!!setup} /></div>
   <div class="sec" use:section={'talents'}><Talents {sheets} {shown} ready={mapReady} /></div>
-  <div class="sec" use:section={'search'}><Auction {house} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} /></div>
+  <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></div>
 </div>
 {/if}
 
@@ -701,7 +721,7 @@
     padding: 0 154px 6px 16px;
     /* From the top: the bronze moulding along the bottom, 6 px; the grain; the ground. */
     background:
-      linear-gradient(#000, var(--bronze-700) 18%, var(--bronze-300) 42%, var(--bronze-600) 62%, var(--bronze-900) 86%, #000) bottom / 100% 6px no-repeat,
+      linear-gradient(var(--ink), var(--bronze-700) 18%, var(--bronze-300) 42%, var(--bronze-600) 62%, var(--bronze-900) 86%, var(--ink)) bottom / 100% 6px no-repeat,
       var(--grain),
       linear-gradient(var(--stone-600), var(--stone-900) 55%, var(--stone-950));
     white-space: nowrap;
@@ -718,7 +738,7 @@
     background: none;
     font: var(--t-nav);
     color: var(--nav-rest);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     cursor: pointer;
     -webkit-app-region: no-drag;
   }
@@ -730,8 +750,8 @@
     border-color: var(--bronze-500);
     background: linear-gradient(var(--stone-500), var(--stone-700));
     box-shadow:
-      inset 0 1px 0 #fff4,
-      0 0 0 1px #000;
+      inset 0 1px 0 var(--glint-44),
+      0 0 0 1px var(--ink);
     color: var(--gold);
   }
   /* Settings sit at the far end, after the state of the link. */
@@ -774,7 +794,7 @@
     background: none;
     font: var(--t-nav);
     color: var(--nav-rest);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     cursor: pointer;
     -webkit-app-region: no-drag;
   }
@@ -786,7 +806,7 @@
     display: inline-flex;
     margin-left: 4px;
     padding-left: 7px;
-    border-left: 1px solid #fff2;
+    border-left: 1px solid var(--glint-22);
     color: var(--text-dim);
   }
   button.status:hover .toggle,
@@ -808,7 +828,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .status .done {
     background: var(--done);
@@ -861,7 +881,7 @@
     -webkit-app-region: no-drag;
   }
   .unspace:hover {
-    background: #0008;
+    background: var(--shade-88);
     color: var(--text);
   }
   .tab.new {
@@ -946,7 +966,7 @@
   }
   .edit[aria-pressed='true'] {
     border-color: var(--gold);
-    background: #eacba426;
+    background: var(--gold-26);
     color: var(--gold);
   }
   .editbar {
@@ -1019,13 +1039,13 @@
     inset: 0;
     z-index: 2000;
     border: 2px solid var(--gold);
-    box-shadow: inset 0 0 24px #eacba470;
+    box-shadow: inset 0 0 24px var(--gold-70);
     pointer-events: none;
   }
   /* The drop zones: a gold veil with a full gold edge (M20-F1, drop B). */
   :global(.dockview-theme-twinmap .dv-drop-target-selection),
   :global(.dockview-theme-twinmap .dv-drop-target-anchor) {
-    background-color: #eacba44d !important;
+    background-color: var(--gold-4d) !important;
     border: 2px solid var(--gold) !important;
   }
   /* The last panel of a workspace has no cross: a workspace is never empty. */
@@ -1093,12 +1113,12 @@
     border-radius: 5px 5px 0 0;
     background: none !important;
     font: var(--t-label);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   :global(.dockview-theme-twinmap .dv-tab.dv-active-tab) {
     border-color: var(--bronze-500);
     background: linear-gradient(var(--stone-500), var(--stone-700)) !important;
-    box-shadow: inset 0 1px 0 #fff4;
+    box-shadow: inset 0 1px 0 var(--glint-44);
   }
   /* The edge between two panels side by side: a bronze stud with five dots on the seam, the seam gold while the pointer
      is on it or drags it. A double click on the one beside Now puts the panel back to its first width. */
@@ -1112,22 +1132,22 @@
     content: '';
     width: 12px;
     height: 56px;
-    border: 1px solid #000;
+    border: 1px solid var(--ink);
     border-radius: 6px;
     background:
       radial-gradient(circle, var(--gold) 1.6px, transparent 2.2px) center 14px / 12px 9px repeat-y,
       linear-gradient(90deg, var(--bronze-300), var(--bronze-600) 55%, var(--bronze-900));
     box-shadow:
-      0 0 0 1px #0008,
-      0 2px 6px #000c;
+      0 0 0 1px var(--shade-88),
+      0 2px 6px var(--shade-cc);
   }
   :global(.dockview-theme-twinmap .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash:not(.dv-disabled):hover::after),
   :global(.dockview-theme-twinmap .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash:not(.dv-disabled):active::after) {
     background:
-      radial-gradient(circle, #fff6dc 1.8px, transparent 2.4px) center 14px / 12px 9px repeat-y,
+      radial-gradient(circle, var(--stud-dot-over) 1.8px, transparent 2.4px) center 14px / 12px 9px repeat-y,
       linear-gradient(90deg, var(--gold-pale), var(--bronze-300) 55%, var(--bronze-600));
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 10px var(--gold);
   }
   :global(.dockview-theme-twinmap .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash:not(.dv-disabled):hover::before),
@@ -1148,7 +1168,7 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: #000;
+    background: var(--ink);
     /* What lies over the map asks how wide and how tall it is: on a narrow one things move out of each other's way, on a
        low one the menus scroll inside it. */
     container-type: size;
@@ -1161,26 +1181,26 @@
     z-index: 1100;
     pointer-events: none;
     box-shadow:
-      inset 0 0 0 1px #000,
+      inset 0 0 0 1px var(--ink),
       inset 0 0 0 3px var(--bronze-700),
       inset 0 0 0 5px var(--bronze-300),
       inset 0 0 0 7px var(--bronze-600),
       inset 0 0 0 9px var(--bronze-900),
-      inset 0 0 0 10px #000,
-      inset 0 0 90px 10px #000c;
+      inset 0 0 0 10px var(--ink),
+      inset 0 0 90px 10px var(--shade-cc);
   }
   /* The map's keyboard ring is drawn just inside the frame: around its own box it would lie under the moulding. */
   .mapbox:has(:global(.map:focus-visible))::after {
     box-shadow:
-      inset 0 0 0 1px #000,
+      inset 0 0 0 1px var(--map-edge),
       inset 0 0 0 3px var(--bronze-700),
       inset 0 0 0 5px var(--bronze-300),
       inset 0 0 0 7px var(--bronze-600),
       inset 0 0 0 9px var(--bronze-900),
-      inset 0 0 0 11px #000,
+      inset 0 0 0 11px var(--map-edge),
       inset 0 0 0 14px var(--gold-pale),
-      inset 0 0 0 15px #000,
-      inset 0 0 90px 10px #000c;
+      inset 0 0 0 15px var(--map-edge),
+      inset 0 0 90px 10px var(--shade-cc);
   }
   /* A round stud on each corner, a small brother of the mark: bronze ring with notches, blue disc. */
   .mapbox::before {
@@ -1204,13 +1224,13 @@
     top: 20px;
     z-index: 1200;
     pointer-events: none;
-    color: #fff;
+    color: var(--white);
     /* A real edge under the letters, as on the names hung over the map: a blur alone gives way on snow. */
-    -webkit-text-stroke: 3px #000;
+    -webkit-text-stroke: 3px var(--ink);
     paint-order: stroke fill;
     text-shadow:
-      0 1px 2px #000,
-      0 4px 12px #000c;
+      0 1px 2px var(--ink),
+      0 4px 12px var(--shade-cc);
   }
   .readout b {
     display: block;
@@ -1269,7 +1289,7 @@
     padding: 12px 16px;
     box-shadow:
       0 -1px 0 var(--bronze-600),
-      0 -2px 0 #000;
+      0 -2px 0 var(--ink);
   }
   footer p {
     display: flex;
@@ -1298,7 +1318,7 @@
     margin: 0;
     font: var(--t-zone);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .elsewhere p {
     max-width: 44ch;
@@ -1321,10 +1341,10 @@
     height: 28px;
     border: 0;
     background: linear-gradient(var(--stone-600), var(--stone-800));
-    box-shadow: inset 0 -1px 0 #000;
+    box-shadow: inset 0 -1px 0 var(--ink);
     font: var(--t-label);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     cursor: pointer;
   }
   .grip:hover {
@@ -1346,9 +1366,9 @@
     border: 0;
     background: linear-gradient(var(--stone-600), var(--stone-800));
     box-shadow:
-      inset 0 -1px 0 #000,
-      inset -1px 0 0 #000,
-      inset -2px 0 0 #ffffff14;
+      inset 0 -1px 0 var(--ink),
+      inset -1px 0 0 var(--ink),
+      inset -2px 0 0 var(--glint-14);
     color: var(--gold);
     cursor: pointer;
   }
@@ -1360,22 +1380,22 @@
   }
   .work.map-right :global(.swap) {
     box-shadow:
-      inset 0 -1px 0 #000,
-      inset 1px 0 0 #000,
-      inset 2px 0 0 #ffffff14;
+      inset 0 -1px 0 var(--map-edge),
+      inset 1px 0 0 var(--map-edge),
+      inset 2px 0 0 var(--glint-14);
   }
   /* The map on the right: the panel takes the left, and closed it lies over the map's left corner. */
   .work.map-right :global(.panel.closed) {
     right: auto;
     left: 0;
     box-shadow:
-      0 -1px 0 #000,
+      0 -1px 0 var(--map-edge),
       0 -3px 0 var(--bronze-600),
-      0 -4px 0 #000,
-      1px 0 0 #000,
+      0 -4px 0 var(--map-edge),
+      1px 0 0 var(--map-edge),
       3px 0 0 var(--bronze-600),
-      4px 0 0 #000,
-      0 -10px 24px #000a;
+      4px 0 0 var(--map-edge),
+      0 -10px 24px var(--shade-aa);
   }
   /* Closed, at any size: the map takes the width, and the panel is a sign over its corner. */
   .work.shut :global(.mapbox) {
@@ -1388,13 +1408,13 @@
     z-index: 1300;
     width: 340px;
     box-shadow:
-      0 -1px 0 #000,
+      0 -1px 0 var(--ink),
       0 -3px 0 var(--bronze-600),
-      0 -4px 0 #000,
-      -1px 0 0 #000,
+      0 -4px 0 var(--ink),
+      -1px 0 0 var(--ink),
       -3px 0 0 var(--bronze-600),
-      -4px 0 0 #000,
-      0 -10px 24px #000a;
+      -4px 0 0 var(--ink),
+      0 -10px 24px var(--shade-aa);
   }
   /* Another character shown: a band of the blue of what is on, along the top of the panel. */
   .viewing {
@@ -1404,10 +1424,10 @@
     gap: 10px;
     margin: 0;
     padding: 7px 12px 7px 16px;
-    background: linear-gradient(var(--disc-low), #072a40);
+    background: linear-gradient(var(--disc-low), var(--disc-deep));
     box-shadow:
-      inset 0 -1px 0 #000,
-      inset 0 1px 0 #ffffff1f;
+      inset 0 -1px 0 var(--ink),
+      inset 0 1px 0 var(--glint-1f);
     font: var(--t-small);
   }
   .viewing b {
@@ -1440,9 +1460,9 @@
     flex: 0 0 58%;
     min-height: 0;
     box-shadow:
-      inset 0 1px 0 #000,
+      inset 0 1px 0 var(--ink),
       inset 0 2px 0 var(--bronze-700),
-      inset 0 3px 0 #000;
+      inset 0 3px 0 var(--ink);
     padding-top: 3px;
   }
   .guide-home > :global(.block) {
@@ -1483,10 +1503,10 @@
       width: auto;
       max-height: min(62dvh, 100%);
       box-shadow:
-        0 -1px 0 #000,
+        0 -1px 0 var(--ink),
         0 -3px 0 var(--bronze-600),
-        0 -4px 0 #000,
-        0 -10px 24px #000a;
+        0 -4px 0 var(--ink),
+        0 -10px 24px var(--shade-aa);
     }
   }
   /* The name of the Auction House gives before the others: AH where the row runs short, then the

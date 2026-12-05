@@ -8,18 +8,23 @@ import { SIDE as GRID } from '../shared/heights'
 import type { GameMap } from '../shared/maps'
 import type { Table } from '../shared/wdc5'
 import { blockWater, WATER } from '../shared/water'
-import { BLOCKS, terrainFiles } from '../shared/world'
+import { BLOCKS, FLOORS, terrainFiles } from '../shared/world'
 
 export const ZONES_FILE = 'zones.bin'
 /** Chunks to a side of a continent. */
 const ZONE_SIDE = BLOCKS * 16
+/** In chunks: land narrower than this either way, in a world with a floor, is a seam of its terrain, not land. */
+const SEAM = 5
 
 /**
  * Every chunk of a continent's terrain, in a grid of ZONE_SIDE x ZONE_SIDE (north row first): its index there, the
  * game's area it belongs to, and whether it is water: its highest ground under its liquid (with no liquid read, under
  * the level of the sea). Chunks of no terrain are not visited. Read here for the zones and for the parchment.
+ * floor: the world's (FLOORS), under which the ground is no land either; nor is a piece of land narrower than SEAM either
+ * way, out in the void (the island's seams; its islet to the south is 6 by 8).
  */
-export function terrainChunks(wdt: Buffer, read: (file: number) => Buffer | null, visit: (i: number, area: number, water: boolean) => void): void {
+export function terrainChunks(wdt: Buffer, read: (file: number) => Buffer | null, visit: (i: number, area: number, water: boolean) => void, floor?: number): void {
+  const found: [number, number, boolean][] = [] // with a floor: every chunk, visited once all are read
   for (const [block, file] of terrainFiles(wdt)) {
     const adt = read(file)
     if (!adt) continue
@@ -39,9 +44,26 @@ export function terrainChunks(wdt: Buffer, read: (file: number) => Buffer | null
         const l = liquids.levels[r * GRID + c]!
         if (l > level) level = l // NaN where no liquid
       }
-      visit((row * 16 + y) * ZONE_SIDE + column * 16 + x, adt.readUInt32LE(h + 0x34), highest < (liquids ? level : 0))
+      const i = (row * 16 + y) * ZONE_SIDE + column * 16 + x, area = adt.readUInt32LE(h + 0x34), water = highest < (liquids ? level : 0)
+      if (floor === undefined) visit(i, area, water)
+      else found.push([i, area, water || highest < floor])
     }
   }
+  if (floor === undefined) return
+  const land = new Set(found.filter(([, , water]) => !water).map(([i]) => i)), kept = new Set<number>()
+  for (const start of land) {
+    // the piece of land around this chunk, side by side, and how far it reaches each way
+    const piece = [start], seen = new Set(piece)
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+    for (let n = 0; n < piece.length; n++) {
+      const i = piece[n]!, x = i % ZONE_SIDE, y = Math.floor(i / ZONE_SIDE)
+      ;(left = Math.min(left, x)), (right = Math.max(right, x)), (top = Math.min(top, y)), (bottom = Math.max(bottom, y))
+      for (const j of [i - 1, i + 1, i - ZONE_SIDE, i + ZONE_SIDE]) if (land.has(j) && !seen.has(j)) seen.add(j), piece.push(j)
+    }
+    for (const i of piece) land.delete(i)
+    if (right - left + 1 >= SEAM && bottom - top + 1 >= SEAM) for (const i of piece) kept.add(i)
+  }
+  for (const [i, area, water] of found) visit(i, area, water || !kept.has(i))
 }
 
 /** The zone of every chunk of a continent's land. read: a file of the game; areas: its AreaTable. */
@@ -55,6 +77,6 @@ export function zoneGrid(wdt: Buffer, read: (file: number) => Buffer | null, are
   const grid = new Uint16Array(ZONE_SIDE * ZONE_SIDE)
   terrainChunks(wdt, read, (i, area, water) => {
     if (!water) grid[i] = zoneOf(area)
-  })
+  }, FLOORS[continent])
   return grid
 }

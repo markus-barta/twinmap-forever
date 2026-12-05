@@ -58,6 +58,7 @@ export default {
   continents: {
     easternKingdoms: 'Östliche Königreiche',
     kalimdor: 'Kalimdor',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -161,6 +162,7 @@ export default {
   label: {
     pinName: 'Name der Markierung',
     far: '{far}, {time}',
+    wowhead: 'Auf Wowhead öffnen',
     dungeonMap: 'Dungeonkarte',
     raidMap: 'Schlachtzugskarte',
     send: 'Ins Spiel senden',

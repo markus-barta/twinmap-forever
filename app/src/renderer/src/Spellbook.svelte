@@ -127,7 +127,7 @@
     height: 30px;
     border-radius: 3px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .name {
@@ -202,7 +202,7 @@
     height: 34px;
     border-radius: 3px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-600);
   }
   /* A long name goes on two lines, as in the game's book. */
@@ -221,7 +221,7 @@
   li.passive img {
     border-radius: 50%;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--stone-500);
     filter: saturate(0.6);
   }

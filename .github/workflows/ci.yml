@@ -50,7 +50,9 @@ jobs:
   app-mac:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: macos-15
+    # Intel: the arm64 runners are often not given for minutes or hours, and the app is built for arm64 all the same
+    # (dist:mac passes --arm64, the capture helper is compiled with -target arm64; lipo checks it below).
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: app

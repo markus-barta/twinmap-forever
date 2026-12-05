@@ -79,11 +79,14 @@ export default {
     },
   },
 
-  // The two continents: buttons at the top of the map, and what the map is called where no zone is.
+  // The two continents and Zephras Isle: buttons at the top of the map, and what the map is called where no zone is.
   // The game's own names: write them as the game writes them in this language.
   continents: {
     easternKingdoms: 'Eastern Kingdoms',
     kalimdor: 'Kalimdor',
+    // Zephras Isle, the island of Forever with a map of its own, shortened on its button. A name of Forever the game
+    // does not translate: the same in every language.
+    zephras: 'Zephras',
   },
 
   // The buttons in the corners of the map (Map.svelte).
@@ -233,6 +236,9 @@ export default {
     pinName: 'Name of the pin',
     // A line of the label. {far}: one of map.way, as 260 yd north-east; {time}: map.way.onFoot.
     far: '{far}, {time}',
+    // A link under the distance (M28-F3), also on the page of an item: opens the page of the quest, the NPC, the object or the
+    // item on Wowhead, in the Web panel or the browser. Wowhead is the site's name, never translated.
+    wowhead: 'Open on Wowhead',
     // Buttons on the door of a dungeon or raid, opening its map. Short.
     dungeonMap: 'Dungeon Map',
     raidMap: 'Raid Map',

@@ -263,7 +263,8 @@ export function finishedInteriors(folder: string): Interiors | null {
   const file = join(folder, INTERIORS_FILE)
   if (!existsSync(file)) return null
   const interiors = JSON.parse(readFileSync(file, 'utf8')) as Interiors
-  return interiors.format === FORMAT ? interiors : null
+  // One made before a world was drawn (Zephras Isle, M27) has not its buildings: made again.
+  return interiors.format === FORMAT && WORLDS.every((w) => interiors.maps.some((m) => m.kind === 'world' && m.id === w.continent)) ? interiors : null
 }
 
 /**

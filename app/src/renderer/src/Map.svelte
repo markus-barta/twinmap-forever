@@ -35,11 +35,13 @@
   import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
+  import type { Wowhead } from '../../shared/wowhead'
+  import { openWowhead } from './wowhead.svelte'
   import { coins } from '../../shared/items'
   import { gatherColour, GATHER_SKILL, HERBS, iconOf, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
   import { WORLDS } from '../../shared/world'
-  import { groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
+  import { gatherChosen, gatherFrom, gatherSettled, gatherShown, groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
   import { hearthInn, notLearned } from '../../shared/hearth'
   import { fitNames, tierRank, tierShows, type Avoid, type NameBox, type NameTier, type Place } from '../../shared/places'
   import { knowLand, placeText, RUN, wayTo, zoneAt, type Size } from '../../shared/point-label'
@@ -67,12 +69,12 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
-  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor') }
+  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor'), 2991: t('map.continents.zephras') }
   // Two cities lie wholly under a roof, though the game calls them outdoors (one can ride there).
   // Ironforge is always on the map from the inside: what is above it is bare mountain, and the
   // player looks for the city there. Undercity shows only from within, as a cave does: above it
@@ -126,11 +128,13 @@
   }
   let kindsOff = $state(savedList('kindsOff'))
   let hideGrey = $state(savedList('hideGrey'))
+  // Ore and herbs, character by character (layers.ts): who is the character shown, whose profession and choice count.
+  let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))
   let kindsOpen = $state<'ore' | 'herbs' | null>(null)
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
   // pin: the same point as the game names it, a zone map and a place on it; none where no zone is.
-  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin } | null>(null)
+  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead } | null>(null)
   // A vendor or a trainer labelled: its panel opens at the top of the side panel (NpcPanel.svelte).
   // A trainer inside a dungeon clicked or found (dungeon-trainers.ts): its panel opens as for a pin of the world map, with no label.
   let insideNpc = $state<FixedPin | null>(null)
@@ -641,7 +645,8 @@
       const html = `<span>${text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`
       named.push({ tier, text, at, sizes: {}, marker: L.marker(at, { interactive: false, keyboard: false, icon: L.divIcon({ className: `place ${tier}`, html, iconSize: [0, 0] }) }).addTo(labels) })
     }
-    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect)
+    // A map of no area owns no ground and names nothing (Zephras Isle's 2665, an older picture of the island).
+    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect && m.area)
     // ponytail: a city is told from a region by the size of its map (Stormwind, the largest, is 2.0 million
     // square yards; Moonglade, the smallest region, 3.5). Read the kind of area from the game if a city ever outgrows this.
     for (const m of zones) if ((m.rect!.maxX - m.rect!.minX) * (m.rect!.maxY - m.rect!.minY) > CITY_UNDER) name('region', m.name, boundsOf(m).getCenter())
@@ -710,7 +715,8 @@
     writeNames()
     showCities()
     showCaves()
-    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0)
+    // Zephras Isle has no map of a continent, only its zone's, which is the whole island.
+    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0) ?? maps.find((m) => m.level === 'zone' && m.continent === which && m.parent !== 0)
     // At once: a zoom still running would end by putting this view back over whatever came after it.
     if (fit && whole?.rect) map.fitBounds(boundsOf(whole), { animate: false })
   }
@@ -951,7 +957,7 @@
    * Takes the map to a place and opens the label on it: for a row chosen in the panel, for a
    * result of the search. zoom: how near to look, when the map is farther than that.
    */
-  export function goTo(to: { continent: Continent; at: Point; title: string; where?: string; zoom?: number; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number }): void {
+  export function goTo(to: { continent: Continent; at: Point; title: string; where?: string; zoom?: number; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number; wowhead?: Wowhead }): void {
     if (!map || !maps.length) return
     // Someone inside a dungeon: its map, on that place, and the panel of the trainer standing there. Where the app has
     // no rooms of the dungeon, its door on the world map.
@@ -988,6 +994,7 @@
       box: frameSize(),
       pin: found ? { m: found.zone.id, ...found.place } : null,
       ...(to.item && { item: to.item }), // an item found: its picture beside the name
+      ...(to.wowhead && { wowhead: to.wowhead }),
     }
     // A vendor or a trainer found, by its name or as the one who sells the item found: its panel opens as for a click on its pin.
     // The nearest to the place: in a town several vendors of one thing stand within a step of the map.
@@ -1089,7 +1096,7 @@
     else if (!loose && !gliding && !map.getCenter().equals(here)) map.panTo(here, { animate: !still(), duration: 0.35 })
   }
 
-  // Where the character is on the map, or nothing: a place with no map, or one outside the two continents.
+  // Where the character is on the map, or nothing: a place with no map, or one outside the worlds the map draws.
   let placed = false
   let arriving: number | null = null // yards the 3D view showed when the character went into a dungeon, until its first place in it
   let under = '' // the buildings whose rooms are on show on a continent: the character is under their roof
@@ -1664,6 +1671,7 @@
       // Under each quest, how far it is as the game words it, a line each as in the game's own tracker.
       const quests = p.quests.flatMap((quest) => [...(quest !== p.name ? [quest] : []), ...(p.objectives?.[quest] ?? []).map((o) => `- ${o.text}`)])
       labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...quests], { zone, place: { x: p.x, y: p.y } })
+      if (labelled && p.wowhead) labelled.wowhead = { ...p.wowhead }
     }
     for (const { p, zone } of alone) {
       if (!zone.rect || p.type === 'objective') continue
@@ -1768,10 +1776,21 @@
       return !skill[layer] || p.need === undefined || gatherColour(p.need, skill[layer]) !== 'grey'
     }
   }
+  /** Whether a layer is on: ore and herbs for the character shown, the others as the player left them. */
+  const layerOn = (id: LayerId): boolean => (id === 'ore' || id === 'herbs' ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
+  function setLayer(id: LayerId, on: boolean): void {
+    if (id === 'ore' || id === 'herbs') gather = gatherChosen(gather, who, id, skillOf(id), on)
+    else layers[id] = on
+  }
   /** Turns a whole group of layers on or off. */
   function showAll(ids: readonly LayerId[], on: boolean): void {
-    for (const id of ids) layers[id] = on
+    for (const id of ids) setLayer(id, on)
   }
+  // A choice the character's skills have come to agree with (a profession learned since) is forgotten.
+  $effect(() => {
+    const settled = gatherSettled(gather, who, { ore: skillOf('ore'), herbs: skillOf('herbs') })
+    if (settled !== gather) gather = settled
+  })
   // They are painted on one canvas, not made one element each: three thousand elements over the map
   // brought dragging down to eight frames a second. Each is the picture the game itself has for it
   // (main/icons.ts takes them from the player's game); where the game gave none, the shapes and
@@ -1852,7 +1871,7 @@
     // What the label is open on is drawn even with its layers off: the search or a panel led there, and the line points at it.
     const here = labelled && labelled.continent === continent ? at(labelled.units) : null
     const labelledAt = (where: L.LatLng): boolean => !!here && here.equals(where, 1e-6)
-    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layers[layer] && far >= FIXED_ZOOM[layer]))
+    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layerOn(layer) && far >= FIXED_ZOOM[layer]))
     const shown = (layer: FixedLayer): boolean => showing.has(layer)
     const kindShown = kindShownNow(), lists = new Set(marked)
     // Ore and herbs first, so that who offers a service is painted over them.
@@ -1883,13 +1902,14 @@
           .on('click', () => {
             labelPin({ x: where.lng, y: -where.lat }, p.name, [...(p.sub ? [p.sub] : []), p.layers.map(layerName).join(', ')], { zone, place: { x: p.x, y: p.y } })
             if (labelled && p.npc) labelled.npc = { ...p }
+            if (labelled && p.npc) labelled.wowhead = { kind: 'npc', id: p.npc }
           })
           .addTo(fixedGroup)
       }
     }
   }
   $effect(() => {
-    void [laid, inside, threeD, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 
@@ -2385,6 +2405,7 @@
     localStorage.setItem('layers', JSON.stringify(layers))
     localStorage.setItem('kindsOff', JSON.stringify(kindsOff))
     localStorage.setItem('hideGrey', JSON.stringify(hideGrey))
+    localStorage.setItem('gather', JSON.stringify(gather))
     if (!map) return
     layout()
     if (layers.bosses) pins.addTo(map)
@@ -2489,6 +2510,8 @@
       onremove={() => setPins(removePin(myPins, savedIndex))}
       onclose={() => (labelled = null)}
       dungeons={labelled.dungeons}
+      wowhead={labelled.wowhead}
+      onwowhead={openWowhead}
       ondungeon={(id) => openDungeon(id, labelled?.wing)}
     />
   {/key}
@@ -2504,7 +2527,7 @@
         <button class="btn" aria-pressed={dungeonRoute} title={t(routesHere.some((r) => r.rough) ? 'map.corner.routeRoughTip' : 'map.corner.routeTip')} onclick={() => setDungeonRoute(!dungeonRoute)}>{t('map.corner.route')}</button>
       {/if}
     {/if}
-    {#each [1, 0] as const as which (which)}
+    {#each [1, 0, 2991] as const as which (which)}
       <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
     {/each}
     <button class="btn" aria-expanded={layersOpen} aria-controls="layers" title={t('map.layers.buttonTip')} onclick={() => (layersOpen = !layersOpen)}>{t('map.layers.button')}</button>
@@ -2539,13 +2562,13 @@
         {#if group.layers.some((layer) => layer.built)}
           <!-- The name of a group turns all of it off, or on when any of it is off. -->
           {@const all = group.layers.filter((layer) => layer.built).map((layer) => layer.id)}
-          {@const on = all.every((id) => layers[id])}
+          {@const on = all.every(layerOn)}
           <button class="group" aria-pressed={on} title={on ? t('map.layers.hideAll', { group: groupName(group.id) }) : t('map.layers.showAll', { group: groupName(group.id) })} onclick={() => showAll(all, !on)}>{groupName(group.id)}</button>
           {#each group.layers as layer (layer.id)}
             {#if layer.built}
               {@const sub = kindsOf(layer.id)}
               <label class="item" class:open={kindsOpen === layer.id}>
-                <input type="checkbox" class="check" bind:checked={layers[layer.id]} />{layerName(layer.id)}
+                <input type="checkbox" class="check" checked={layerOn(layer.id)} onchange={(e) => setLayer(layer.id, e.currentTarget.checked)} />{layerName(layer.id)}
                 {#if sub.length}
                   {@const on = sub.filter((k) => !kindsOff.includes(k.key)).length}
                   <span class="num">{on < sub.length ? `${on}/${sub.length}` : ''}</span>
@@ -2614,7 +2637,7 @@
   .map {
     position: absolute;
     inset: 0;
-    background: #000; /* the sea of the game's own pictures ends in black */
+    background: var(--map-sea); /* the sea of the game's own pictures ends in black */
   }
 
   /* The 3D view lies over the 2D map, under the controls; hidden, it keeps its size. */
@@ -2651,8 +2674,8 @@
     z-index: 1200;
     margin: 0;
     padding: 2px 8px;
-    background: rgb(0 0 0 / 0.6);
-    color: #fff;
+    background: var(--shade-99);
+    color: var(--white);
     font: 14px monospace;
     pointer-events: none;
   }
@@ -2684,7 +2707,7 @@
     border-radius: 50%;
     box-shadow:
       0 0 0 2px var(--gold),
-      0 0 14px 3px rgb(234 203 164 / 0.55);
+      0 0 14px 3px var(--gold-glow);
     pointer-events: none;
   }
   .compass :global(canvas) {
@@ -2696,29 +2719,29 @@
     display: flex;
     height: 32px;
     padding: 0;
-    border: 1px solid #120b05;
+    border: 1px solid var(--btn-edge);
     border-radius: 4px;
     cursor: pointer;
     font: var(--t-label);
     color: var(--bronze-500);
-    text-shadow: 0 1px 0 #000;
-    background: linear-gradient(#000, var(--stone-800));
+    text-shadow: var(--engrave);
+    background: linear-gradient(var(--ink), var(--stone-800));
     box-shadow:
       inset 0 0 0 1px var(--bronze-700),
-      inset 0 2px 4px #000,
-      0 2px 4px #000d;
+      inset 0 2px 4px var(--ink),
+      0 2px 4px var(--shade-dd);
   }
   .view:hover {
     box-shadow:
       inset 0 0 0 1px var(--bronze-500),
-      inset 0 2px 4px #000,
-      0 2px 4px #000d;
+      inset 0 2px 4px var(--ink),
+      0 2px 4px var(--shade-dd);
   }
   .view:focus-visible {
     outline: none;
     box-shadow:
       inset 0 0 0 1px var(--bronze-500),
-      0 0 0 5px #000;
+      0 0 0 5px var(--ink);
   }
   .view span {
     position: relative;
@@ -2738,10 +2761,10 @@
     transition: transform 180ms ease;
     background: linear-gradient(var(--red-top), var(--red-mid) 55%, var(--red-low));
     box-shadow:
-      inset 0 1px 0 #ffb09a66,
+      inset 0 1px 0 var(--btn-shine),
       inset 0 0 0 1px var(--bronze-400),
-      inset 0 -6px 8px #0005,
-      0 1px 3px #000;
+      inset 0 -6px 8px var(--shade-55),
+      0 1px 3px var(--ink);
   }
   .view[aria-checked='true'] .knob {
     transform: translateX(38px);
@@ -2795,10 +2818,10 @@
   }
   .tag {
     margin-right: 4px;
-    color: #fff;
+    color: var(--white);
     text-shadow:
-      0 1px 3px #000,
-      0 0 2px #000;
+      0 1px 3px var(--ink),
+      0 0 2px var(--ink);
   }
 
   /* Layers stays open until it is closed. It ends above the zoom buttons; on a low map it scrolls. */
@@ -2829,7 +2852,7 @@
     flex: none;
     width: 18px;
     height: 18px;
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
   .kind.faded {
     opacity: 0.42;
@@ -2840,22 +2863,22 @@
   }
   /* The game's colours of a node for the character's skill. */
   .kind .red {
-    color: #ff3b30;
+    color: var(--map-red);
   }
   .kind .orange {
-    color: #ffa040;
+    color: var(--map-orange);
   }
   .kind .yellow {
-    color: #ffe23a;
+    color: var(--map-yellow);
   }
   .kind .green {
-    color: #52d052;
+    color: var(--map-green);
   }
   .kind .grey {
-    color: #9a9a9a;
+    color: var(--map-grey);
   }
   .layers .item.open {
-    background-color: #ffffff1f;
+    background-color: var(--glint-1f);
   }
   .layers .num {
     font: var(--t-small);
@@ -2918,7 +2941,7 @@
     box-sizing: border-box;
     border: 2px solid var(--gold);
     border-radius: 50%;
-    box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000, 0 0 10px 2px var(--on-glow);
+    box-shadow: 0 0 0 1.5px var(--map-edge), inset 0 0 0 1.5px var(--map-edge), 0 0 10px 2px var(--on-glow);
     animation: ring 1.1s ease-in-out infinite alternate;
   }
   @keyframes -global-ring {
@@ -2937,18 +2960,18 @@
     background: radial-gradient(circle at 40% 35%, var(--disc-top), var(--disc-low));
     box-shadow:
       0 0 0 1.6px var(--guide-ring),
-      0 0 0 3px #000;
-    --guide-ring: #cfb08a;
+      0 0 0 3px var(--map-edge);
+    --guide-ring: var(--bronze-400);
   }
   .map :global(.guide-step.now) {
-    --guide-ring: #fff2dd;
+    --guide-ring: var(--gold-pale);
   }
   .map :global(.guide-step b) {
     font: 600 12px/1 var(--font);
     font-variant-numeric: tabular-nums;
-    color: #f3ead9;
+    color: var(--text);
     paint-order: stroke;
-    -webkit-text-stroke: 2.4px #000;
+    -webkit-text-stroke: 2.4px var(--map-edge);
   }
   .map :global(.guide-step.now b) {
     font-size: 14px;
@@ -2957,8 +2980,8 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #fff2dd;
-    box-shadow: 0 0 0 1px #000;
+    background: var(--gold-pale);
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
 
   /* A stop of the route: a dark disc with a gold ring, its number in white beside it. */
@@ -2973,11 +2996,11 @@
     border: 2.5px solid var(--gold);
     border-radius: 50%;
     background: var(--plate-ink);
-    box-shadow: 0 0 0 1.5px #000;
+    box-shadow: 0 0 0 1.5px var(--map-edge);
   }
   .map :global(.stop.last i) {
     box-shadow:
-      0 0 0 1.5px #000,
+      0 0 0 1.5px var(--map-edge),
       inset 0 0 0 1.5px var(--plate-ink),
       inset 0 0 0 3px var(--gold);
   }
@@ -2990,9 +3013,9 @@
     box-sizing: border-box;
     border-radius: 50%;
     background: var(--gold);
-    box-shadow: 0 0 0 1.5px #000;
+    box-shadow: 0 0 0 1.5px var(--map-edge);
     font: 700 12px/17px var(--font);
-    color: #000;
+    color: var(--map-edge);
     text-align: center;
   }
   .map :global(.route-number.done) {
@@ -3003,11 +3026,11 @@
     left: 20px;
     top: -2px;
     font: 600 14px/20px var(--font);
-    color: #fff;
+    color: var(--map-label);
     text-shadow:
-      0 0 2px #000,
-      0 0 2px #000,
-      0 1px 2px #000;
+      0 0 2px var(--map-edge),
+      0 0 2px var(--map-edge),
+      0 1px 2px var(--map-edge);
   }
   .map :global(.me),
   .map :global(.door),
@@ -3022,13 +3045,13 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    border: 2px solid #00bfff;
+    border: 2px solid var(--map-ship);
     border-radius: 50%;
-    background: #10161c;
-    box-shadow: 0 0 0 1px #000;
+    background: var(--map-dock);
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
   .map :global(.dock.zeppelin) {
-    border-color: #ff591a;
+    border-color: var(--map-zeppelin);
   }
   .map :global(.dock b),
   .map :global(.sign b) {
@@ -3037,14 +3060,14 @@
     left: 27px;
     white-space: nowrap;
     font: 600 12.5px/15px var(--font);
-    color: #fff;
-    -webkit-text-stroke: 3px #000;
+    color: var(--map-label);
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
   }
   .map :global(.dock small) {
     display: block;
     font: 500 11.5px/14px var(--font);
-    color: #efe6d2;
+    color: var(--map-label-small);
   }
   .map:global(.docks-named) :global(.dock b) {
     display: block;
@@ -3096,13 +3119,13 @@
     white-space: nowrap;
     opacity: 0;
     transition: opacity 0.3s;
-    color: #fff;
+    color: var(--map-label);
     /* The close edge is a real one, drawn under the letters: a blur alone gives way on snow. */
-    -webkit-text-stroke: 3px #000;
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
     text-shadow:
-      0 1px 2px #000,
-      0 4px 12px #000c;
+      0 1px 2px var(--map-edge),
+      0 4px 12px var(--shade-cc);
   }
   .map :global(.place.on span) {
     opacity: 1;
@@ -3125,7 +3148,7 @@
   .map :global(.area span) {
     font: 500 13.5px/17px var(--font);
     letter-spacing: 0.02em;
-    color: #efe6d2;
+    color: var(--map-label-small);
   }
 
   .map :global(.relief) {
@@ -3144,7 +3167,7 @@
      the names of the places. */
   .map :global(.boss) {
     border-radius: 50%;
-    box-shadow: 0 0 10px 4px #a3201a99;
+    box-shadow: 0 0 10px 4px var(--map-boss-glow);
   }
   /* A trainer's name, and what it is under it: both under the middle of its picture. */
   .map :global(.trainer-name) {
@@ -3157,13 +3180,13 @@
     box-shadow: none;
     font: var(--t-small);
     font-weight: 600;
-    color: #fff;
+    color: var(--map-label);
     white-space: nowrap;
-    -webkit-text-stroke: 3px #000;
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
   }
   .map :global(.boss-name.dead) {
-    color: #a39a8c;
+    color: var(--map-dead);
     text-decoration: line-through;
   }
   .bosses .dead {
@@ -3180,8 +3203,8 @@
     border-radius: 0;
     background: var(--float);
     box-shadow:
-      0 0 0 1px #000,
-      0 6px 16px #000000b3;
+      0 0 0 1px var(--map-edge),
+      0 6px 16px var(--shade-b3);
     font: var(--t-small);
     color: var(--text);
   }

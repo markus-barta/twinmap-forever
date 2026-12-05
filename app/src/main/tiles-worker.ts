@@ -46,6 +46,11 @@ import { convertWorld, dropOtherBuilds, finished, ICONS_FOLDER, MAPS_FILE, PLACE
 
 // openmap: OpenMap's fills for the parchment, shipped beside the walking grid (scripts/import-openmap.js).
 const { gameFolder, base, nav, openmap } = workerData as { gameFolder: string; base: string; nav: string; openmap?: string }
+// The walking grid shipped with the app for a world, or null where it has none.
+const navOf = (continent: number): ReturnType<typeof navFrom> => {
+  const file = join(nav, `nav${continent}.json`)
+  return existsSync(file) ? navFrom(readFileSync(file, 'utf8')) : null
+}
 const tell = (status: TilesStatus): void => parentPort?.postMessage(status)
 /** In the folder of the build: the language of the game the names were read in (its textLocale). */
 const LOCALE_FILE = 'locale.txt'
@@ -180,12 +185,23 @@ try {
     missing += result.missing
     converted ||= result.converted
   })
-  // The maps of the game and where each lies: what places the character on the tiles.
-  if (!existsSync(join(folder, MAPS_FILE))) {
+  // The maps of the game and where each lies: what places the character on the tiles. One made before a world was drawn
+  // (Zephras Isle, M27) has none of its maps placed on it: made again.
+  const placedOn = (): boolean => {
+    try {
+      const maps = JSON.parse(readFileSync(join(folder, MAPS_FILE), 'utf8')) as GameMap[]
+      return WORLDS.every((w) => maps.some((m) => m.continent === w.continent))
+    } catch {
+      return false
+    }
+  }
+  if (!placedOn()) {
     const files = open()
     const uiMap = files.read(UI_MAP_FILE), assignments = files.read(UI_MAP_ASSIGNMENT_FILE)
     if (!uiMap || !assignments) throw new Error('the game has no table of its maps')
     writeFileSync(join(folder, MAPS_FILE), JSON.stringify(gameMaps(table(uiMap), table(assignments))))
+    // and the names, which were made from them
+    rmSync(join(folder, PLACES_FILE), { force: true })
   }
   // The names of towns, points of interest and areas, to write over the map. A folder made before
   // the app knew of them gets them now.
@@ -337,7 +353,7 @@ try {
       const walkers = new Map<number, Walker | null>()
       const walk = (continent: number): Walker | null => {
         if (!walkers.has(continent)) {
-          const data = navFrom(readFileSync(join(nav, `nav${continent}.json`), 'utf8'))
+          const data = navOf(continent)
           walkers.set(continent, data && walker(data))
         }
         return walkers.get(continent)!
@@ -383,7 +399,7 @@ try {
     if (!standsMade(folder, WORLDS.map((w) => w.name), grid)) {
       const started = Date.now()
       const cells = makeStands(folder, WORLDS, (continent) => {
-        const data = navFrom(readFileSync(join(nav, `nav${continent}.json`), 'utf8'))
+        const data = navOf(continent)
         return data && walker(data)
       }, grid)
       parentPort?.postMessage({ buildings: { stands: cells, seconds: (Date.now() - started) / 1000 } })

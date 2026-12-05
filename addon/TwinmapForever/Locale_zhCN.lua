@@ -44,6 +44,8 @@ ns.texts.zhCN = {
   ["alerts.belowHour"] = "{item}在拍卖行的价格为{price}，低于{limit}（{hour}的价格）。",
   ["alerts.above"] = "{item}在拍卖行的价格为{price}，高于{limit}。",
   ["alerts.aboveHour"] = "{item}在拍卖行的价格为{price}，高于{limit}（{hour}的价格）。",
+  ["alerts.undercut"] = "你的{item}（单价{limit}）被压价：拍卖行{price}。",
+  ["alerts.undercutHour"] = "你的{item}（单价{limit}）被压价：拍卖行{price}（{hour}的价格）。",
 
   ["strip.reminder"] = "Twinmap：请勿遮挡微缩地图，\n不要旋转，缩到最小",
   ["strip.tip"] = "在地下城中，Twinmap通过这个微缩地图找到你的位置。",
