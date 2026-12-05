@@ -2,6 +2,7 @@
 // with the names of the player's own QuestieDB.
 import { gathered } from './geo'
 import type { FixedPin } from './services'
+import type { Wowhead } from './wowhead'
 
 /** An icon Questie holds on the game's map: its quest, and its place in percent of the map of a zone. */
 export interface QuestIcon {
@@ -49,6 +50,8 @@ export interface QuestPin {
   rewards?: Record<string, QuestReward>
   /** How far each of them is, by its line in quests: only those of the log whose objectives the game words. */
   objectives?: Record<string, QuestObjective[]>
+  /** Its page on Wowhead (M28-F3): the quest, where a giver or a hand-in is there for one quest; else who or what stands there. */
+  wowhead?: Wowhead
 }
 /** An objective of a quest of the log as the game words it, with its count ("Gnoll Paw: 3/8"). */
 export interface QuestObjective {

@@ -139,7 +139,7 @@
     margin-bottom: 6px;
     font: var(--t-title);
     color: var(--gold-pale);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .empty p {
     margin: 0 0 10px;
@@ -150,7 +150,7 @@
     font: var(--t-body);
     color: var(--text);
     background: var(--stone-950);
-    box-shadow: inset 0 1px 2px #000;
+    box-shadow: inset 0 1px 2px var(--ink);
   }
   .empty small {
     display: block;
@@ -160,8 +160,8 @@
     flex: none;
     padding: 10px 16px 12px;
     box-shadow:
-      0 1px 0 #0008,
-      0 2px 0 #ffffff0a;
+      0 1px 0 var(--shade-88),
+      0 2px 0 var(--glint-0a);
   }
   .from {
     display: flex;
@@ -187,7 +187,7 @@
   .name {
     font: var(--t-title);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -197,7 +197,7 @@
     margin-top: 10px;
     border: 1px solid var(--bronze-600);
     background: var(--stone-950);
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .bar i {
     display: block;
@@ -265,7 +265,7 @@
     cursor: pointer;
   }
   .step.click:hover {
-    background: #ffffff0f;
+    background: var(--glint-0f);
   }
   .hit:focus-visible {
     outline: 2px solid var(--gold-pale);
@@ -280,12 +280,12 @@
     place-content: center;
     font: 600 12px/1 var(--font);
     font-variant-numeric: tabular-nums;
-    color: #f3ead9;
-    text-shadow: 0 1px 0 #000;
+    color: var(--text);
+    text-shadow: var(--engrave);
     background: radial-gradient(circle at 40% 35%, var(--disc-top), var(--disc-low));
     box-shadow:
       0 0 0 1.5px var(--bronze-400),
-      0 0 0 2.5px #000;
+      0 0 0 2.5px var(--ink);
   }
   .title {
     color: var(--text);
@@ -333,7 +333,7 @@
     height: 5px;
     border-radius: 50%;
     background: var(--text-dim);
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .lines em {
     font-style: normal;
@@ -353,11 +353,11 @@
     background: var(--stone-700);
     box-shadow:
       0 0 0 1.5px var(--bronze-700),
-      0 0 0 2.5px #000;
+      0 0 0 2.5px var(--ink);
     color: var(--text-dim);
   }
   .step.done .n {
-    color: #5fe35a;
+    color: var(--done);
   }
   .step.done .title,
   .step.skipped .title,
@@ -365,24 +365,24 @@
     color: var(--text-dim);
   }
   .step.current {
-    background: linear-gradient(90deg, #eacba41f, #eacba40a 70%, transparent);
+    background: linear-gradient(90deg, var(--gold-1f), var(--gold-0a) 70%, transparent);
     box-shadow:
       inset 3px 0 0 var(--gold),
-      inset 0 1px 0 #eacba433,
-      inset 0 -1px 0 #eacba433;
+      inset 0 1px 0 var(--gold-33),
+      inset 0 -1px 0 var(--gold-33);
     padding-top: 10px;
     padding-bottom: 11px;
   }
   .step.current .n {
     box-shadow:
       0 0 0 2px var(--gold-pale),
-      0 0 0 3px #000,
-      0 0 10px #2798ba;
+      0 0 0 3px var(--ink),
+      0 0 10px var(--disc-top);
   }
   .step.current .title {
     font: var(--t-title);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .step.current .lines li {
     font: var(--t-body);

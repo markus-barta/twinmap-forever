@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
@@ -9,7 +10,7 @@ import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
-import { ITEMS_FILE } from '../shared/items'
+import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
@@ -35,6 +36,8 @@ import type { Answer, Asked, Placed, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
+import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
+import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
@@ -52,6 +55,7 @@ import { planAskFrom, type PlanLeg, type PlanWork } from '../shared/plan'
 import { farAskFrom, trackAskFrom, walkAskFrom, type Far, type FarAsk, type Floors, type TrackAsk, type WalkAsk, type WalkPath } from '../shared/walk'
 import { startPrices } from './prices'
 import { startAlerts } from './alerts'
+import { startUndercut } from './undercut'
 import type { Listing } from '../shared/ah'
 
 const captureReady = loadCapture().catch((error) => `capture: ${describe(error)}`)
@@ -314,6 +318,32 @@ function macButtons(win: BrowserWindow): void {
   watch()
 }
 
+// The Web panel (M28) shows a page of the player's in a webview: one kind only, in its own session, with nothing of the
+// app in it (no preload, no Node), and never anything but the web or a file of the PC. A link that opens a window opens in
+// the panel instead; the page is granted no permission (notifications, place, camera, microphone).
+function guardWeb(win: BrowserWindow): void {
+  const allowed = (url: string): boolean => url === 'about:blank' || webUrl(url) !== null
+  win.webContents.on('will-attach-webview', (event, prefs, params) => {
+    delete prefs.preload
+    Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, allowRunningInsecureContent: false })
+    if (params.partition !== WEB_PARTITION || !allowed(params.src ?? 'about:blank')) event.preventDefault()
+  })
+  win.webContents.on('did-attach-webview', (_event, guest) => {
+    guest.setWindowOpenHandler(({ url }) => {
+      if (webUrl(url)) void guest.loadURL(url)
+      return { action: 'deny' }
+    })
+    const stay = (event: Electron.Event, url: string): void => {
+      if (!allowed(url)) event.preventDefault()
+    }
+    guest.on('will-navigate', stay)
+    guest.on('will-redirect', stay)
+  })
+  const web = session.fromPartition(WEB_PARTITION)
+  web.setPermissionRequestHandler((_contents, _permission, done) => done(false))
+  web.setPermissionCheckHandler(() => false)
+}
+
 function createWindow(): void {
   // The window opens where it was closed: monitor, place, size, and maximized if it was.
   const placeFile = join(app.getPath('userData'), 'window.json')
@@ -337,8 +367,10 @@ function createWindow(): void {
     titleBarOverlay: { color: '#00000000', symbolColor: WINDOW.symbols, height: WINDOW.top },
     // macOS: the three buttons sit centred in our top row (see macButtons below).
     ...(process.platform === 'darwin' ? { trafficLightPosition: macButtonsAt(1) } : {}),
-    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+    // webviewTag: the Web panel (M28), whose webview guardWeb keeps to itself.
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), webviewTag: true },
   })
+  guardWeb(win)
   if (process.platform === 'darwin') macButtons(win)
   if ((saved as { maximized?: unknown } | null)?.maximized === true) win.maximize()
   // The page says when its opening screen is drawn; a page that never says so is shown all the same.
@@ -574,20 +606,34 @@ function createWindow(): void {
     lan?.tell('alerts', all)
   }, (parts) => void sendParts(parts))
   let checked: Listing | null = null
+  let undercut: ReturnType<typeof startUndercut> | null = null // My auctions (M26-F9): made once the sheets are read, below
   const prices = startPrices(join(app.getPath('userData'), 'prices'), (told) => {
     if (!win.isDestroyed()) win.webContents.send('prices', told)
     lan?.tell('prices', told)
-    if (told.listing !== checked) alerts.check((checked = told.listing))
+    if (told.listing !== checked) {
+      alerts.check((checked = told.listing))
+      undercut?.check(checked)
+    }
   }, process.env.TWINMAP_PRICES)
+  // The houses shown beside it (M26-F3): Blackwater, and the other side's when the player asks for it. Not to the phone.
+  const beside = [0, 1].map((i) => startPrices(join(app.getPath('userData'), 'prices'), (told) => {
+    if (!win.isDestroyed()) win.webContents.send('prices-beside', i, told)
+  }, process.env.TWINMAP_PRICES))
   win.webContents.on('did-finish-load', () => {
     win.webContents.send('prices', prices.told())
+    beside.forEach((b, i) => win.webContents.send('prices-beside', i, b.told()))
     win.webContents.send('alerts', alerts.all())
   })
   asks('ah-alert', (asked: unknown): void => alerts.set(asked, prices.told().listing))
   asks('ah-unalert', (t: unknown): void => alerts.remove(t))
-  asks('ah-house', (region: unknown, house: unknown): void => prices.want(region, house))
+  asks('ah-undercut', (on: unknown): boolean => undercut?.on(on) ?? true)
+  asks('ah-house', (region: unknown, house: unknown, others: unknown): void => {
+    prices.want(region, house)
+    beside.forEach((b, i) => (Array.isArray(others) && others[i] !== undefined ? b.want(region, others[i]) : b.want(null, null)))
+  })
   asks('ah-again', (): void => prices.again())
-  asks('ah-history', (keys: unknown, days: unknown) => prices.history(keys, days))
+  asks('ah-day-lows', () => prices.dayLows())
+  asks('ah-history', (keys: unknown, days: unknown, i: unknown) => (typeof i === 'number' && beside[i] ? beside[i].history(keys, days) : prices.history(keys, days)))
   // What the window may ask for, and only this: to let the player pick the game folder, to open the
   // addon's page on CurseForge in the browser, and (further down) to keep the window over the others.
   ipcMain.handle('choose-game-folder', async (): Promise<string | null> => {
@@ -638,6 +684,7 @@ function createWindow(): void {
   // The latest lines of the app's record, for the player to copy.
   asks('read-log', (): string => record.read())
   asks('lang', (): string => langNow())
+  asks('look', (): Look => ({ theme: settings.theme ?? DEFAULT_THEME, accent: settings.accent ?? 'theme', density: settings.density ?? 'normal' }))
   // What the player wrote in the Feedback window, sent when they press Send. TWINMAP_API, for trials, names another address.
   asks('send-feedback', (sent: unknown): Promise<string | null> => sendFeedback(sent, record.read, process.env.TWINMAP_API))
   // A conversion that failed is started again, from where it stopped: the cause may be gone (a full disk, a folder in use).
@@ -651,7 +698,7 @@ function createWindow(): void {
   // turns it on in the settings. The same page, the same map files, and what a page may ask for above.
   let lan: Lan | null = null
   let lanWord: SetupStatus['lan'] = null
-  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}) })
+  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
   const lanUrl = async (): Promise<void> => {
     if (!lan) return
     const address = await homeAddress()
@@ -719,6 +766,17 @@ function createWindow(): void {
     lan?.tell('sheets', sheets)
   }
   win.webContents.on('did-finish-load', tellSheets)
+  // The names of items for an auction undercut, in the game's language, from the facts made beside the map.
+  const itemName = (item: number): string => {
+    const made = tiles.status()
+    try {
+      if (made.state === 'ready') return (JSON.parse(readFileSync(join(made.folder, ITEMS_FILE), 'utf8')) as ItemFacts)[item]?.[0] ?? t('auction.unknownItem', { id: item })
+    } catch {
+      // not made yet
+    }
+    return t('auction.unknownItem', { id: item })
+  }
+  undercut = startUndercut(join(app.getPath('userData'), 'undercut.json'), () => sheets, itemName, (asked, listing) => alerts.set(asked, listing))
   const writeSheets = (): void => {
     try {
       writeAtomic(sheetsFile, JSON.stringify(sheets))
@@ -993,6 +1051,28 @@ function createWindow(): void {
     }
     return now
   }
+  // A theme chosen in the settings (M29): kept, and every page shows it at once, a phone's too.
+  ipcMain.handle('set-theme', (_event, asked: unknown) => {
+    const theme = themeOf(asked)
+    if (theme === DEFAULT_THEME) delete settings.theme
+    else settings.theme = theme
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  // The accent and the density over the theme (M29-F6), the same way; the theme's own and normal are not written.
+  ipcMain.handle('set-accent', (_event, asked: unknown) => {
+    const accent = accentOf(asked)
+    if (accent === 'theme') delete settings.accent
+    else settings.accent = accent
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  ipcMain.handle('set-density', (_event, asked: unknown) => {
+    if (densityOf(asked) === 'compact') settings.density = 'compact'
+    else delete settings.density
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
   // A language chosen in the settings: kept, spoken here at once, and the pages load again in it (App.svelte).
   ipcMain.handle('set-lang', (_event, code: unknown) => {
     settings.lang = speak(code)
@@ -1005,6 +1085,25 @@ function createWindow(): void {
   // What's new closed (WhatsNew.svelte): this version's news are seen, and show again only from Settings.
   // The workspaces as the window laid them out (M20): kept as they are, for the next start. Not told back to the page,
   // which has them already.
+  // The Web panel (M28): the pages saved and the one open last, kept for the next start and told to the phones.
+  ipcMain.handle('set-web', (_event, kept: unknown) => {
+    const web = webKeptOf(kept)
+    if (web) settings.web = web
+    else delete settings.web
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  // A page or a PDF of the PC for the Web panel, as a file address; null when none was chosen.
+  ipcMain.handle('pick-web-file', async (): Promise<string | null> => {
+    const picked = await dialog.showOpenDialog(win, { title: t('app.webPanel.openFile'), properties: ['openFile'], filters: [{ name: t('app.webPanel.files'), extensions: ['html', 'htm', 'pdf'] }] })
+    const chosen = picked.filePaths[0]
+    return picked.canceled || !chosen ? null : webUrl(pathToFileURL(chosen).href)
+  })
+  // The page of the Web panel in the browser of the computer (a file in the program that opens it).
+  ipcMain.handle('open-web-outside', (_event, url: unknown) => {
+    const at = webUrl(url)
+    if (at) void shell.openExternal(at)
+  })
   ipcMain.handle('set-workspaces', (_event, kept: unknown) => {
     const spaces = workspacesOf(kept)
     if (!spaces) return
@@ -1298,6 +1397,7 @@ function createWindow(): void {
     quests.stop()
     walks.stop()
     prices.stop()
+    for (const b of beside) b.stop()
     protocol.unhandle('twinmap')
   })
 }

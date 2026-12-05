@@ -1,7 +1,10 @@
 // node --test server/prices/prices.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { again, keyOf, listingOf, nextDay, nextHours, pointOf, regions, signed, type Store } from './prices.ts'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { again, folder, keyOf, listingOf, nextDay, nextHours, pointOf, r2, regions, signed, stale, type Store } from './prices.ts'
 import cron from './cron.ts'
 
 test('a kind of an item is its number and its bonus lists', () => {
@@ -94,8 +97,13 @@ test('a request R2 fails on its side is sent again, one it refuses is not, and t
 })
 
 test('a house that fails keeps its place in the index and does not stop the others, nor a region that fails the ones after it', async () => {
-  const kept = new Map<string, string>([['prices/eu/index.json', JSON.stringify({ region: 'eu', made: 'before', houses: [{ id: 2, name: 'Two', snapshot: 'old', items: 9 }] })]])
-  const store: Store = { get: async (key) => kept.get(key) ?? null, put: async (key, body) => void kept.set(key, body) }
+  const kept = new Map<string, string>([['prices/eu/index.json', JSON.stringify({ region: 'eu', made: 'before', houses: [{ id: 2, name: 'Two', snapshot: 'old', items: 9 }] })], ['prices/eu/2/2020-01-01.json', '{}']])
+  const store: Store = {
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, body) => void kept.set(key, body),
+    list: async (prefix) => [...kept.keys()].filter((key) => key.startsWith(prefix)),
+    delete: async (key) => void kept.delete(key),
+  }
   const sent: string[] = []
   const answers: Record<string, () => Response> = {
     'eu/auctions/': () => Response.json({ auctions: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }, { id: 3, name: 'Three' }] }),
@@ -123,4 +131,50 @@ test('a house that fails keeps its place in the index and does not stop the othe
   assert.deepEqual(eu.houses.map((h: { id: number; snapshot: string }) => [h.id, h.snapshot]), [[1, '2026-11-29T10:00:00.000Z'], [2, 'old'], [3, '2026-11-29T10:00:00.000Z']])
   assert.ok(kept.has('prices/kr/4.json'), 'the region after the one that failed')
   assert.ok(lines.some((line) => line.startsWith('eu 2 failed')) && lines.some((line) => line.startsWith('us failed')))
+  assert.ok(!kept.has('prices/eu/2/2020-01-01.json'), 'a day older than 30 goes, also of a house that failed')
+})
+
+test('the bucket keeps 30 days, today the last, and takes away the 31st; the listing, the hours and the index stay', async () => {
+  const days = Array.from({ length: 32 }, (_, i) => new Date(Date.parse('2026-12-31') - i * 86_400_000).toISOString().slice(0, 10)) // 31 December back to 30 November
+  const keys = [...days.map((d) => `prices/eu/111/${d}.json`), 'prices/eu/111.json', 'prices/eu/111/hours.json', 'prices/eu/index.json']
+  assert.deepEqual(stale(keys, '2026-12-31'), ['prices/eu/111/2026-12-01.json', 'prices/eu/111/2026-11-30.json'])
+  assert.deepEqual(stale(keys.slice(0, 30), '2026-12-31'), [], 'the last 30 days all stay')
+  // The same through a folder, as DRY runs it.
+  const root = mkdtempSync(join(tmpdir(), 'prices-'))
+  try {
+    const store = folder(root)
+    for (const key of keys) await store.put(key, '{}')
+    for (const key of stale(await store.list('prices/eu/'), '2026-12-31')) await store.delete(key)
+    const left = await store.list('prices/eu/')
+    assert.equal(left.length, keys.length - 2)
+    assert.ok(left.includes('prices/eu/111/2026-12-02.json') && !left.includes('prices/eu/111/2026-12-01.json'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('R2 lists a prefix page after page and deletes a key, each request signed', async () => {
+  const real = globalThis.fetch
+  const asked: Request[] = []
+  const page = (keys: string[], next?: string) => `<ListBucketResult>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('')}<IsTruncated>${!!next}</IsTruncated>${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ''}</ListBucketResult>`
+  globalThis.fetch = async (url, init) => {
+    const r = new Request(url as string, init)
+    asked.push(r)
+    if (r.method === 'DELETE') return new Response(null, { status: 204 })
+    return new Response(new URL(r.url).searchParams.has('continuation-token') ? page(['prices/eu/111/2026-11-02.json']) : page(['prices/eu/111.json', 'prices/eu/111/2026-11-01.json'], 'more/+='))
+  }
+  try {
+    const store = r2('account', 'id', 'secret', 'bucket')
+    assert.deepEqual(await store.list('prices/eu/'), ['prices/eu/111.json', 'prices/eu/111/2026-11-01.json', 'prices/eu/111/2026-11-02.json'])
+    await store.delete('prices/eu/111/2026-11-01.json')
+  } finally {
+    globalThis.fetch = real
+  }
+  const [first, second, gone] = asked.map((r) => ({ method: r.method, url: new URL(r.url), signed: r.headers.get('authorization')?.startsWith('AWS4-HMAC-SHA256 Credential=id/') }))
+  assert.equal(first!.url.pathname, '/bucket')
+  assert.equal(first!.url.searchParams.get('list-type'), '2')
+  assert.equal(first!.url.searchParams.get('prefix'), 'prices/eu/')
+  assert.equal(second!.url.searchParams.get('continuation-token'), 'more/+=')
+  assert.deepEqual([gone!.method, gone!.url.pathname], ['DELETE', '/bucket/prices/eu/111/2026-11-01.json'])
+  assert.ok(first!.signed && second!.signed && gone!.signed)
 })

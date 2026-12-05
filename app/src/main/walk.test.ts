@@ -101,7 +101,19 @@ test('the grid shipped is the one of Shortest Path Forever 1.51.5, and says so f
   expect(grid).toContain('"from":"Shortest Path Forever 1.51.5"')
   expect(grid).toContain(shipped.source[1]!) // the bake: another bake of the same version is another grid
   expect(grid).not.toContain('"packed"')
-  expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n')
+  expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n\n') // one line a world
+})
+
+test('on Zephras Isle the way from the zeppelins\' tower follows the ground, on the grid of the island', () => {
+  const island = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav2991.json'), 'utf8'))!
+  expect(island.from).toBe(shipped.from) // the same bake as the continents'
+  // The Horde's tower (transit.ts) to the middle of the island's map (2521).
+  const tower: Yards = [1962.2, 1014.9], middle: Yards = [(1247.917 + 4956.25) / 2, (-1331.25 + 4231.25) / 2]
+  const walk = walker(island)(tower, middle)!
+  expect(walk.points[0]).toEqual(tower)
+  expect(walk.points.at(-1)).toEqual(middle)
+  expect(walk.yards).toBeGreaterThan(crow(tower, middle) * 1.1)
+  expect(walk.points.length).toBeGreaterThan(2)
 })
 
 test('Stormwind is walked into by its gate, and the Dun Algaz road through its tunnel, a floor under the ridge', () => {

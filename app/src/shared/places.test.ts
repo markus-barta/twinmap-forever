@@ -36,6 +36,12 @@ test('a point off every map, on another world, or named like many others is left
   expect(found.map((p) => p.name)).toEqual(['Goldshire'])
 })
 
+test('a point on Zephras Isle, a world of its own, is named there', () => {
+  const zephras = { id: 2521, name: 'Zephras Isle', parent: 947, level: 'zone', continent: 2991, rect: { minX: 1247.9, minY: -1331.3, maxX: 4956.3, maxY: 4231.3 }, area: 16593 } as GameMap
+  const found = places(table([point('Valanaar', 1900, 600, 3, 2991)]), table([]), ARTS, AREAS, [...MAPS, zephras])
+  expect(found.map((p) => [p.name, p.kind, p.continent])).toEqual([['Valanaar', 'town', 2991]])
+})
+
 test('an area is named at the middle of its part of the zone map', () => {
   const [lake] = places(table([]), table([overlay(500, 57, 451, 284, 100, 100)]), ARTS, AREAS, MAPS)
   expect(lake).toMatchObject({ name: 'Crystal Lake', kind: 'area', continent: 0 })

@@ -2,9 +2,11 @@
 // only: to forget a character, to pick the game folder, to open the addon's page on CurseForge, to build the map again after a
 // failure, to stay over other windows, to show the map on the home network, to search the player's QuestieDB, to mark a point in the
 // game, to send it a route, to step ahead on that route, to move the guide open in the game, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
+import type { WebKept } from '../shared/web-pages'
 import type { Workspaces } from '../shared/workspaces'
+import type { Look } from '../shared/themes'
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Alert, History, PricesTold } from '../shared/ah'
+import type { Alert, DayLows, History, PricesTold } from '../shared/ah'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
@@ -63,17 +65,25 @@ contextBridge.exposeInMainWorld('twinmap', {
   onPrices: (listener: (told: PricesTold) => void) => {
     ipcRenderer.on('prices', (_event, told: PricesTold) => listener(told))
   },
-  // The house whose prices to fetch, now and every hour; and again at once, after a failure.
-  ahHouse: (region: string, house: number): Promise<void> => ipcRenderer.invoke('ah-house', region, house),
+  // The prices of the houses shown beside it (M26-F3), by their place in the houses asked for: told at load and at every change.
+  onPricesBeside: (listener: (i: number, told: PricesTold) => void) => {
+    ipcRenderer.on('prices-beside', (_event, i: number, told: PricesTold) => listener(i, told))
+  },
+  // The house whose prices to fetch, now and every hour, and the houses beside it; and again at once, after a failure.
+  ahHouse: (region: string, house: number, beside: number[]): Promise<void> => ipcRenderer.invoke('ah-house', region, house, beside),
   ahAgain: (): Promise<void> => ipcRenderer.invoke('ah-again'),
-  // The chart's history of these keys of the house on show: the last 24 hours, and with days the last 7 days.
-  ahHistory: (keys: string[], days: boolean): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days),
+  // The lowest of each of the last 7 days of every key of the house on show, for Deals (M26-F4).
+  ahDayLows: (): Promise<DayLows | null> => ipcRenderer.invoke('ah-day-lows'),
+  // The chart's history of these keys of the house on show, or of a house beside it by its place: the last 24 hours, and with days the last 7 days.
+  ahHistory: (keys: string[], days: number, beside?: number): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days, beside),
   // The alerts on prices of every character: told at load and at every change; one set, one removed by its name.
   onAlerts: (listener: (alerts: Alert[]) => void) => {
     ipcRenderer.on('alerts', (_event, alerts: Alert[]) => listener(alerts))
   },
   ahAlert: (alert: Omit<Alert, 't' | 'met' | 'at' | 'away'>): Promise<void> => ipcRenderer.invoke('ah-alert', alert),
   ahUnalert: (t: number): Promise<void> => ipcRenderer.invoke('ah-unalert', t),
+  // My auctions (M26-F9): whether an auction undercut is told as an alert; set when given, the choice now in answer.
+  ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
   onQuests: (listener: (status: QuestsStatus) => void) => {
@@ -101,6 +111,10 @@ contextBridge.exposeInMainWorld('twinmap', {
   setZoom: (zoom: number): Promise<void> => ipcRenderer.invoke('set-zoom', zoom),
   // The workspaces as they are laid out now, and the one open: kept for the next start.
   setWorkspaces: (kept: Workspaces): Promise<void> => ipcRenderer.invoke('set-workspaces', kept),
+  // The Web panel (M28): its pages kept, a file of the PC chosen for it, its page opened in the browser.
+  setWeb: (kept: WebKept): Promise<void> => ipcRenderer.invoke('set-web', kept),
+  pickWebFile: (): Promise<string | null> => ipcRenderer.invoke('pick-web-file'),
+  openWebOutside: (url: string): Promise<void> => ipcRenderer.invoke('open-web-outside', url),
   // Hardware acceleration, from the next start; restart starts the app again now.
   setGpu: (on: boolean): Promise<void> => ipcRenderer.invoke('set-gpu', on),
   restart: (): Promise<void> => ipcRenderer.invoke('restart'),
@@ -108,6 +122,11 @@ contextBridge.exposeInMainWorld('twinmap', {
   lang: (): Promise<string> => ipcRenderer.invoke('lang'),
   setLang: (code: string): Promise<void> => ipcRenderer.invoke('set-lang', code),
   langAsked: (keep: string | null): Promise<void> => ipcRenderer.invoke('lang-asked', keep),
+  // The look of the whole app (M29): theme, accent and density, asked as the page loads; and the player's choices.
+  look: (): Promise<Look> => ipcRenderer.invoke('look'),
+  setTheme: (theme: string): Promise<void> => ipcRenderer.invoke('set-theme', theme),
+  setAccent: (accent: string): Promise<void> => ipcRenderer.invoke('set-accent', accent),
+  setDensity: (density: string): Promise<void> => ipcRenderer.invoke('set-density', density),
   newsSeen: (): Promise<void> => ipcRenderer.invoke('news-seen'),
   // A step bigger (1) or smaller (-1): Ctrl and the wheel.
   zoomBy: (by: 1 | -1): Promise<void> => ipcRenderer.invoke('zoom-by', by),

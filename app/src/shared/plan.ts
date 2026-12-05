@@ -10,12 +10,12 @@
 import { unitsOfWorld, worldOfUnits } from './geo'
 import { t } from './i18n'
 import { span, type Journey } from './journey'
-import type { Continent } from './maps'
+import { drawn } from './maps'
 import type { Pin } from './send'
 import type { Travel, VesselStop } from './services'
 import { LANDMASSES, LINES, PORTALS } from './transit'
 
-/** A place in yards of the world: the game's map (0 and 1 the continents), x north, y west, how high when known. */
+/** A place in yards of the world: the game's map (0 and 1 the continents, 2991 Zephras Isle), x north, y west, how high when known. */
 export type Where = [map: number, x: number, y: number, z?: number]
 
 export interface PlanAsk {
@@ -96,7 +96,7 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
     if (line.side && line.side !== ask.side) continue
     const vessel = travel.vessels?.find((v) => v.path === line.path)
     const nameOf = (at: Where): string => {
-      const off = (s: VesselStop): number => (s.continent === null ? (at[0] > 1 ? 0 : Infinity) : at[0] === s.continent ? flat(at, where(s.continent, s)) : Infinity)
+      const off = (s: VesselStop): number => (s.continent !== null && at[0] === s.continent ? flat(at, where(s.continent, s)) : Infinity)
       return vessel?.stops.reduce((a, b) => (off(b) < off(a) ? b : a)).name ?? ''
     }
     const stops = line.stops.map((s) => add(s.at, s.name ?? nameOf(s.at)))
@@ -118,8 +118,8 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
   const hearth = ask.hearth && add(ask.hearth.at, ask.hearth.name)
   if (hearth) edges[0]!.push({ to: hearth, mode: 'teleport', seconds: HEARTH_CAST + LOADING + ask.hearth!.ready })
 
-  // The walks: measured once the best journey takes them, the straight line until then. Off the two continents (the
-  // tram's tunnel, an island of its own) the grid has nothing: the straight line is the walk.
+  // The walks: measured once the best journey takes them, the straight line until then. Off the worlds the app draws (the
+  // tram's tunnel) the grid has nothing: the straight line is the walk.
   const lands = places.map((p) => land(p.at))
   // By both ends: the two cars of a lift share their stops.
   const measured = new Map<string, { yards: number; points: Where[] } | null>()
@@ -128,7 +128,7 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
   const walkOf = (i: number, j: number): { yards: number; estimated: boolean } | null => {
     const a = places[i]!.at, b = places[j]!.at
     if (a[0] !== b[0] || lands[i] !== lands[j] || j === 0) return null
-    if (a[0] > 1) return { yards: flat(a, b), estimated: false }
+    if (drawn(a[0]) === null) return { yards: flat(a, b), estimated: false }
     const m = measured.get(pair(i, j))
     return m === undefined ? { yards: flat(a, b), estimated: true } : m && { yards: m.yards, estimated: false }
   }
@@ -243,7 +243,7 @@ export function planAskFrom(asked: unknown): PlanAsk | null {
 
 /**
  * The journey planned, in the shape of the one Shortest Path guides (journey.ts), so that the map draws it and Now tells
- * it as that one. Each leg carries its points in map units; those off the two continents (the tram's tunnel) are left out.
+ * it as that one. Each leg carries its points in map units; those off the worlds the app draws (the tram's tunnel) are left out.
  */
 export function journeyOf(legs: PlanLeg[], goal: Pin): Journey {
   return {
@@ -255,7 +255,10 @@ export function journeyOf(legs: PlanLeg[], goal: Pin): Journey {
       mode: leg.mode,
       text: legText(legs, i),
       seconds: Math.round(leg.seconds),
-      way: leg.way.flatMap(([map, x, y, z]) => (map === 0 || map === 1 ? [{ continent: map as Continent, at: unitsOfWorld(x, y), ...(z !== undefined && { z: Math.round(z) }) }] : [])),
+      way: leg.way.flatMap(([map, x, y, z]) => {
+        const continent = drawn(map)
+        return continent === null ? [] : [{ continent, at: unitsOfWorld(x, y), ...(z !== undefined && { z: Math.round(z) }) }]
+      }),
     })),
   }
 }

@@ -63,6 +63,9 @@ ns.texts = {
     ["alerts.belowHour"] = "{item} is at {price}, below {limit} at the auction house (prices of {hour}).",
     ["alerts.above"] = "{item} is at {price}, above {limit} at the auction house.",
     ["alerts.aboveHour"] = "{item} is at {price}, above {limit} at the auction house (prices of {hour}).",
+    -- One of the character's own auctions with a cheaper lot below it (M26-F9): {limit} is its price of one.
+    ["alerts.undercut"] = "Your {item} at {limit} each is undercut: {price} at the auction house.",
+    ["alerts.undercutHour"] = "Your {item} at {limit} each is undercut: {price} at the auction house (prices of {hour}).",
 
     -- The red line under the minimap inside a dungeon, on two lines, and its tooltip (Strip.lua).
     ["strip.reminder"] = "Twinmap: keep the minimap clear,\nnot rotated, zoomed all the way out",

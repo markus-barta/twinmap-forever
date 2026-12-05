@@ -337,7 +337,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--gold);
-    border-bottom: 1px solid #ffffff14;
+    border-bottom: 1px solid var(--glint-14);
   }
   .grp .price {
     font: var(--t-small);
@@ -354,7 +354,7 @@
     padding: 3px 16px;
   }
   .row:hover {
-    background: #ffffff0f;
+    background: var(--glint-0f);
   }
   .name {
     overflow: hidden;
@@ -414,7 +414,7 @@
     height: 26px;
     border-radius: 3px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .ico img {
@@ -449,7 +449,7 @@
     font: var(--t-body);
     color: var(--text-dim);
     text-align: left;
-    box-shadow: 0 -1px 0 #ffffff14;
+    box-shadow: 0 -1px 0 var(--glint-14);
     cursor: pointer;
   }
   .more > span {
@@ -472,7 +472,7 @@
     flex: none;
     margin: 0;
     padding: 8px 16px;
-    box-shadow: 0 -1px 0 #ffffff14;
+    box-shadow: 0 -1px 0 var(--glint-14);
   }
   .foot {
     flex: none;
@@ -482,6 +482,6 @@
     color: var(--text-dim);
     box-shadow:
       0 -1px 0 var(--bronze-600),
-      0 -2px 0 #000;
+      0 -2px 0 var(--ink);
   }
 </style>

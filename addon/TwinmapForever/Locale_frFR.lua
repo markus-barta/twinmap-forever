@@ -45,6 +45,8 @@ ns.texts.frFR = {
   ["alerts.belowHour"] = "{item} est à {price} à l’Hôtel des ventes, sous les {limit} (prix de {hour}).",
   ["alerts.above"] = "{item} est à {price} à l’Hôtel des ventes, au-dessus des {limit}.",
   ["alerts.aboveHour"] = "{item} est à {price} à l’Hôtel des ventes, au-dessus des {limit} (prix de {hour}).",
+  ["alerts.undercut"] = "Votre enchère de {item} à {limit} l’unité est battue : {price} à l’Hôtel des ventes.",
+  ["alerts.undercutHour"] = "Votre enchère de {item} à {limit} l’unité est battue : {price} à l’Hôtel des ventes (prix de {hour}).",
 
   ["strip.reminder"] = "Twinmap\194\160: minicarte dégagée,\nsans rotation, zoom au plus loin",
   ["strip.tip"] = "Dans les donjons, Twinmap vous situe grâce à cette minicarte.",

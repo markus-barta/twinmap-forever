@@ -41,6 +41,10 @@
 --   explored { [zone's map] = { "x:y", ... } } the pieces of each zone's map the character has explored, as the game's map
 --           lights them: where each sits on the zone's picture (offsetX and offsetY of GetExploredMapTextures, which are
 --           columns 4 and 5 of the client's WorldMapOverlay). A zone with nothing explored is left out
+--   auctions { [house] = { at, h, a = { { id, item, quantity, buyout, seconds, key }, ... } }, ... } the character's auctions
+--           on sale, as the game listed them when the auction house was last open, one entry for each house ("A", "H" or
+--           "N" for the neutral one): at, the second of the server they were read at; h, what tells the house (region,
+--           rs, side, nh, as the part char); buyout, the price of the whole lot in copper; seconds, left then; key as for gear
 local _, ns = ...
 
 -- The containers by the game's own numbers, as Bagnon takes them. On Forever (in the game, 17
@@ -628,6 +632,29 @@ local function Explored(now)
   return exploredOut
 end
 
+-- The character's auctions (C_AuctionHouse on Forever, in the game on 4 December 2026): the game asks for them itself when
+-- the auction house opens and tells it with OWNED_AUCTIONS_UPDATED, often twice, the first time empty. Read at each one;
+-- the house read last time is kept beside the others. Should none come 3 seconds after the opening, they are asked for once.
+local auctionsDue, auctionsAt, askAt = false, 0, nil -- askAt: when to ask, if none came since the opening
+local function Auctions(s)
+  if not auctionsDue then return end -- nil: the saved piece stays as it is
+  auctionsDue = false
+  local list, hints = C_AuctionHouse and Try(C_AuctionHouse.GetOwnedAuctions), ns.HouseHints and ns.HouseHints()
+  if type(list) ~= "table" or not hints or not (hints.nh or hints.side) then return end
+  local a = {}
+  for _, it in ipairs(list) do
+    local item = type(it) == "table" and type(it.itemKey) == "table" and Num(it.itemKey.itemID)
+    if item and Num(it.status) == 0 and Num(it.buyoutAmount) and Num(it.quantity) then
+      local key = KeyOf(it.itemLink)
+      a[#a + 1] = { Num(it.auctionID) or 0, item, it.quantity, it.buyoutAmount, Num(it.timeLeftSeconds) or 0, key ~= "item:" .. item and key or nil }
+    end
+  end
+  local held, out = s.pieces.auctions, {}
+  for house, read in pairs(held and type(held.data) == "table" and held.data or {}) do out[house] = read end
+  out[hints.nh and "N" or hints.side] = { at = Num(Try(GetServerTime)) or 0, h = hints, a = a }
+  return out
+end
+
 local bankOpen = false
 
 -- The pieces as the game tells them now. The bank only while it is open: the game tells it no other time.
@@ -652,6 +679,7 @@ local function Read(s)
   pieces.flights = Flights(s)
   pieces.travel = Travel()
   pieces.explored = Explored(now)
+  pieces.auctions = Auctions(s)
   return pieces
 end
 
@@ -832,7 +860,7 @@ frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("UNIT_SPELLCAST_SENT")
 frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRAIT_CONFIG_UPDATED",
-  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED", "MAP_EXPLORATION_UPDATED" }) do
+  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED", "MAP_EXPLORATION_UPDATED", "AUCTION_HOUSE_SHOW", "OWNED_AUCTIONS_UPDATED" }) do
   pcall(frame.RegisterEvent, frame, event) -- one the game does not have is left out
 end
 -- A trainer's window is read on its own clock, not the strip's: paused, the strip takes no sheet, and
@@ -840,8 +868,12 @@ end
 -- twice a second, until it is not.
 local trainerAt = 0
 frame:SetScript("OnUpdate", function()
-  if not (trainerDue or spellsDue or #spellJobs > 0 or #spellLater > 0) then return end -- nothing to read: the game is not asked
+  if not (trainerDue or spellsDue or askAt or #spellJobs > 0 or #spellLater > 0) then return end -- nothing to read: the game is not asked
   local now = GetTime()
+  if askAt and now >= askAt then
+    if auctionsAt < askAt - 3 and C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions then pcall(C_AuctionHouse.QueryOwnedAuctions, {}) end
+    askAt = nil
+  end
   ReadSpells(now)
   if not trainerDue then return end
   if now < trainerAt then return end
@@ -852,6 +884,10 @@ frame:SetScript("OnEvent", function(_, event, recipe, ...)
   if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
     -- The player's casts only: SENT says (unit, target, cast, spell), SUCCEEDED (unit, cast, spell).
     if recipe == "player" and Num(select(event == "UNIT_SPELLCAST_SENT" and 3 or 2, ...)) == BEAST_TRAINING then beastAt = GetTime() end
+  elseif event == "OWNED_AUCTIONS_UPDATED" then
+    auctionsDue, auctionsAt = true, GetTime()
+  elseif event == "AUCTION_HOUSE_SHOW" then
+    askAt = GetTime() + 3
   elseif event == "MAP_EXPLORATION_UPDATED" then
     exploredAt = 0
   elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then

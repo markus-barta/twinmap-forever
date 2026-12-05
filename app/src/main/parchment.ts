@@ -13,6 +13,7 @@
 // middle of the two, so zones painted in other tones meet without a step. A city is its own map on its own ground, and
 // where that map does not reach, the zone around it. Every explorable piece is painted, as if all were explored, and
 // for each piece is kept how much of each pixel it paints: the map shades those a character has not explored.
+// A world with no map of its own (Zephras Isle) is drawn on its biggest zone's picture, sea and all (islandSea).
 //
 // Kept: <continent folder>/parchment/<zoom>/<column>/<row>.png, zoom 0 to 5 (5 is the detail of the zones' pictures,
 // about 4 yards a pixel; the map enlarges it above), and 6 and 7 over the cities, whose maps are drawn about a yard a
@@ -34,7 +35,7 @@ import { UI_MAP_ASSIGNMENT_FILE, type GameMap } from '../shared/maps'
 import { halve, join } from '../shared/pixels'
 import { AREA_TABLE_FILE, UI_MAP_X_MAP_ART_FILE, WORLD_MAP_OVERLAY_FILE } from '../shared/places'
 import type { Table } from '../shared/wdc5'
-import { BLOCKS } from '../shared/world'
+import { BLOCKS, FLOORS } from '../shared/world'
 import { encodePng } from './png'
 import { keep, TILE } from './tiles'
 import { terrainChunks } from './zone-grid'
@@ -60,6 +61,8 @@ const CITY_ZOOM = 7
 const CITY = 2.5e6
 /** How wide the torn frame of a zone's picture, which is never shown. */
 const FRAME = 16 // pixels of a zone's picture
+/** How wide, inside the frame, the ornaments of a picture's edge that are faded away when it is the sea of an island (islandSea). */
+const EDGE = 64 // pixels of a zone's picture
 const PAPER = 0, SEA = 1 // the two layers that are no zone; zones from 2
 /** The game's map of the whole world, on which OpenMap places its fills. */
 const WORLD_MAP = 947
@@ -366,12 +369,41 @@ export async function convertParchment(
     const [tl, br] = unitsOfRect(m.rect!)
     return { picture: pictureOf(m.id), tl, br }
   }
+  // A world with no map of its own (Zephras Isle: its maps are zones only) is drawn on its biggest zone's picture, as the
+  // game shows the island on that picture alone: the zone's own ground and its sea, so the two meet without a seam. Its
+  // torn frame left out, and its ornaments along the edge (metal corners, curls of paper) faded over EDGE pixels to the
+  // middle colour of the paper just inside, the more in a corner: past the picture enlarged() draws its last pixels on,
+  // which then are the far sea's one colour.
+  const islandSea = (zones: GameMap[]): { zone: GameMap; layer: Layer } | undefined => {
+    const size = (m: GameMap): number => (m.rect!.maxX - m.rect!.minX) * (m.rect!.maxY - m.rect!.minY)
+    const zone = zones.reduce<GameMap | undefined>((a, m) => (!a || size(m) > size(a) ? m : a), undefined)
+    const l = zone && layerOf(zone), p = l?.picture
+    if (!zone || !l || !p || p.width <= 2 * (FRAME + EDGE) || p.height <= 2 * (FRAME + EDGE)) return undefined
+    const width = p.width - 2 * FRAME, height = p.height - 2 * FRAME, rgb = shared(Uint8Array, width * height * 3)
+    const smooth = (d: number): number => (d >= EDGE ? 1 : ((d / EDGE) ** 2) * (3 - (2 * d) / EDGE)) // no line where the fade ends
+    const shown = (x: number, y: number): number => smooth(Math.min(x, width - 1 - x)) * smooth(Math.min(y, height - 1 - y))
+    const paper: number[][] = [[], [], []]
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const from = ((y + FRAME) * p.width + x + FRAME) * 3, d = Math.min(x, y, width - 1 - x, height - 1 - y)
+      for (let k = 0; k < 3; k++) rgb[(y * width + x) * 3 + k] = p.rgb[from + k]!
+      if (d >= EDGE && d < EDGE + 8) for (let k = 0; k < 3; k++) paper[k]!.push(p.rgb[from + k]!)
+    }
+    const middle = paper.map((c) => c.sort((a, b) => a - b)[c.length >> 1]!)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const w = shown(x, y)
+      if (w < 1) for (let k = 0; k < 3; k++) rgb[(y * width + x) * 3 + k] = Math.round(middle[k]! + (rgb[(y * width + x) * 3 + k]! - middle[k]!) * w)
+    }
+    const perX = (l.br.x - l.tl.x) / p.width, perY = (l.br.y - l.tl.y) / p.height
+    return { zone, layer: { picture: { width, height, rgb }, tl: { x: l.tl.x + FRAME * perX, y: l.tl.y + FRAME * perY }, br: { x: l.br.x - FRAME * perX, y: l.br.y - FRAME * perY }, frame: 0 } }
+  }
 
-  // Every zone its own layer, cities included: a city's picture is drawn on its own ground.
-  const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect)
+  // Every zone its own layer, cities included: a city's picture is drawn on its own ground. Not a map of no area, which owns
+  // no ground (Zephras Isle has one, 2665, an older picture of the island): its picture went to the land of no area.
+  const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect && m.area)
   const own = new Map(zones.map((m, i) => [m.area, i + 2])) // top area -> layer
   const whole = maps.find((m) => m.level === 'continent' && m.continent === continent && m.rect)
-  const layers: (Layer | undefined)[] = [undefined, whole && layerOf(whole), ...zones.map(layerOf)]
+  const island = whole ? undefined : islandSea(zones)
+  const layers: (Layer | undefined)[] = [undefined, whole ? layerOf(whole) : island?.layer, ...zones.map((m) => (m === island?.zone ? island.layer : layerOf(m)))]
   // The continent's picture as OpenMap cleaned it: without the giant letters of its name over the land and the sea.
   const cleaned = whole && openmap ? keptPicture(joinPath(openmap, `${whole.id}.bin`)) : undefined
   if (cleaned && layers[SEA]) layers[SEA].picture = cleaned
@@ -414,7 +446,7 @@ export async function convertParchment(
   terrainChunks(wdt, read, (i, area, wet) => {
     water[i] = wet ? 1 : 0
     ground[i] = own.get(top(area)) ?? -1
-  })
+  }, FLOORS[continent])
   const near = [-1, 1, -SIDE, SIDE]
   const neighbours = (i: number): number[] => near.map((d) => i + d).filter((j) => j >= 0 && j < ground.length && (Math.abs((j % SIDE) - (i % SIDE)) <= 1))
   // How far each water chunk is from land, up to COAST: a zone's water further out is open sea, as is water of no zone.
@@ -518,6 +550,8 @@ export async function convertParchment(
     for (const i of edge) for (const j of neighbours(i)) if (reach[j] === REACH) (reach[j] = step), next.push(j)
     edge = next
   }
+  // On an island's picture (islandSea) the sea keeps its drawing up to the picture's edge, which fades by itself.
+  if (island) for (let i = 0; i < ground.length; i++) if (covers(SEA, ((i % SIDE) + 0.5) / PER_UNIT, (Math.floor(i / SIDE) + 0.5) / PER_UNIT)) reach[i] = 0
   // What painting a tile takes; the shades, the calm chunks and the colour of the far sea are worked out below with its
   // help.
   const sea = new Float32Array([130, 130, 110]), shading = shared(Float32Array, SIDE * SIDE * 3), shaded = shared(Uint8Array, SIDE * SIDE), calm = shared(Uint8Array, SIDE * SIDE)
@@ -587,7 +621,7 @@ export async function convertParchment(
       return all ? mine / all : 0
     }
     zones.forEach((m, n) => {
-      const layer = n + 2, l = layers[layer]!, art = artOf(m.id)
+      const layer = n + 2, [tl, br] = unitsOfRect(m.rect!), l = { tl, br }, art = artOf(m.id) // the picture as the game has it, frame and all
       if (!art) return
       const per = (l.br.x - l.tl.x) / art.width, perY = (l.br.y - l.tl.y) / art.height // units a pixel of the picture
       for (const o of art.pieces) {

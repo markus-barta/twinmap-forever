@@ -3,12 +3,15 @@
 // login, of the same character or another, brings the one in game back.
 import { t, type Key } from './i18n'
 import type { Sheets } from './sheet'
+import { sideOfRace } from './ah'
 
 export interface Known {
   key: string
   /** The class as the game's token ("WARLOCK"), and its colour. */
   class?: string
   color: string
+  /** The side of its race: A for the Alliance, H for the Horde; missing for a race not known. */
+  side?: 'A' | 'H'
   level?: number
   /** "Level 24 Gnome Warlock", as much of it as the sheet tells. */
   line: string
@@ -53,7 +56,8 @@ export function knownOf(sheets: Sheets, live: string | null): Known[] {
     const race = typeof who.race === 'string' ? raceName(who.race) : '', named = cls ? className(cls) : ''
     // Without a level, race and class alone; with one, the whole line, room left by a part not told taken away.
     const line = (level === undefined ? t('items.character.kind', { race, class: named }) : t('items.character.line', { level, race, class: named })).replace(/\s+/g, ' ').trim()
-    return { key, ...(cls && { class: cls }), color: (cls && CLASS_COLORS[cls]) ?? 'var(--text)', ...(level !== undefined && { level }), line, live: key === live, seen: Math.max(0, ...Object.values(sheet.at)) }
+    const side = sideOfRace(who.race)
+    return { key, ...(cls && { class: cls }), ...(side && { side }), color: (cls && CLASS_COLORS[cls]) ?? 'var(--text)', ...(level !== undefined && { level }), line, live: key === live, seen: Math.max(0, ...Object.values(sheet.at)) }
   })
   return out.sort((a, b) => Number(b.live) - Number(a.live) || b.seen - a.seen)
 }

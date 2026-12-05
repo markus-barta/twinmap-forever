@@ -33,6 +33,35 @@ export default {
     custom: 'Tu disposición coloca el mapa: muévelo con {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Mapa',
+    themes: 'Temas',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronce, piedra y la tipografía con serifa del logo. Como siempre.',
+      slate: 'Plano y oscuro, bordes finos, un solo color de acento.',
+    },
+    soon: 'Más temas en las próximas versiones',
+  },
+
+  accent: {
+    label: 'Color de acento',
+    theme: 'El del tema',
+    faction: 'Mi facción',
+    class: 'Mi clase',
+    own: 'Otro color',
+    hint: 'Títulos, la sección que se muestra y lo que está activo. Los colores de misiones, objetivos y servicios no cambian.',
+  },
+
+  density: {
+    label: 'Densidad',
+    normal: 'Normal',
+    compact: 'Compacta',
+    hint: 'Compacta muestra más filas en un panel: filas y títulos más bajos.',
+  },
+
   mapLook: {
     label: 'Mapa 2D',
     tiles: 'Minimapa',

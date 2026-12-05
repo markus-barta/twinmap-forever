@@ -33,7 +33,7 @@ export function groundOf(folder: string): (u: number, v: number) => number | nul
 
 export const CAVES_FILE = 'caves.json'
 /** How the list is worked out: one made another way is made again. */
-const CAVES_VERSION = 1
+const CAVES_VERSION = 2 // 1 was made before Zephras Isle (M27)
 
 /** The list by continent, made if it is not there yet. Null while a continent has no heights: tried again at the next start. */
 export function makeCaves(base: string, inside: Interiors): Record<string, number[]> | null {

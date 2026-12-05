@@ -22,7 +22,7 @@ test('a companion has their role on the disc, or the first letter of their name'
 })
 
 test('every glyph of the specification is there', () => {
-  expect(Object.keys(GLYPHS).sort()).toEqual(['bag', 'bug', 'check', 'close', 'coins', 'cube', 'direction', 'folder', 'gear', 'grip', 'info', 'keyboard', 'layout', 'menu', 'minus', 'palette', 'pause', 'phone', 'pin', 'play', 'plus', 'search', 'shield', 'sliders', 'swap'])
+  expect(Object.keys(GLYPHS).sort()).toEqual(['back', 'bag', 'bug', 'check', 'close', 'coins', 'cube', 'direction', 'file', 'folder', 'forward', 'gear', 'grip', 'info', 'keyboard', 'layout', 'lines', 'menu', 'minus', 'outside', 'palette', 'pause', 'phone', 'pin', 'play', 'plus', 'reload', 'search', 'shield', 'sliders', 'star', 'swap'])
 })
 
 test("the character's arrow is drawn in the colour and at the size chosen, and as it was until then", () => {

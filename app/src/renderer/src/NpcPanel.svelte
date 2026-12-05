@@ -233,7 +233,7 @@
     margin-top: 4px;
     background: var(--stone-950);
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .bar i {
@@ -256,7 +256,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--gold);
-    border-bottom: 1px solid #ffffff14;
+    border-bottom: 1px solid var(--glint-14);
   }
   .grp .price {
     font: var(--t-small);
@@ -298,18 +298,18 @@
     padding: 2px 16px 4px;
     font: var(--t-small);
     color: var(--text-dim);
-    border-bottom: 1px solid #ffffff14;
+    border-bottom: 1px solid var(--glint-14);
   }
   .head span:nth-child(n + 3),
   .own {
     text-align: right;
   }
   .r:nth-child(even) {
-    background: #ffffff06;
+    background: var(--glint-06);
   }
   .t:hover,
   .r:hover {
-    background: #ffffff0f;
+    background: var(--glint-0f);
   }
   /* The + of a recipe, after its price: shown on the row under the pointer, or reached with the keyboard. */
   .t:has(.plus) {
@@ -375,7 +375,7 @@
     height: 26px;
     border-radius: 3px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .ico img {
@@ -389,11 +389,11 @@
     right: 1px;
     bottom: -1px;
     font: 600 11px/1 var(--font);
-    color: #fff;
+    color: var(--white);
     text-shadow:
-      0 0 2px #000,
-      0 0 2px #000,
-      0 0 2px #000;
+      0 0 2px var(--ink),
+      0 0 2px var(--ink),
+      0 0 2px var(--ink);
   }
   .note {
     margin: 0;
@@ -410,7 +410,7 @@
     background: none;
     font: var(--t-body);
     color: var(--text-dim);
-    box-shadow: 0 -1px 0 #ffffff14;
+    box-shadow: 0 -1px 0 var(--glint-14);
     cursor: pointer;
   }
   .fold b {
@@ -425,6 +425,6 @@
     color: var(--text-dim);
     box-shadow:
       0 -1px 0 var(--bronze-600),
-      0 -2px 0 #000;
+      0 -2px 0 var(--ink);
   }
 </style>

@@ -74,3 +74,54 @@ export function layersFrom(saved: string | null, anew: readonly LayerId[] = []):
   for (const group of LAYER_GROUPS) for (const layer of group.layers) choices[layer.id] = typeof kept[layer.id] === 'boolean' && !anew.includes(layer.id) ?(kept[layer.id] as boolean) : !('off' in layer)
   return choices
 }
+
+// Ore and herbs, character by character: on for a character that has learned the profession (or whose skills are
+// not read yet), off for one that has not, unless the player chose otherwise for that character. A choice that
+// comes to agree with what the character would have anyway is forgotten, so learning the profession later turns
+// the layer on by itself. '*' holds a choice for every character: the layers unticked before they were per character.
+export type GatherLayer = 'ore' | 'herbs'
+export type GatherChoices = Record<string, Partial<Record<GatherLayer, boolean>>>
+
+/** The choices as saved; the first time, the ore or herbs the player had unticked for all characters stay off for all of them. */
+export function gatherFrom(saved: string | null, before: LayerChoices): GatherChoices {
+  if (saved === null) {
+    const off: Partial<Record<GatherLayer, boolean>> = {}
+    for (const layer of ['ore', 'herbs'] as const) if (!before[layer]) off[layer] = false
+    return Object.keys(off).length ? { '*': off } : {}
+  }
+  try {
+    const read: unknown = JSON.parse(saved)
+    if (typeof read === 'object' && read && !Array.isArray(read)) return read as GatherChoices
+  } catch {
+    // not ours: as if nothing were chosen
+  }
+  return {}
+}
+
+/** What a character has when it has chosen nothing: the choice for all, else the profession. skill: undefined while unread, 0 when not learned. */
+const gatherBase = (choices: GatherChoices, layer: GatherLayer, skill: number | undefined): boolean => choices['*']?.[layer] ?? skill !== 0
+
+export const gatherShown = (choices: GatherChoices, who: string, layer: GatherLayer, skill: number | undefined): boolean =>
+  choices[who]?.[layer] ?? gatherBase(choices, layer, skill)
+
+/** The choices once the player ticks or unticks a layer for a character: kept only where it differs from what the character would have anyway. */
+export function gatherChosen(choices: GatherChoices, who: string, layer: GatherLayer, skill: number | undefined, on: boolean): GatherChoices {
+  const mine = { ...choices[who] }
+  if (on === gatherBase(choices, layer, skill)) delete mine[layer]
+  else mine[layer] = on
+  const next = { ...choices }
+  if (Object.keys(mine).length) next[who] = mine
+  else delete next[who]
+  return next
+}
+
+/** A character's choices with those that now agree with what it would have anyway left out: a profession learned since. */
+export function gatherSettled(choices: GatherChoices, who: string, skill: Record<GatherLayer, number | undefined>): GatherChoices {
+  let next = choices
+  for (const layer of ['ore', 'herbs'] as const) {
+    const chosen = choices[who]?.[layer]
+    // Only when it agrees: a new object each time would wake the map's effect again and again.
+    if (chosen !== undefined && skill[layer] !== undefined && chosen === gatherBase(next, layer, skill[layer])) next = gatherChosen(next, who, layer, skill[layer], chosen)
+  }
+  return next
+}

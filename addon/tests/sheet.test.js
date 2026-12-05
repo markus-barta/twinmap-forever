@@ -441,6 +441,44 @@ test("the flight points a flight master's map shows known go out, read at once, 
   assert.deepEqual(sheets(addon).at(-1).p.flights, [2, 6, 26, 27]);
 });
 
+test("the character's auctions go out as the game lists them at the auction house, each house kept beside the others", () => {
+  const addon = enterWorld(`${WORLD}; GAME.region, GAME.faction = "EU", "Alliance"`);
+  addon.lua(`C_AuctionHouse = { GetOwnedAuctions = function() return GAME.owned end, QueryOwnedAuctions = function() GAME.asked = (GAME.asked or 0) + 1 end }
+    GAME.owned = {
+      { auctionID = 418647041, itemKey = { itemID = 19933, itemLevel = 1 }, quantity = 2, status = 0, timeLeftSeconds = 1062, buyoutAmount = 2293 },
+      { auctionID = 5, itemKey = { itemID = 6567 }, quantity = 1, status = 0, timeLeftSeconds = 40000, buyoutAmount = 5000, itemLink = "|cff1eff00|Hitem:6567:::::::::::1:1:12718:1:28:5242|h[Axe]|h|r" },
+      { auctionID = 6, itemKey = { itemID = 7910 }, quantity = 1, status = 1, timeLeftSeconds = 0, buyoutAmount = 6098 }, -- sold: waits in the mail
+    }`);
+  addon.run(10);
+  assert.equal(sheets(addon).at(-1).p.auctions, undefined, 'read before the auction house was open');
+  addon.fire('AUCTION_HOUSE_SHOW');
+  addon.fire('OWNED_AUCTIONS_UPDATED');
+  addon.run(4);
+  const sent = sheets(addon).at(-1);
+  assert.deepEqual(Object.keys(sent.p.auctions), ['A']);
+  const read = sent.p.auctions.A;
+  assert.equal(typeof read.at, 'number');
+  assert.deepEqual(read.h, { region: 'EU', side: 'A' });
+  assert.deepEqual(read.a, [[418647041, 19933, 2, 2293, 1062], [5, 6567, 1, 5000, 40000, 'item:6567:::::::::::1:1:12718:1:28:5242']]);
+  addon.run(5);
+  assert.equal(addon.lua('return GAME.asked'), undefined, 'asked for when the game had told them');
+  addon.fire('AUCTION_HOUSE_SHOW'); // and nothing told this time: asked once, 3 seconds after
+  addon.run(2);
+  assert.equal(addon.lua('return GAME.asked'), undefined);
+  addon.run(2);
+  assert.equal(addon.lua('return GAME.asked'), 1);
+
+  // At Booty Bay, with none left: the neutral house beside the Alliance's.
+  addon.lua('GAME.sub, GAME.areas, GAME.owned = "Booty Bay", { [35] = "Booty Bay" }, {}');
+  addon.fire('OWNED_AUCTIONS_UPDATED');
+  addon.run(4);
+  const both = sheets(addon).at(-1).p.auctions;
+  assert.deepEqual(Object.keys(both).sort(), ['A', 'N']);
+  assert.deepEqual(both.N.a, []);
+  assert.equal(both.N.h.nh, true);
+  assert.equal(both.A.a.length, 2);
+});
+
 test('the hearthstone: where it is bound and the second of the server it is ready at; the faster flights', () => {
   const addon = enterWorld(`${WORLD}; GAME.bind = "Southshore"`);
   addon.run(10);

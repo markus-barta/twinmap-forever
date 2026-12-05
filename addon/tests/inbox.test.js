@@ -118,6 +118,15 @@ test('a met alert on prices is said in chat once, to its own character only, and
   assert.equal(alertLines(addon).length, 2);
 });
 
+test("one of the character's own auctions undercut is said as such", () => {
+  const { addon } = world('pin');
+  addon.lua('GAME.surname = "Sucameli"');
+  addon.run(12);
+  send({ alert9: { who: 'Catubbio Sucameli', t: 9, name: 'Glowing Scorpid Blood', at: 1100, when: 'below', price: 1147, h: '02:17', mine: true } });
+  addon.run(7);
+  assert.deepEqual(alertLines(addon), ['Twinmap Forever: Your Glowing Scorpid Blood at 11s 47c each is undercut: 11s at the auction house (prices of 02:17).']);
+});
+
 test('every number of the channel is read right where the interface is scaled, and no slot is spent', () => {
   // Seen on 13 November 2026 at a scale of 1.2 (a font of 77 pixels): 48 was read as 47 at every
   // read, and each read spent a slot.

@@ -18,6 +18,8 @@ export default {
     spellbook: 'Spellbook',
     // A panel of the Character workspace: the character's talent trees and the points spent, as the game shows them.
     talents: 'Talents',
+    // A panel (M28): a page of the web or of the PC the player keeps at hand. Also the title of the panel when it has no page.
+    web: 'Web',
     // The panels of the auction (M20-F9): its search, categories and list; the page of the item chosen.
     auctionSearch: 'Auction search',
     item: 'Item',
@@ -402,6 +404,45 @@ export default {
     reopen: 'Twinmap will open again in a few seconds',
     // The progress bar, read aloud only.
     downloading: 'Downloading the new version',
+  },
+
+  // The Web panel (M28, Web.svelte): a page of the web, or a page or PDF of the PC, shown in a panel of a workspace.
+  webPanel: {
+    // The button at the left of its bar that opens the menu of the pages saved: one short word.
+    pages: 'Pages',
+    // The tabs over the bar (M28-F6): the row, read aloud; a tab with no page yet; the cross of a tab, read aloud and on
+    // hover; on the + when no more tabs open. {count}: a number.
+    tabs: 'Open pages',
+    newTab: 'New tab',
+    closeTab: 'Close tab',
+    tabsMost: '{count} tabs at most',
+    // The buttons of the bar, read aloud and on hover.
+    back: 'Back',
+    forward: 'Forward',
+    reload: 'Reload',
+    save: 'Save this page',
+    unsave: 'Remove from saved pages',
+    outside: 'Open in the browser',
+    // The field of the address, read aloud; addressHint is written in it while empty.
+    address: 'Address',
+    addressHint: 'Type or paste an address',
+    // In the menu and on the empty panel; also the title of the window that chooses the file. files: the kind of file
+    // that window lists.
+    openFile: 'Open a file…',
+    files: 'Pages and PDFs',
+    // At the right of a saved page in the list, small: what it is. A page on the web shows its site instead.
+    kindPage: 'Page on this PC',
+    kindPdf: 'PDF on this PC',
+    // The panel with no page yet: what it is for, under its title; the list of pages saved and the line when there are none.
+    intro: 'A page you keep at hand while you play: your guild’s notes, a cheat sheet of your own, a guide.',
+    saved: 'Saved pages',
+    noneSaved: 'No page saved yet. Open one and press the star.',
+    // A line under the bar: what was written is not an address; the page did not open.
+    notAddress: 'That is not an address. Write one like wowhead.com/forever.',
+    failed: 'This page could not be opened.',
+    // On a phone or tablet, the pages saved on the computer that are on the web; or the line when there are none.
+    phoneIntro: 'The pages saved in Twinmap on the computer. Each opens in a new tab.',
+    phoneNone: 'Pages of the web saved in Twinmap on the computer show here.',
   },
 
   // Said in a phone's browser when the app on the computer is needed (renderer/src/web.ts).

@@ -5,7 +5,7 @@
 import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, type Entrance } from './dungeon-doors'
 import type { InsidePlace } from './dungeon-trainers'
 import { unitsOfPlace, unitsOfWorld } from './geo'
-import type { Continent, GameMap } from './maps'
+import { drawn as continentOf, type Continent, type GameMap } from './maps'
 import type { Table } from './wdc5'
 
 /** The bit of an NPC's flags behind each layer of services: QuestieDB's npcFlags of this game. */
@@ -116,8 +116,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. */
-export const TRAVEL_FORMAT = 8
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. */
+export const TRAVEL_FORMAT = 9
 export interface Travel {
   format?: number
   /**
@@ -135,7 +135,7 @@ export interface Travel {
   /**
    * Ships and zeppelins. way: where it goes, in runs on one continent each (a ship that crosses the sea leaves one
    * and comes out on the other), as [x, y] in map units. stops: where it stops, in order, named as the game names the
-   * place; one off the two continents (Zephras Isle) has no continent.
+   * place; one on a map Twinmap does not draw has no continent.
    */
   vessels?: { kind: 'ship' | 'zeppelin'; path: number; side: string; way: { continent: Continent; points: [number, number][] }[]; stops: VesselStop[] }[]
 }
@@ -147,7 +147,6 @@ const NODE_NAME = 0, NODE_PLACE = 1, NODE_FLAGS = 8
 const PATH_FROM = 1, PATH_TO = 2
 const SAME_DOOR = 30 // yards: two maps whose doors are closer than this are behind one door
 
-const continentOf = (world: number | undefined): Continent | null => (world === 0 || world === 1 ? world : null)
 
 /**
  * The doors and the flights, from the tables of the maps, of the flight nodes and of the flight

@@ -2,6 +2,7 @@
 // prices.twinmap.app has them (written every hour by server/prices/prices.ts), the game's
 // categories, the names of the kinds of an item, and the search over them.
 import type { ItemFacts } from './items'
+import type { Recipe } from './shopping'
 import { fold } from './search'
 import { readTable, type Table } from './wdc5'
 import { t } from './i18n'
@@ -102,8 +103,8 @@ export interface PricesTold {
   error: string | null
 }
 
-/** How many days the app keeps what came from Blizzard's API at most: the chart goes back 7 (the terms would allow 30, design/product.md). */
-export const KEEP_DAYS = 8
+/** How many days the app keeps what came from Blizzard's API at most: the most the terms allow (design/product.md), as long as the chart goes back. */
+export const KEEP_DAYS = 30
 
 /** When the next prices should be on the bucket: an hour after the snapshot, and the time the hourly Action takes. */
 export const nextPrices = (snapshot: string): number => Date.parse(snapshot) + 75 * 60_000
@@ -166,8 +167,8 @@ export function dayOfHours(hours: HoursFile, key: string, day: string): DayPoint
   return p
 }
 
-/** The 7 days the chart shows, the last one the day of the snapshot (UTC, as the server names its files). */
-export const chartDays = (snapshot: string): string[] => Array.from({ length: 7 }, (_, i) => new Date(Date.parse(snapshot.slice(0, 10)) - (6 - i) * 86_400_000).toISOString().slice(0, 10))
+/** The days the chart shows, 7 or 30, the last one the day of the snapshot (UTC, as the server names its files). */
+export const chartDays = (snapshot: string, count = 7): string[] => Array.from({ length: count }, (_, i) => new Date(Date.parse(snapshot.slice(0, 10)) - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10))
 
 /** The history of a key: each hour and each day it was on sale. The day of the snapshot comes from the hours, the others from their files. */
 export function historyOf(key: string, hours: HoursFile | null, days: Record<string, DayFile | null>, today: string | null): History {
@@ -181,6 +182,62 @@ export function historyOf(key: string, hours: HoursFile | null, days: Record<str
     if (p) out.days.push({ day, p })
   }
   return out
+}
+
+// What a key usually costs at least (M26-F4, design/ui.md section 7): the median of the lowest of each of the 7 days of
+// the chart it was on sale, on 5 of them at least. Not the typical of the days: a few lots far over the rest make it, and
+// then nearly everything looks cheap. Deals compares with it; Crafting (F5) and selling (F6) use it too.
+
+/** The days it must have been on sale, of the 7. */
+export const USUAL_DAYS = 5
+
+/** The lowest of each of the 7 days of the chart (null: not on sale that day), of every key on sale on USUAL_DAYS of them. */
+export interface DayLows {
+  /** The snapshot they go up to; the last day is its day, from the hours. */
+  snapshot: string
+  days: string[]
+  /** The days before it whose file could not be had (no network): their lowest are missing. */
+  missing: string[]
+  lows: Record<string, (number | null)[]>
+}
+
+/** The lowest of each day, from the days' files and, for the day of the snapshot, from the hours, as the chart has them. */
+export function dayLows(hours: HoursFile | null, days: Record<string, DayFile | null>, snapshot: string): DayLows {
+  const list = chartDays(snapshot), today = list.at(-1)!
+  const all = new Map<string, (number | null)[]>()
+  const of = (key: string): (number | null)[] => all.get(key) ?? (all.set(key, list.map(() => null)), all.get(key)!)
+  list.forEach((d, i) => {
+    if (d !== today) for (const [key, p] of Object.entries(days[d]?.keys ?? {})) if (Array.isArray(p) && p[0] > 0) of(key)[i] = p[0]
+  })
+  if (hours) {
+    const at = hours.hours.flatMap((h, i) => (h.startsWith(today) ? [i] : []))
+    for (const [key, ps] of Object.entries(hours.keys)) {
+      const lows = at.map((i) => ps[i]?.[0]).filter((x): x is number => typeof x === 'number' && x > 0)
+      if (lows.length) of(key)[list.length - 1] = Math.min(...lows)
+    }
+  }
+  const lows: DayLows['lows'] = {}
+  for (const [key, l] of all) if (l.filter((x) => x !== null).length >= USUAL_DAYS) lows[key] = l
+  return { snapshot, days: list, missing: list.filter((d) => d !== today && !days[d]), lows }
+}
+
+/** What a key usually costs at least: the median of the lowest of the days it was on sale (the higher middle one of an even count); null under USUAL_DAYS days. */
+export function usualOf(lows: (number | null)[] | undefined): number | null {
+  const on = (lows ?? []).filter((x): x is number => x !== null).sort((a, b) => a - b)
+  return on.length >= USUAL_DAYS ? on[Math.floor(on.length / 2)]! : null
+}
+
+/** The price scale of the chart (M26-F1, ui.md section 7): a price more than 2.5 times the median of those shown is a
+ * spike on a few pieces and stays out, drawn at the top; the scale reaches 1.2 times the highest left in (1.15 with none
+ * out), in round steps of 1, 2, 2.5 or 5 and a whole copper at least. */
+export function priceScale(prices: number[]): { hi: number; step: number } {
+  const s = prices.filter((v) => v > 0).sort((a, b) => a - b)
+  if (!s.length) return { hi: 0, step: 1 }
+  const inside = s.filter((v) => v <= 2.5 * s[Math.floor(s.length / 2)]!)
+  const top = inside.at(-1)! * (inside.length < s.length ? 1.2 : 1.15)
+  const e = 10 ** Math.floor(Math.log10(top / 4)), f = top / 4 / e
+  const step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e)
+  return { hi: step * Math.ceil(top / step), step }
 }
 
 // The names of the game's categories and of the kinds of items, from its tables (made beside items.json).
@@ -250,6 +307,28 @@ export function typical(ladder: [number, number][]): number {
   let seen = 0
   for (const [price, q] of ladder) if ((seen += q) * 2 >= all) return price
   return ladder.at(-1)?.[0] ?? 0
+}
+
+/** Buying N (M26-F7): the lots taken from the cheapest, how many of each, what they cost; got under n when fewer are on sale. */
+export interface Bought {
+  got: number
+  cost: number
+  /** The price of the dearest lot taken; 0 when none. */
+  last: number
+  /** How many from each lot of the ladder, in its order: only the lots taken. */
+  taken: number[]
+}
+export function buyN(ladder: [number, number][], n: number): Bought {
+  const out: Bought = { got: 0, cost: 0, last: 0, taken: [] }
+  for (const [price, q] of ladder) {
+    if (out.got >= n) break
+    const take = Math.min(q, n - out.got)
+    out.got += take
+    out.cost += take * price
+    out.last = price
+    out.taken.push(take)
+  }
+  return out
 }
 
 /** What the bonuses of a key add to the name of the item ("of the Eagle"); "" for the item alone. */
@@ -450,6 +529,39 @@ export function lowestOf(listing: Listing | null | undefined, key: string): numb
   return Math.min(...lots.map((l) => l[0]))
 }
 
+/** The houses shown beside a house of a side (M26-F3): Blackwater always, then the other side's when the player asks for it; none beside Blackwater. */
+export function besideOf(h: House, otherSide: boolean): House[] {
+  if (h.side === 'N') return []
+  return [{ ...h, side: 'N' }, ...(otherSide ? [{ ...h, side: h.side === 'A' ? ('H' as const) : ('A' as const) }] : [])]
+}
+
+/** An item that costs less at another house than it sells for here after the cut: bought there, sold here (M26-F3, Other houses). */
+export interface Cheaper {
+  key: string
+  /** The lowest price of one here, and there. */
+  here: number
+  there: number
+  /** Sold here at the lowest after the cut, less the lowest there. */
+  each: number
+  /** The pieces there that cost less than that, and what is left of all of them. */
+  pieces: number
+  gain: number
+}
+
+/** What is worth buying at that house to sell here: every key on sale in both whose lots there cost less than its lowest here after the cut, the most gain first. */
+export function cheaperAt(here: Listing, there: Listing): Cheaper[] {
+  const out: Cheaper[] = []
+  for (const [key, lots] of Object.entries(there.items)) {
+    const low = lowestOf(here, key)
+    if (low === undefined || !Array.isArray(lots)) continue
+    const sell = afterCut(low), under = lots.filter(([p, q]) => p > 0 && q > 0 && p < sell)
+    if (!under.length) continue
+    const least = Math.min(...under.map((l) => l[0]))
+    out.push({ key, here: low, there: least, each: sell - least, pieces: under.reduce((n, [, q]) => n + q, 0), gain: under.reduce((n, [p, q]) => n + (sell - p) * q, 0) })
+  }
+  return out.sort((a, b) => b.gain - a.gain)
+}
+
 /** Where a character's own house is: the house of its region, ruleset and side, never the neutral one. */
 export type Home = Omit<House, 'side'> & { side: 'A' | 'H' }
 
@@ -463,7 +575,7 @@ export function homeOf(hints: HouseHints | null | undefined): Home | null {
 export const sellsAt = (home: Home, house: House): boolean => home.region === house.region && home.ruleset === house.ruleset && (house.side === 'N' || house.side === home.side)
 
 /** The side of a race, by the game's token of it (Sheet.lua, who.race); undefined for a race not known here. */
-function sideOfRace(race: unknown): 'A' | 'H' | undefined {
+export function sideOfRace(race: unknown): 'A' | 'H' | undefined {
   if (typeof race !== 'string') return undefined
   if (['Human', 'Dwarf', 'NightElf', 'Gnome', 'Draenei', 'Worgen', 'HighElf'].includes(race)) return 'A'
   if (['Orc', 'Scourge', 'Tauren', 'Troll', 'BloodElf', 'Goblin'].includes(race)) return 'H'
@@ -577,6 +689,159 @@ export function disenchantValue(draws: Draw[] | null, listing: Listing | null | 
 /** What the auction house keeps of a sale (5%), so what reaches the seller of a lot sold at that price. */
 export const afterCut = (price: number): number => Math.floor(price * 0.95)
 
+// The price to put one up at (M26-F6, design/ui.md section 7): 1 copper under the lowest. Lots under 70% of the typical
+// of now are an exception when they make 10% of the pieces on sale at most, or are 2 lots at most: then 1 copper under
+// the first lot that is not one. None on sale: what it usually costs at least (usualOf). Over 1.5 times that, it may not sell.
+
+/** Lots under this much of the typical of now may be an exception. */
+export const SELL_FAR_UNDER = 0.7
+/** Far above what it usually costs: over this much of it. */
+export const SELL_HIGH = 1.5
+
+export interface SellAt {
+  /** The price of one; null when it is not on sale now and has no usual price. */
+  price: number | null
+  /** Where it comes from: the lowest, the first lot past the exceptions, the usual price, nothing. */
+  how: 'lowest' | 'past' | 'usual' | 'none'
+  /** The lot it goes under (lowest and past). */
+  base?: number
+  /** The exceptions passed (past): how many lots and pieces, the typical they are far under, their share of the pieces. */
+  passed?: { lots: number; pieces: number; typical: number; share: number }
+  usual: number | null
+  /** Over SELL_HIGH times the usual price. */
+  high: boolean
+  /** Pieces on sale for less. */
+  under: number
+}
+
+export function sellAt(lots: [number, number][] | undefined, usual: number | null): SellAt {
+  const ladder = (lots ?? []).filter(([p, q]) => p > 0 && q > 0).sort((a, b) => a[0] - b[0])
+  if (!ladder.length) return { price: usual, how: usual ? 'usual' : 'none', usual, high: false, under: 0 }
+  const all = ladder.reduce((n, [, q]) => n + q, 0), typ = typical(ladder)
+  const far = ladder.filter(([p]) => p < SELL_FAR_UNDER * typ), farPieces = far.reduce((n, [, q]) => n + q, 0)
+  const past = far.length > 0 && far.length < ladder.length && (farPieces <= 0.1 * all || far.length <= 2)
+  const base = ladder[past ? far.length : 0]![0], price = Math.max(1, base - 1)
+  return {
+    price,
+    how: past ? 'past' : 'lowest',
+    base,
+    ...(past ? { passed: { lots: far.length, pieces: farPieces, typical: typ, share: farPieces / all } } : {}),
+    usual,
+    high: usual !== null && price > SELL_HIGH * usual,
+    under: ladder.reduce((n, [p, q]) => n + (p < price ? q : 0), 0),
+  }
+}
+
+// Deals (M26-F4, design/ui.md section 7): what is on sale under what it is worth, in three lists. Under the usual: at
+// least 20% under what it usually costs at least (usualOf), poor items left out. Under the vendor: bought here and sold
+// to a vendor, no cut. Under disenchanting: under what disenchanting it gives on average at the lowest prices of now,
+// sold here after the cut. A row for each kind; the gain on every piece of those lots.
+
+export type DealKind = 'usual' | 'vendor' | 'disenchant'
+export const DEAL_KINDS: DealKind[] = ['usual', 'vendor', 'disenchant']
+/** Under the usual: the lowest at most this much of it. */
+export const DEAL_UNDER = 0.8
+/** The highest price a lot of a deal of that kind may cost: at most DEAL_UNDER of the usual, under the other worths. */
+export const dealLimit = (kind: DealKind, worth: number): number => (kind === 'usual' ? Math.floor(DEAL_UNDER * worth) : worth - 1)
+
+export interface Deal {
+  id: number
+  key: string
+  /** What one is worth: usually from, what a vendor gives, or disenchanted after the cut. */
+  worth: number
+  lowest: number
+  /** The lots counted, cheapest first: those at dealLimit or less. */
+  lots: [number, number][]
+  pieces: number
+  /** (worth - price) × how many, of every lot counted. */
+  gain: number
+}
+
+/** The deals of one kind in the house, the most gain first. Under the usual needs the days' lowest. */
+export function dealsOf(kind: DealKind, items: AhItem[], listing: Listing, days: DayLows | null): Deal[] {
+  const out: Deal[] = []
+  for (const it of items) {
+    const de = kind === 'disenchant' ? disenchantValue(disenchantOf(it), listing) : null
+    for (const k of it.kinds) {
+      const usual = kind === 'usual' && it.quality > 0 ? usualOf(days?.lows[k.key]) : null
+      const worth = kind === 'usual' ? usual : kind === 'vendor' ? it.vendor : de === null ? null : afterCut(de)
+      if (!worth) continue
+      const limit = dealLimit(kind, worth), lots = k.ladder.filter(([p]) => p <= limit)
+      if (!lots.length) continue
+      out.push({ id: it.id, key: k.key, worth, lowest: k.lowest, lots, pieces: lots.reduce((n, [, q]) => n + q, 0), gain: lots.reduce((n, [p, q]) => n + (worth - p) * q, 0) })
+    }
+  }
+  return out.sort((a, b) => b.gain - a.gain)
+}
+
+// Crafting (M26-F5, design/ui.md section 7): what a recipe costs, sells for and leaves. Each material at its lowest price
+// here, or from a vendor when that costs less; what is made at the lower of its lowest now and what it usually costs at
+// least (usualOf), after the 5% cut. Few on sale (under FEW_ON_SALE) and the price may not hold.
+
+// ponytail: a material counts as sold by vendors when at least this many of the character's side sell it (QuestieDB): one
+// alone is nearly always a stock that runs out (Lhara's herbs at the Darkmoon Faire, Vi'el's Gromsblood). A few herbs sold
+// in limited stock in several towns (Wild Steelbloom) still count; QuestieDB does not say how many a vendor has.
+export const VENDORS_AT_LEAST = 2
+/** Under this many on sale, what is made may not sell at that price. */
+export const FEW_ON_SALE = 5
+// ponytail: the recipes with a cooldown, by spell, written here (Mooncloth, Cured Rugged Hide, the transmutes of Classic and
+// Forever's Legionite) rather than read from the game's SpellCooldowns; a new one of Forever is added here.
+export const COOLDOWN_SPELLS = new Set([18560, 19047, 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 25146, 1317279])
+
+export interface Material {
+  item: number
+  n: number
+  /** One, at the lowest here or from a vendor; null where neither has it. */
+  each: number | null
+  from: 'ah' | 'vendor' | null
+}
+
+export interface Craft extends Recipe {
+  materials: Material[]
+  /** What the materials cost; null when one has no price. */
+  cost: number | null
+  lowest: number | null
+  usual: number | null
+  /** What one made sells for before the cut: the lower of lowest and usual. */
+  at: number | null
+  /** After the cut, for as many as it makes. */
+  sells: number | null
+  profit: number | null
+  onSale: number
+  cooldown: boolean
+}
+
+/** n of a material at its lowest here, or from a vendor when that costs less. vendor: what a vendor asks for one, null if none sells it. */
+export function materialOf(item: number, n: number, listing: Listing, vendor: (item: number) => number | null): Material {
+  const ah = lowestOf(listing, `${item}`) ?? null, v = vendor(item)
+  return v !== null && (ah === null || v < ah) ? { item, n, each: v, from: 'vendor' } : { item, n, each: ah, from: ah === null ? null : 'ah' }
+}
+
+/** A recipe's sums. usual: what a key usually costs at least. */
+export function craftOf(r: Recipe, listing: Listing, usual: (key: string) => number | null, vendor: (item: number) => number | null): Craft {
+  const materials = r.takes.map(([item, n]) => materialOf(item, n, listing, vendor))
+  const cost = materials.some((m) => m.each === null) ? null : materials.reduce((s, m) => s + m.n * m.each!, 0)
+  const lowest = lowestOf(listing, `${r.item}`) ?? null, u = usual(`${r.item}`)
+  const at = lowest === null ? null : u !== null && u < lowest ? u : lowest
+  const sells = at === null ? null : afterCut(at) * r.makes
+  const onSale = (listing.items[`${r.item}`] ?? []).reduce((n, [, q]) => n + q, 0)
+  return { ...r, materials, cost, lowest, usual: u, at, sells, profit: cost !== null && sells !== null ? sells - cost : null, onSale, cooldown: COOLDOWN_SPELLS.has(r.spell) }
+}
+
+/** n bought from the cheapest lots of a key: how many there were, the cost, and each lot taken as [price, how many]. */
+// ponytail: the same walk as buyN of M26-F7 (PR 440); one of the two goes once both are on m26.
+export function cheapestOf(listing: Listing | null | undefined, key: string, n: number): { got: number; cost: number; lots: [number, number][] } {
+  const out = { got: 0, cost: 0, lots: [] as [number, number][] }
+  for (const [p, q] of [...(listing?.items[key] ?? [])].sort((a, b) => a[0] - b[0])) {
+    if (out.got >= n) break
+    const take = Math.min(q, n - out.got)
+    out.got += take
+    out.cost += take * p
+    out.lots.push([p, take])
+  }
+  return out
+}
+
 // Alerts on prices (M18-F10): a character asks to be told when the lowest price of an item, or of
 // one kind of it, goes below or above a price, or when it is on sale again after an hour with none.
 // Checked against every listing of the house the alert was set at; met once, and then it stays met
@@ -607,6 +872,8 @@ export interface Alert {
   at: number | null
   /** For 'appears': a listing of the house had none on sale since the alert was set. */
   away: boolean
+  /** Set by the app for one of the character's own auctions undercut (M26-F9): the game's number of the auction. */
+  auction?: number
 }
 
 /** An alert as a screen asks for it or the file kept it, checked; null for anything else. */
@@ -619,7 +886,7 @@ export function alertFrom(v: unknown): Alert | null {
   if (key !== null && (typeof key !== 'string' || (key !== `${a.item}` && !key.startsWith(`${a.item}:`)) || !/^\d+(:\d+(\.\d+)*)?$/.test(key))) return null
   if (!Number.isInteger(a.price) || (a.price as number) < 0 || (a.when !== 'appears' && !a.price)) return null
   const met = typeof a.met === 'string' && !Number.isNaN(Date.parse(a.met)) ? a.met : null
-  return { t: a.t as number, who: a.who, region: a.region.toUpperCase(), house: a.house as number, item: a.item as number, key, name: typeof a.name === 'string' ? a.name.slice(0, 120) : t('auction.unknownItem', { id: a.item as number }), when: a.when as AlertWhen, price: a.when === 'appears' ? 0 : (a.price as number), game: a.game === true, met, at: met && Number.isInteger(a.at) ? (a.at as number) : null, away: a.away === true }
+  return { t: a.t as number, who: a.who, region: a.region.toUpperCase(), house: a.house as number, item: a.item as number, key, name: typeof a.name === 'string' ? a.name.slice(0, 120) : t('auction.unknownItem', { id: a.item as number }), when: a.when as AlertWhen, price: a.when === 'appears' ? 0 : (a.price as number), game: a.game === true, met, at: met && Number.isInteger(a.at) ? (a.at as number) : null, away: a.away === true, ...(Number.isInteger(a.auction) ? { auction: a.auction } : {}) }
 }
 
 /** The lowest price an alert looks at in a listing: of its kind, or of any kind of its item. */

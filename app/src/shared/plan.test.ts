@@ -95,6 +95,23 @@ test('the journey planned is told and drawn as the one of Shortest Path: legs wi
   expect(legsOn(journey, [])!.map((l) => l.mode)).toEqual(['walk', 'boat', 'walk'])
 })
 
+test('from Orgrimmar to Zephras Isle by the zeppelin of Skywatcher Plateau, the walk on the island measured on its grid', () => {
+  const ORGRIMMAR: Where = [1, 1676, -4315], QUEST: Where = [2991, 3100, 1500]
+  const asked: Where[][] = []
+  const measured: Walk = (a, b) => (asked.push([a, b]), { yards: 1.4 * Math.hypot(a[1] - b[1], a[2] - b[2]), points: [a, [a[0], (a[1] + b[1]) / 2, a[2]], b] })
+  const legs = plan(ask(ORGRIMMAR, QUEST, { side: 'H' }), travel, measured)
+  expect(modes(legs)).toBe('walk zeppelin walk')
+  expect(legs![1]!.to).toEqual([2991, 1962.2, 1014.9, 664])
+  expect(asked.some(([a, b]) => a[0] === 2991 && b === QUEST), 'the walk on the island is measured').toBe(true)
+  expect(legs![2]!.way).toHaveLength(3)
+  // And drawn: the island's points are kept.
+  const journey = journeyOf(legs!, { m: 2521, x: 50, y: 50, name: 'there' })
+  if (journey.loading) throw new Error('planned')
+  expect(journey.legs[2]!.way!.map((p) => p.continent)).toEqual([2991, 2991, 2991])
+  // The Alliance takes its airship from Dalaran.
+  expect(plan(ask([0, 300, 200], QUEST), travel, measured)!.find((l) => l.mode === 'zeppelin')!.from[0]).toBe(0)
+})
+
 test('what the window asks for a journey is checked', () => {
   const asked = { from: [0, -9459, 43, 57], to: [1, -3825, -4516], name: 'x'.repeat(200), side: 'A', speed: 7, flights: [2, 'six', 7], hearth: { at: [0, 1, 2], name: 'Inn', ready: -5 } }
   expect(planAskFrom(asked)).toEqual({ from: [0, -9459, 43, 57], to: [1, -3825, -4516], name: 'x'.repeat(80), side: 'A', speed: 7, flights: [2, 7], hearth: { at: [0, 1, 2], name: 'Inn', ready: 0 } })

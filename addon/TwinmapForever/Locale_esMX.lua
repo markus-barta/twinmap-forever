@@ -44,6 +44,8 @@ ns.texts.esMX = {
   ["alerts.belowHour"] = "{item} está a {price} en la casa de subastas, por debajo de {limit} (precios de las {hour}).",
   ["alerts.above"] = "{item} está a {price} en la casa de subastas, por encima de {limit}.",
   ["alerts.aboveHour"] = "{item} está a {price} en la casa de subastas, por encima de {limit} (precios de las {hour}).",
+  ["alerts.undercut"] = "Superaron tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas.",
+  ["alerts.undercutHour"] = "Superaron tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas (precios de las {hour}).",
 
   ["strip.reminder"] = "Twinmap: minimapa despejado,\nsin rotar y con el zoom al mínimo",
   ["strip.tip"] = "En los calabozos, Twinmap te ubica con este minimapa.",

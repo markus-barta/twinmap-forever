@@ -33,6 +33,35 @@ export default {
     custom: 'Eure Anordnung legt die Karte fest: Verschiebt sie mit {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Karte',
+    themes: 'Designs',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronze, Stein und die Serifenschrift des Logos. Wie schon immer.',
+      slate: 'Flach und dunkel, feine Ränder, eine Akzentfarbe.',
+    },
+    soon: 'Weitere Designs mit den nächsten Versionen',
+  },
+
+  accent: {
+    label: 'Akzentfarbe',
+    theme: 'Die des Designs',
+    faction: 'Meine Fraktion',
+    class: 'Meine Klasse',
+    own: 'Andere Farbe',
+    hint: 'Titel, die gezeigte Ansicht und was aktiv ist. Die Farben von Quests, Zielen und Diensten bleiben, wie sie sind.',
+  },
+
+  density: {
+    label: 'Dichte',
+    normal: 'Normal',
+    compact: 'Kompakt',
+    hint: 'Kompakt zeigt mehr Zeilen in einem Bereich: niedrigere Zeilen und Titel.',
+  },
+
   mapLook: {
     label: '2D-Karte',
     tiles: 'Minikarte',

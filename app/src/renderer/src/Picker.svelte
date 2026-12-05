@@ -84,7 +84,7 @@
     background: none;
     font: var(--t-nav);
     color: var(--class);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     cursor: pointer;
     max-width: 100%;
     overflow: hidden; /* squeezed by many workspaces at the top: cut, never under the tabs */
@@ -96,7 +96,7 @@
   .who:hover,
   .who.open {
     border-color: var(--bronze-600);
-    background: #ffffff0d;
+    background: var(--glint-0d);
   }
   .light {
     flex: none;
@@ -105,7 +105,7 @@
     height: 7px;
     border-radius: 50%;
     background: var(--done);
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .level {
     font: 500 14px/31px var(--font);
@@ -132,8 +132,8 @@
     background: var(--float);
     box-shadow:
       0 0 0 1px var(--float-edge),
-      0 0 0 2px #000,
-      0 10px 30px #000c;
+      0 0 0 2px var(--ink),
+      0 10px 30px var(--shade-cc);
     white-space: normal;
   }
   .char {
@@ -143,7 +143,7 @@
     align-items: start;
   }
   .char:hover {
-    background: #ffffff10;
+    background: var(--glint-10);
   }
   .char.current::before {
     content: '';
@@ -191,7 +191,7 @@
   .note {
     margin: 6px 0 0;
     padding: 6px 16px 2px;
-    border-top: 1px solid #ffffff1a;
+    border-top: 1px solid var(--glint-1a);
     font: var(--t-small);
     color: var(--text-dim);
   }

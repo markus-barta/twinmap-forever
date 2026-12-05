@@ -137,6 +137,12 @@ test('an icon of what is still to find is named after the nearest of the things 
   // Two quests with an icon on the same spot are one pin that names both.
   const two = questPins(db, shown({ objective: [[8, 40, 33, 44], [10, 40, 33, 44]] }, [{ id: 8, targets: ['m_103'] }, { id: 10, targets: ['m_103'] }]))
   expect(told(two, 'objective')).toEqual(['40 33,44 Road Warden: Rats in the Cellar + Scout the Ford'])
+  // Their page on Wowhead (M28-F3): what stands there for what is to find; the quest for a giver or a hand-in of one quest,
+  // who stands there for one of more; nothing for a place with no one named.
+  expect(pins.map((p) => p.wowhead)).toEqual([{ kind: 'object', id: 900 }, { kind: 'npc', id: 103 }, undefined])
+  expect(two[0]!.wowhead).toEqual({ kind: 'npc', id: 103 })
+  expect(questPins(db, shown({ available: [[7, 12, 42.5, 65.25]] }))[0]!.wowhead).toEqual({ kind: 'quest', id: 7 })
+  expect(questPins(db, shown({ turnin: [[7, 12, 50, 50], [10, 12, 50, 50]] }))[0]!.wowhead).toEqual({ kind: 'object', id: 900 })
 })
 
 test('who offers a service is pinned where they stand, and so are ore and herbs', () => {
@@ -223,6 +229,8 @@ test('the search finds NPCs, quests and items by name, each on a place of the ma
   // An item with more than one seller is on each of them, for the window to show the nearest that serve the character.
   expect(search(db, index, 'rough').map((f) => `${f.name} (${f.note}) ${f.does} ${f.side} ${f.area} ${f.x},${f.y}`)).toEqual(['Rough Arrow (Sold by Smith Hale) true undefined 40 55,45', 'Rough Arrow (Sold by Fletcher Ann) true H 40 70,30'])
   expect(told('nowhere')).toEqual([])
+  // Each with its page on Wowhead (M28-F3).
+  expect(['smith h', 'parcel', 'smithing'].map((typed) => search(db, index, typed)[0]!.wowhead)).toEqual([{ kind: 'npc', id: 105 }, { kind: 'quest', id: 7 }, { kind: 'item', id: 56 }])
   expect(told('  ')).toEqual([])
   expect(search(db, index, 'e', 3)).toHaveLength(3)
 })

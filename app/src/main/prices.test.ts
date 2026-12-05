@@ -58,13 +58,19 @@ test('the prices of a house come from the bucket, stay on disk for when the netw
     again.want('EU', 112)
     await until(() => told!.error !== null)
     expect([told!.house, told!.listing, told!.error]).toEqual([112, null, 'This house has no prices.'])
+    // A house taken off: nothing told of it, and asked for again it comes again.
+    again.want(null, null)
+    expect([told!.house, told!.listing]).toEqual([null, null])
+    again.want('EU', 111)
+    await until(() => told!.checked !== null)
+    expect(told!.listing).toEqual(LISTING)
     again.stop()
   } finally {
     server.close()
   }
 })
 
-test('the history comes once: the hours once a snapshot, a past day once it is over, a day the bucket lacks kept as none; nothing past 8 days stays', async () => {
+test('the history comes once: the hours once a snapshot, a past day once it is over, a day the bucket lacks kept as none; 30 days only when asked, nothing past 30 days stays', async () => {
   const now = Date.parse('2026-11-21T19:30:00Z'), snapshot = '2026-11-21T18:23:00.000Z'
   const listing = { region: 'eu', house: 111, name: '', snapshot, items: { '2589': [[12, 40]] } }
   const hours = { hours: ['2026-11-21T17:23:00.000Z'], keys: { '2589': [[10, 11, 30]] } }
@@ -79,32 +85,40 @@ test('the history comes once: the hours once a snapshot, a past day once it is o
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   const folder = mkdtempSync(join(tmpdir(), 'twinmap-history-'))
-  // From 9 days ago: a day's file fetched yesterday, and anything else.
-  writeFileSync(join(folder, 'eu-111-2026-11-12.json'), '{}')
+  // From 31 days ago: a day's file fetched yesterday, and anything else. From 29 days ago: a day's file, which stays.
+  writeFileSync(join(folder, 'eu-111-2026-10-21.json'), '{}')
   writeFileSync(join(folder, 'eu-111-old.json'), '{}')
-  utimesSync(join(folder, 'eu-111-old.json'), new Date(now - 9 * 86_400_000), new Date(now - 9 * 86_400_000))
+  utimesSync(join(folder, 'eu-111-old.json'), new Date(now - 31 * 86_400_000), new Date(now - 31 * 86_400_000))
+  const day23 = { day: '2026-10-23', hours: ['2026-10-23T12:23:00.000Z'], keys: { '2589': [7, 8, 5, 1] } }
+  writeFileSync(join(folder, 'eu-111-2026-10-23.json'), JSON.stringify(day23))
   let told = null as PricesTold | null
   try {
     const prices = startPrices(folder, (t) => (told = t), base, () => now)
-    expect([existsSync(join(folder, 'eu-111-2026-11-12.json')), existsSync(join(folder, 'eu-111-old.json'))]).toEqual([false, false])
+    expect([existsSync(join(folder, 'eu-111-2026-10-21.json')), existsSync(join(folder, 'eu-111-old.json')), existsSync(join(folder, 'eu-111-2026-10-23.json'))]).toEqual([false, false, true])
     prices.want('EU', 111)
     while (!told?.listing) await new Promise((r) => setTimeout(r, 20))
     // The column: the hours alone, with the listing's own hour at the end.
-    const column = await prices.history(['2589'], false)
+    const column = await prices.history(['2589'], 0)
     expect(column['2589']!.hours).toEqual([{ at: '2026-11-21T17:23:00.000Z', p: [10, 11, 30] }, { at: snapshot, p: [12, 12, 40] }])
     expect(asked.filter((u) => u !== '/eu/111.json')).toEqual(['/eu/111/hours.json'])
     // The chart: the six days before, from their files; the day of the snapshot from the hours.
-    const chart = await prices.history(['2589'], true)
+    const chart = await prices.history(['2589'], 7)
     expect(chart['2589']!.days).toEqual([{ day: '2026-11-20', p: [9, 10, 20, 1] }, { day: '2026-11-21', p: [10, 12, 35, 2] }])
     expect(asked.filter((u) => u.includes('-')).sort()).toEqual(['/eu/111/2026-11-15.json', '/eu/111/2026-11-16.json', '/eu/111/2026-11-17.json', '/eu/111/2026-11-18.json', '/eu/111/2026-11-19.json', '/eu/111/2026-11-20.json'])
     // The second time, and after a new start with what is on disk: nothing is asked.
     const before = asked.length
-    expect(await prices.history(['2589'], true)).toEqual(chart)
+    expect(await prices.history(['2589'], 7)).toEqual(chart)
     prices.stop()
     const again = startPrices(folder, (t) => (told = t), base, () => now)
     again.want('EU', 111)
-    expect(await again.history(['2589'], true)).toEqual(chart)
+    expect(await again.history(['2589'], 7)).toEqual(chart)
     expect(asked.slice(before).filter((u) => u !== '/eu/111.json')).toEqual([])
+    // 30 days: the 23 days before those, the one on disk not asked again; never more than 30.
+    const month = await again.history(['2589'], 30)
+    expect(month['2589']!.days).toEqual([{ day: '2026-10-23', p: [7, 8, 5, 1] }, ...chart['2589']!.days])
+    const asked30 = asked.slice(before).filter((u) => u.includes('-')).sort()
+    expect([asked30.length, asked30[0], asked30.at(-1)]).toEqual([22, '/eu/111/2026-10-24.json', '/eu/111/2026-11-14.json'])
+    expect((await again.history(['2589'], 60))['2589']).toEqual(month['2589'])
     again.stop()
   } finally {
     server.close()

@@ -28,11 +28,11 @@
     width: min(440px, calc(100vw - 32px));
     padding: 24px;
     border: 1px solid var(--bronze-600);
-    box-shadow: 0 0 0 1px #000, 0 12px 40px #000c;
+    box-shadow: 0 0 0 1px var(--ink), 0 12px 40px var(--shade-cc);
     color: var(--text);
   }
   dialog::backdrop {
-    background: #000a;
+    background: var(--shade-aa);
   }
   h1 {
     margin: 0 24px 12px 0;

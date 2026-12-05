@@ -57,6 +57,7 @@ export default {
   continents: {
     easternKingdoms: 'Reinos del Este',
     kalimdor: 'Kalimdor',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -161,6 +162,7 @@ export default {
   label: {
     pinName: 'Nombre de la marca',
     far: '{far}, {time}',
+    wowhead: 'Abrir en Wowhead',
     dungeonMap: 'Mapa de mazmorra',
     raidMap: 'Mapa de banda',
     send: 'Enviar al juego',

@@ -44,12 +44,12 @@
     width: max-content;
     max-width: 320px;
     padding: 9px 11px 10px;
-    border: 1px solid #9aa3b5;
+    border: 1px solid var(--game-tooltip-edge);
     border-radius: 4px;
-    background: rgb(8 9 22 / 0.96);
-    box-shadow: 0 0 0 1px #000, 0 6px 18px #000a;
+    background: var(--game-tooltip);
+    box-shadow: 0 0 0 1px var(--ink), 0 6px 18px var(--shade-aa);
     font: 400 14px/18px var(--font);
-    color: #fff;
+    color: var(--white);
     pointer-events: none;
   }
   .tl {

@@ -44,6 +44,8 @@ ns.texts.deDE = {
   ["alerts.belowHour"] = "{item} kostet im Auktionshaus {price}, weniger als {limit} (Preise von {hour}).",
   ["alerts.above"] = "{item} kostet im Auktionshaus {price}, mehr als {limit}.",
   ["alerts.aboveHour"] = "{item} kostet im Auktionshaus {price}, mehr als {limit} (Preise von {hour}).",
+  ["alerts.undercut"] = "Deine Auktion von {item} für {limit} pro Stück wurde unterboten: {price} im Auktionshaus.",
+  ["alerts.undercutHour"] = "Deine Auktion von {item} für {limit} pro Stück wurde unterboten: {price} im Auktionshaus (Preise von {hour}).",
 
   ["strip.reminder"] = "Twinmap: Minikarte frei halten,\nnicht drehen, ganz herausgezoomt",
   ["strip.tip"] = "In Dungeons findet Twinmap Euch über diese Minikarte.",

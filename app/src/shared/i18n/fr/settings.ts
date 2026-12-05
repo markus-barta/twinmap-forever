@@ -33,6 +33,35 @@ export default {
     custom: 'Votre disposition place la carte : déplacez-la avec {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Carte',
+    themes: 'Thèmes',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronze, pierre et l’empattement du logo. Comme depuis toujours.',
+      slate: 'Plat et sombre, bordures fines, une seule couleur d’accent.',
+    },
+    soon: 'D’autres thèmes avec les prochaines versions',
+  },
+
+  accent: {
+    label: 'Couleur d’accent',
+    theme: 'Celle du thème',
+    faction: 'Ma faction',
+    class: 'Ma classe',
+    own: 'Une autre couleur',
+    hint: 'Titres, section affichée et éléments actifs. Les couleurs des quêtes, des objectifs et des services ne changent pas.',
+  },
+
+  density: {
+    label: 'Densité',
+    normal: 'Normale',
+    compact: 'Compacte',
+    hint: 'Compacte affiche plus de lignes dans un panneau : lignes et titres moins hauts.',
+  },
+
   mapLook: {
     label: 'Carte 2D',
     tiles: 'Minicarte',

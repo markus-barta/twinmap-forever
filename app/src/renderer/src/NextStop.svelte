@@ -129,8 +129,8 @@
     background: var(--grain), linear-gradient(var(--plate-top), var(--plate-mid) 60%, var(--plate-low));
     box-shadow:
       inset 0 0 0 1px var(--bronze-600),
-      inset 0 2px 0 #fff6,
-      0 1px 0 #000;
+      inset 0 2px 0 var(--glint-66),
+      0 1px 0 var(--ink);
     color: var(--plate-ink);
   }
   h2 {
@@ -141,9 +141,9 @@
     font: var(--t-title);
     line-height: 27px;
     color: var(--gold-pale);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
     background: linear-gradient(var(--plate-band-top), var(--plate-band-low));
-    box-shadow: inset 0 -1px 0 #0006;
+    box-shadow: inset 0 -1px 0 var(--shade-66);
   }
   h2 span {
     font: var(--t-body);
@@ -152,7 +152,7 @@
   .sheen {
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 35%, #fffc 50%, transparent 65%);
+    background: linear-gradient(100deg, transparent 35%, var(--glint-cc) 50%, transparent 65%);
     translate: -100% 0;
     pointer-events: none;
     animation: sheen 600ms ease-out;
@@ -185,7 +185,7 @@
     height: 54px;
     background: var(--plate-ink);
     color: var(--gold);
-    box-shadow: 0 1px 0 #fff5;
+    box-shadow: 0 1px 0 var(--glint-55);
   }
   .square :global(svg) {
     transition: rotate 400ms linear;
@@ -289,7 +289,7 @@
     cursor: pointer;
   }
   .tool:hover:not(:disabled) {
-    background: #ffffff14;
+    background: var(--glint-14);
     color: var(--text);
   }
   .tool:disabled {

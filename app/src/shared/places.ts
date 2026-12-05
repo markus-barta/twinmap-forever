@@ -3,7 +3,7 @@
 //
 // Where the game keeps them (read on build 1.60.1.70862):
 // - AreaPOI: a town or a point of interest, with its place in the world in yards. The row it
-//   belongs to is its continent. Importance 3 is a town.
+//   belongs to is its world (world.ts). Importance 3 is a town.
 // - WorldMapOverlay: a part of a zone's map that lights up when explored, as a box in the pixels of
 //   the map's picture, with the areas it stands for. UiMapXMapArt ties the picture to the map, and
 //   AreaTable gives an area its name.
@@ -11,6 +11,7 @@ import { unitsOfPlace, unitsOfWorld } from './geo'
 import type { Continent, GameMap } from './maps'
 import { zoneAt } from './point-label'
 import type { Table } from './wdc5'
+import { WORLDS } from './world'
 
 export const AREA_TABLE_FILE = 1353545
 export const AREA_POI_FILE = 1000630
@@ -37,8 +38,8 @@ export function places(poi: Table, overlays: Table, arts: Table, areas: Table, m
   const times = new Map<string, number>()
   for (const r of poi.rows) times.set(r.text(0), (times.get(r.text(0)) ?? 0) + 1)
   for (const r of poi.rows) {
-    const name = r.text(0), continent = r.parent
-    if (!name || (times.get(name) ?? 0) > 2 || (continent !== 0 && continent !== 1)) continue
+    const name = r.text(0), continent = r.parent as Continent
+    if (!name || (times.get(name) ?? 0) > 2 || !WORLDS.some((w) => w.continent === continent)) continue
     const at = unitsOfWorld(r.float(3, 0), r.float(3, 1))
     if (!zoneAt(maps, continent, at) || taken.has(`${continent}:${name}`)) continue // off every map we draw
     taken.add(`${continent}:${name}`)

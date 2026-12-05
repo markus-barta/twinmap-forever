@@ -156,7 +156,7 @@ test('ships and zeppelins come from the points of their ways, each stop named as
     point(241, 1, -1050, -3950),
     // The ferry of Feathermoon stops where it began, again: one stop.
     point(303, 1, -4197, 3287, 2), point(303, 1, -4348, 2444, 2), point(303, 1, -4197, 3287, 2),
-    // Dalaran to Zephras Isle, a world the map does not draw: its stop has a name and no place.
+    // Dalaran to Zephras Isle, a world of its own: its stop and its way there are on it.
     point(11398, 0, 466, 64), point(11398, 0, 545, 424, 2), point(11398, 0, 488, 559), point(11398, 2991, 1848, 569, 2), point(11398, 2991, 1800, 600),
     // A way whose stops are not as many as the list names: the game changed it, left out.
     point(285, 0, -12464, 232, 2),
@@ -166,14 +166,15 @@ test('ships and zeppelins come from the points of their ways, each stop named as
   expect(told.map((v) => `${v.kind} ${v.side}: ${v.stops.map((s) => `${s.name} (${s.continent})`).join(', ')}`)).toEqual([
     'ship AH: Ratchet (1), Bahía del Botín (0)',
     'ship A: Feathermoon Stronghold (1), The Forgotten Coast (1)',
-    'zeppelin A: Dalaran (0), Zephras Isle (null)',
+    'zeppelin A: Dalaran (0), Zephras Isle (2991)',
   ])
   expect(told[0]!.way).toEqual([
     { continent: 1, points: [at(-1000, -3900), at(-1006, -3842), at(-1100, -3700)] },
     { continent: 0, points: [at(-14200, 500), at(-14278, 583), at(-14200, 450)] },
   ])
   expect(told[0]!.stops[1]).toEqual({ continent: 0, ...unitsOfWorld(-14278, 583), name: 'Bahía del Botín' })
-  expect(told[2]!.way).toEqual([{ continent: 0, points: [at(466, 64), at(545, 424), at(488, 559)] }])
+  expect(told[2]!.way).toEqual([{ continent: 0, points: [at(466, 64), at(545, 424), at(488, 559)] }, { continent: 2991, points: [at(1848, 569), at(1800, 600)] }])
+  expect(told[2]!.stops[1]).toEqual({ continent: 2991, ...unitsOfWorld(1848, 569), name: 'Zephras Isle' })
   // Without the two tables there are no ships, and the rest is there all the same.
   expect(travel(table([]), table([]), table([])).vessels).toEqual([])
 })

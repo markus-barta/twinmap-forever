@@ -57,6 +57,7 @@ export default {
   continents: {
     easternKingdoms: 'Reinos del Este',
     kalimdor: 'Kalimdor',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -160,6 +161,7 @@ export default {
   label: {
     pinName: 'Nombre del marcador',
     far: '{far}, {time}',
+    wowhead: 'Abrir en Wowhead',
     dungeonMap: 'Mapa de calabozo',
     raidMap: 'Mapa de banda',
     send: 'Enviar al juego',

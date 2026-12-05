@@ -61,6 +61,7 @@ export default {
   continents: {
     easternKingdoms: '东部王国',
     kalimdor: '卡利姆多',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -166,6 +167,7 @@ export default {
   label: {
     pinName: '标记名称',
     far: '{far}，{time}',
+    wowhead: '在Wowhead上打开',
     dungeonMap: '地下城地图',
     raidMap: '团队副本地图',
     send: '发送到游戏',

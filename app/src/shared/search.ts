@@ -4,6 +4,7 @@ import type { InsidePlace } from './dungeon-trainers'
 import type { Point } from './geo'
 import type { Continent } from './maps'
 import type { Travel } from './services'
+import type { Wowhead } from './wowhead'
 
 /** A result from the player's QuestieDB: where it is, as a percent of the map of a zone. */
 export interface Found {
@@ -23,6 +24,8 @@ export interface Found {
   item?: number
   /** An NPC inside a dungeon (dungeon-trainers.ts): its map and its place there. area, x and y are 0. */
   inside?: InsidePlace
+  /** Its page on Wowhead (M28-F3): the NPC, the quest or the item found. */
+  wowhead?: Wowhead
 }
 
 /**

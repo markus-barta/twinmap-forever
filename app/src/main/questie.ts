@@ -6,6 +6,7 @@ import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
 import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
+import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
@@ -318,15 +319,15 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
       let hit: Found | null = null
       if (entry.kind === 'npc') {
         const where = spot('Npc', id)
-        if (where) hit = { kind: 'npc', name: entry.name, note: text(db.get('Npc', id, NPC.sub)) || t('app.found.npc'), ...where }
+        if (where) hit = { kind: 'npc', name: entry.name, note: text(db.get('Npc', id, NPC.sub)) || t('app.found.npc'), ...where, wowhead: { kind: 'npc', id } }
       } else if (entry.kind === 'quest') {
         const from = db.get('Quest', id, QUEST.startedBy), giver = firstOf('Npc', numbers(at(from, 1))) ?? firstOf('Object', numbers(at(from, 2)))
         const level = db.get('Quest', id, QUEST.level)
-        if (giver) hit = { kind: 'quest', name: entry.name, note: typeof level === 'number' && level > 0 ? t('app.found.questLevel', { level, giver: giver.name }) : t('app.found.quest', { giver: giver.name }), ...giver.where }
+        if (giver) hit = { kind: 'quest', name: entry.name, note: typeof level === 'number' && level > 0 ? t('app.found.questLevel', { level, giver: giver.name }) : t('app.found.quest', { giver: giver.name }), ...giver.where, wowhead: { kind: 'quest', id } }
       } else {
         const sellers = numbers(db.get('Item', id, ITEM.vendors)).flatMap((npc): Found[] => {
           const where = spot('Npc', npc), side = db.get('Npc', npc, NPC.friendly)
-          return where ? [{ kind: 'item', name: entry.name, note: t('app.found.soldBy', { name: text(db.get('Npc', npc, NPC.name)) }), ...where, does: true, item: id, ...(typeof side === 'string' ? { side } : {}) }] : []
+          return where ? [{ kind: 'item', name: entry.name, note: t('app.found.soldBy', { name: text(db.get('Npc', npc, NPC.name)) }), ...where, does: true, item: id, wowhead: { kind: 'item', id }, ...(typeof side === 'string' ? { side } : {}) }] : []
         })
         if (sellers.length > 1) {
           shops.push(...sellers.slice(0, DOERS_MOST - shops.length))
@@ -336,7 +337,7 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
         const seller = firstOf('Npc', numbers(db.get('Item', id, ITEM.vendors))), dropper = seller ? null : firstOf('Npc', numbers(db.get('Item', id, ITEM.npcDrops)))
         const holder = seller || dropper ? null : firstOf('Object', numbers(db.get('Item', id, ITEM.objectDrops)))
         const who = seller ?? dropper ?? holder
-        if (who) hit = { kind: 'item', name: entry.name, note: t(seller ? 'app.found.soldBy' : dropper ? 'app.found.droppedBy' : 'app.found.foundIn', { name: who.name }), ...who.where, item: id }
+        if (who) hit = { kind: 'item', name: entry.name, note: t(seller ? 'app.found.soldBy' : dropper ? 'app.found.droppedBy' : 'app.found.foundIn', { name: who.name }), ...who.where, item: id, wowhead: { kind: 'item', id } }
       }
       if (hit) {
         found.push(hit)
@@ -352,7 +353,7 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
       if (!wordsMatch(doer.lower, wanted)) continue
       const where = spot('Npc', doer.id)
       if (!where) continue
-      found.push({ kind: 'npc', name: doer.name, note: doer.note, ...where, does: true, side: doer.side })
+      found.push({ kind: 'npc', name: doer.name, note: doer.note, ...where, does: true, side: doer.side, wowhead: { kind: 'npc', id: doer.id } })
       if (--more === 0) break
     }
   }
@@ -560,6 +561,8 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
   }
 
   const pins = new Map<string, QuestPin>()
+  // For Wowhead: the quests of each pin by number, and who or what stands there when it is named after them.
+  const numbered = new Map<QuestPin, Set<number>>(), standing = new Map<QuestPin, Who>()
   for (const type of ['available', 'turnin', 'objective'] as const) {
     for (const icon of shown.icons[type]) {
       const title = text(db.get('Quest', icon.quest, QUEST.name), t('app.found.questNumber', { id: icon.quest }))
@@ -574,6 +577,9 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       const key = `${type}:${icon.area}:${icon.x}:${icon.y}`
       const pin = pins.get(key) ?? { type, area: icon.area, x: icon.x, y: icon.y, ...(icon.kind && { kind: icon.kind }), name, quests: [] }
       pins.set(key, pin)
+      numbered.set(pin, (numbered.get(pin) ?? new Set()).add(icon.quest))
+      const stands = found && (type === 'objective' || found.far < SAME_SPOT) ? found.who : who.length === 1 ? who[0]! : null
+      if (stands && !standing.has(pin)) standing.set(pin, stands)
       if (pin.quests.includes(quest)) continue
       pin.quests.push(quest)
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
@@ -583,6 +589,11 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       const far = type === 'objective' ? progress[icon.quest] : undefined
       if (far) pin.objectives = { ...pin.objectives, [quest]: far }
     }
+  }
+  for (const pin of pins.values()) {
+    const quests = [...numbered.get(pin)!], stands = standing.get(pin)
+    const page = pin.type !== 'objective' && quests.length === 1 ? wowheadOf('quest', quests[0]) : stands && wowheadOf(stands[0] === 'Npc' ? 'npc' : 'object', stands[1])
+    if (page) pin.wowhead = page
   }
   return [...pins.values()]
 }

@@ -50,6 +50,45 @@ export default {
     custom: 'Your layout places the map: move it with {edit}.',
   },
 
+  // In Appearance (M29): two tabs at its top, words on a line. Map: the choices of the map below (the same word as the
+  // tab Map of the top row). Themes: the looks of the whole app, read aloud for the list of them too.
+  appearanceTabs: {
+    map: 'Map',
+    themes: 'Themes',
+  },
+
+  // In the tab Themes: a card for each theme, a picture of the app, its name (a name, the same in every language), and
+  // under it one line of what it looks like (two lines at most, about 65 letters). The serif of the mark: the letters
+  // with small feet of the TWINMAP of the logo.
+  themes: {
+    lines: {
+      twinmap: 'Bronze, stone and the serif of the mark. As it has always been.',
+      slate: 'Flat and dark, thin edges, one accent colour.',
+    },
+    // The last card of the list, dashed: more themes are to come with the app's next versions. Two short lines.
+    soon: 'More themes with the next versions',
+  },
+
+  // In the tab Themes, under the cards (M29-F6): the accent over any theme. A subtitle; three words in pills (the
+  // theme's own accent, the colour of the side of the character shown, the colour of its class); round swatches and a
+  // picker of any colour, read aloud as Another colour; and the line under them.
+  accent: {
+    label: 'Accent colour',
+    theme: 'The theme\'s',
+    faction: 'My faction',
+    class: 'My class',
+    own: 'Another colour',
+    hint: 'Titles, the section on show and what is on. The colours of quests, objectives and services stay as they are.',
+  },
+
+  // Under the accent: a dropdown of how tall rows, titles of blocks and items of menus are, and the line under it.
+  density: {
+    label: 'Density',
+    normal: 'Normal',
+    compact: 'Compact',
+    hint: 'Compact fits more rows in a panel: lower rows and titles, less air.',
+  },
+
   // In Appearance, under the map's side: a dropdown, the 2D map drawn from the game's minimap pictures or as the game's
   // own world map, with the line under it. Minimap and World map as the game names them.
   mapLook: {

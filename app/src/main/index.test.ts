@@ -48,6 +48,7 @@ vi.mock('electron', () => {
     dialog: loose({ showOpenDialog: () => Promise.resolve({ canceled: false, filePaths: [h.picked] }) }),
     Menu: loose({}),
     shell: loose({}),
+    session: loose({ fromPartition: () => loose({}) }),
   }
 })
 vi.mock('./tiles-worker?nodeWorker', () => ({ default: worker('tiles') }))

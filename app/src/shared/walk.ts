@@ -1,7 +1,7 @@
 // The way on foot as the window knows it: what it asks the main process for, what comes back, and
 // how much of a way found is still ahead of the character.
 import { YARDS_PER_UNIT, type Point } from './geo'
-import type { Continent } from './maps'
+import { drawn, type Continent } from './maps'
 
 /** Two points of one continent, in map units. */
 export interface WalkAsk {
@@ -20,13 +20,16 @@ type WayPoint = Point & { z?: number }
 export type WalkPath = { points: WayPoint[]; yards: number } | null
 
 const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+/** A world the app draws, as asked. */
+const world = (v: unknown): Continent | null => (typeof v === 'number' ? drawn(v) : null)
 const point = (v: unknown): v is Point => typeof v === 'object' && v !== null && number((v as Point).x) && number((v as Point).y)
 
 /** What the window asked, checked. */
 export function walkAskFrom(asked: unknown): WalkAsk | null {
   if (typeof asked !== 'object' || !asked) return null
   const { continent, from, to, fromZ, toZ } = asked as Record<string, unknown>
-  return (continent === 0 || continent === 1) && point(from) && point(to) ? { continent, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, ...(number(fromZ) && { fromZ }), ...(number(toZ) && { toZ }) } : null
+  const on = world(continent)
+  return on !== null && point(from) && point(to) ? { continent: on, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, ...(number(fromZ) && { fromZ }), ...(number(toZ) && { toZ }) } : null
 }
 
 /**
@@ -59,7 +62,8 @@ export type Floors = { over: number; under: number; z: number } | null
 export function trackAskFrom(asked: unknown): TrackAsk | null {
   if (typeof asked !== 'object' || !asked) return null
   const { continent, at, indoors } = asked as Record<string, unknown>
-  return (continent === 0 || continent === 1) && point(at) ? { continent, at: { x: at.x, y: at.y }, indoors: indoors === true } : null
+  const on = world(continent)
+  return on !== null && point(at) ? { continent: on, at: { x: at.x, y: at.y }, indoors: indoors === true } : null
 }
 
 const MOST_ENDS = 200
@@ -68,8 +72,9 @@ const MOST_ENDS = 200
 export function farAskFrom(asked: unknown): FarAsk | null {
   if (typeof asked !== 'object' || !asked) return null
   const { continent, from, to, reach } = asked as Record<string, unknown>
-  if ((continent !== 0 && continent !== 1) || !point(from) || !Array.isArray(to) || to.length > MOST_ENDS || !to.every(point) || !number(reach) || reach <= 0) return null
-  return { continent, from: { x: from.x, y: from.y }, to: to.map((p: Point) => ({ x: p.x, y: p.y })), reach }
+  const on = world(continent)
+  if (on === null || !point(from) || !Array.isArray(to) || to.length > MOST_ENDS || !to.every(point) || !number(reach) || reach <= 0) return null
+  return { continent: on, from: { x: from.x, y: from.y }, to: to.map((p: Point) => ({ x: p.x, y: p.y })), reach }
 }
 
 /**

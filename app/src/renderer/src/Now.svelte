@@ -438,7 +438,7 @@
     height: 26px;
     padding: 0 16px;
     border: 0;
-    border-top: 1px solid #ffffff14;
+    border-top: 1px solid var(--glint-14);
     background: none;
     font: var(--t-body);
     color: var(--gold);

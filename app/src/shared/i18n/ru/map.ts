@@ -58,6 +58,7 @@ export default {
   continents: {
     easternKingdoms: 'Восточные королевства',
     kalimdor: 'Калимдор',
+    zephras: 'Zephras',
   },
 
   corner: {
@@ -164,6 +165,7 @@ export default {
   label: {
     pinName: 'Название точки',
     far: '{far}, {time}',
+    wowhead: 'Открыть на Wowhead',
     dungeonMap: 'Карта подземелья',
     raidMap: 'Карта рейда',
     send: 'Отправить в игру',

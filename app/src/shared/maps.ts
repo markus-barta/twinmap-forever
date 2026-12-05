@@ -5,6 +5,7 @@
 // A place given in percent of a zone's map is at
 //   y = maxY - x% * (maxY - minY),  x = maxX - y% * (maxX - minX).
 import type { Table } from './wdc5'
+import { WORLDS } from './world'
 
 /** The file numbers of the two tables in the game's archive. */
 export const UI_MAP_FILE = 1957206
@@ -18,8 +19,10 @@ const REGION = 2, UI_MAP = 4, ORDER = 5, WORLD = 6, AREA = 7
 type MapLevel = 'world' | 'continent' | 'zone' | 'other'
 const LEVELS: Record<number, MapLevel> = { 1: 'world', 2: 'continent', 3: 'zone' }
 
-/** The two worlds the tiles come from: 0 is the Eastern Kingdoms ("azeroth"), 1 is Kalimdor. */
-export type Continent = 0 | 1
+/** The worlds the tiles come from (world.ts): 0 is the Eastern Kingdoms ("azeroth"), 1 is Kalimdor, 2991 is Zephras Isle. */
+export type Continent = (typeof WORLDS)[number]['continent']
+/** The world of the game's map number when Twinmap draws it, else null. */
+export const drawn = (world: number | undefined): Continent | null => WORLDS.find((w) => w.continent === world)?.continent ?? null
 
 export interface Rect { minX: number; minY: number; maxX: number; maxY: number }
 
@@ -44,7 +47,7 @@ export function gameMaps(uiMap: Table, assignments: Table): GameMap[] {
     const before = placed.get(id)
     if (before && before.order <= order) continue
     placed.set(id, {
-      continent: world === 0 || world === 1 ? world : null,
+      continent: drawn(world),
       rect: { minX: row.float(REGION, 0), minY: row.float(REGION, 1), maxX: row.float(REGION, 3), maxY: row.float(REGION, 4) },
       area: row.int(AREA),
       order,
