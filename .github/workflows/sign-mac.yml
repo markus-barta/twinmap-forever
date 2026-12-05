@@ -79,7 +79,10 @@ jobs:
   build:
     needs: find
     if: needs.find.outputs.todo == 'true'
-    runs-on: macos-15
+    # Intel: GitHub often gives no arm64 runner for hours (catubba/twinmap-forever#444). The app is for arm64 Macs
+    # all the same: dist:mac passes --arm64, the capture helper is compiled with -target arm64, and the native
+    # packages are swapped below. The sign job checks the result.
+    runs-on: macos-15-intel
     env:
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
@@ -97,8 +100,30 @@ jobs:
       - name: Build Twinmap.app as their app-mac job does, with the version of the tag
         working-directory: app
         run: |
+          set -euo pipefail
           npm ci
+          # npm installs the native packages of the Mac it runs on, an Intel one. The app takes those of arm64 Macs
+          # instead: the versions of their lockfile, each checked against the lockfile's integrity.
+          jq -r '.packages | to_entries[] | select((.value.dev | not) and ((.value.os // []) | index("darwin")) and ((.value.cpu // []) | length > 0))
+            | [.key, .value.version, .value.integrity, (.value.cpu | join(","))] | @tsv' package-lock.json > "$RUNNER_TEMP/native.tsv"
+          while IFS=$'\t' read -r path version integrity cpu; do
+            name=${path##*node_modules/}
+            case ",$cpu," in *,arm64,*) ;; *) rm -rf "$path"; continue ;; esac
+            [ -d "$path" ] && continue
+            tgz=$(npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --silent | tail -1)
+            [ "sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$tgz" | base64)" = "$integrity" ] \
+              || { echo "::error::$name@$version is not the one of the lockfile"; exit 1; }
+            mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
+            echo "$name@$version for arm64"
+          done < "$RUNNER_TEMP/native.tsv"
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
+      - name: The app and its capture helper are arm64 only
+        run: |
+          set -euo pipefail
+          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture; do
+            echo "$f: $(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")"
+            [ "$(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")" = arm64 ]
+          done
       # ditto keeps the symlinks inside the frameworks, which the artifact upload would flatten.
       - run: ditto -c -k --keepParent app/dist/mac-arm64/Twinmap.app Twinmap-unsigned.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -111,7 +136,7 @@ jobs:
   # which is treated as untrusted data. This job can only read this repository; the next one publishes.
   sign:
     needs: [find, build]
-    runs-on: macos-15
+    runs-on: macos-15-intel # codesign, notarytool and stapler do not depend on the runner's CPU
     environment: mac-signing
     env:
       VERSION: ${{ needs.find.outputs.version }}
@@ -143,6 +168,21 @@ jobs:
             resolved=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$link")
             case "$resolved" in "$app"/*) ;; *) echo "::error::Symlink out of the app: $link"; exit 1 ;; esac
           done < "$RUNNER_TEMP/links"
+          # Built on an Intel Mac for arm64 Macs: every Mach-O file holds arm64 code, the app and its capture helper
+          # nothing else, and the native code of koffi, through which the app reads the game, is there for arm64.
+          find "$app" -type f -print0 > "$RUNNER_TEMP/files"
+          macho=0
+          while IFS= read -r -d '' f; do
+            archs=$(lipo -archs "$f" 2>/dev/null) || continue
+            macho=$((macho + 1))
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::No arm64 code in ${f#"$app"/} ($archs)"; exit 1 ;; esac
+          done < "$RUNNER_TEMP/files"
+          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture; do
+            [ "$(lipo -archs "$app/$f")" = arm64 ] || { echo "::error::$f is not arm64 only"; exit 1; }
+          done
+          [ -f "$app/Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node" ] \
+            || { echo "::error::No arm64 koffi in the app"; exit 1; }
+          echo "$macho Mach-O files, all with arm64 code"
           echo "APP=$work/Twinmap.app" >> "$GITHUB_ENV"
 
       - name: A keychain of its own with the Developer ID
