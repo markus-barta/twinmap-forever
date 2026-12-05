@@ -79,29 +79,58 @@ jobs:
   build:
     needs: find
     if: needs.find.outputs.todo == 'true'
-    runs-on: macos-15
+    # Intel: GitHub often gives no arm64 runner for hours (catubba/twinmap-forever#444). The app is for arm64 Macs
+    # all the same: dist:mac passes --arm64, the capture helper is compiled with -target arm64, and the native
+    # packages are swapped below. The sign job checks the result.
+    runs-on: macos-15-intel
     env:
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
     steps:
       - name: Check the values from the first job
         run: '[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]'
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: catubba/twinmap-forever
           ref: ${{ needs.find.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
+          package-manager-cache: false # v5 caches by itself: never a cache in the way to the signing key
       - name: Build Twinmap.app as their app-mac job does, with the version of the tag
         working-directory: app
         run: |
+          set -euo pipefail
           npm ci
+          # npm installs the native packages of the Mac it runs on, an Intel one. The app takes those of arm64 Macs
+          # instead: the versions of their lockfile, each checked against the lockfile's integrity.
+          jq -r '.packages | to_entries[] | select((.value.dev | not) and ((.value.os // []) | index("darwin")) and ((.value.cpu // []) | length > 0))
+            | [.key, (.value.version // ""), (.value.integrity // ""), (.value.cpu | join(","))] | join("\u001f")' package-lock.json > "$RUNNER_TEMP/native.txt"
+          # A separator that is not white space: an empty field stays a field of its own.
+          while IFS=$'\x1f' read -r path version integrity cpu; do
+            name=${path##*node_modules/}
+            [[ "$path" == node_modules/* && -n "$version" && "$integrity" == sha512-* && -n "$cpu" ]] \
+              || { echo "::error::The lockfile entry of $path lacks a version, an integrity or a cpu"; exit 1; }
+            case ",$cpu," in *,arm64,*) ;; *) rm -rf "$path"; continue ;; esac
+            [ -d "$path" ] && continue
+            tgz=$(npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --silent | tail -1)
+            [ "sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$tgz" | base64)" = "$integrity" ] \
+              || { echo "::error::$name@$version is not the one of the lockfile"; exit 1; }
+            mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
+            echo "$name@$version for arm64"
+          done < "$RUNNER_TEMP/native.txt"
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
+      - name: The app and its capture helper are arm64 only
+        run: |
+          set -euo pipefail
+          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture; do
+            echo "$f: $(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")"
+            [ "$(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")" = arm64 ]
+          done
       # ditto keeps the symlinks inside the frameworks, which the artifact upload would flatten.
       - run: ditto -c -k --keepParent app/dist/mac-arm64/Twinmap.app Twinmap-unsigned.zip
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: unsigned
           path: Twinmap-unsigned.zip
@@ -111,14 +140,14 @@ jobs:
   # which is treated as untrusted data. This job can only read this repository; the next one publishes.
   sign:
     needs: [find, build]
-    runs-on: macos-15
+    runs-on: macos-15-intel # codesign, notarytool and stapler do not depend on the runner's CPU
     environment: mac-signing
     env:
       VERSION: ${{ needs.find.outputs.version }}
     steps:
       - name: Check the values from the first job
         run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: unsigned
           path: ${{ runner.temp }}/unsigned
@@ -143,6 +172,21 @@ jobs:
             resolved=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$link")
             case "$resolved" in "$app"/*) ;; *) echo "::error::Symlink out of the app: $link"; exit 1 ;; esac
           done < "$RUNNER_TEMP/links"
+          # Built on an Intel Mac for arm64 Macs: every Mach-O file holds arm64 code, the app and its capture helper
+          # nothing else, and the native code of koffi, through which the app reads the game, is there for arm64.
+          find "$app" -type f -print0 > "$RUNNER_TEMP/files"
+          macho=0
+          while IFS= read -r -d '' f; do
+            case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
+            archs=$(lipo -archs "$f") || { echo "::error::Unreadable Mach-O file ${f#"$app"/}"; exit 1; }
+            macho=$((macho + 1))
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::No arm64 code in ${f#"$app"/} ($archs)"; exit 1 ;; esac
+          done < "$RUNNER_TEMP/files"
+          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture \
+            Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node; do
+            [ -f "$app/$f" ] && [ "$(lipo -archs "$app/$f" 2>/dev/null)" = arm64 ] || { echo "::error::$f is missing or not arm64 only"; exit 1; }
+          done
+          echo "$macho Mach-O files, all with arm64 code"
           echo "APP=$work/Twinmap.app" >> "$GITHUB_ENV"
 
       - name: A keychain of its own with the Developer ID
@@ -258,7 +302,7 @@ jobs:
           ditto -c -k --keepParent "$APP" "$out/$zip"
           (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256" && cat "$zip.sha256")
           for file in "$out/$zip" "$out/$zip.sha256"; do [ -f "$file" ] && [ ! -L "$file" ]; done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: signed
           path: |
@@ -283,7 +327,7 @@ jobs:
     steps:
       - name: Check the values from the first job
         run: '[[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$REF" == "v$VERSION" ]]'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: signed
           path: ${{ runner.temp }}/signed
