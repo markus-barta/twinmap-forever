@@ -106,9 +106,12 @@ jobs:
           # npm installs the native packages of the Mac it runs on, an Intel one. The app takes those of arm64 Macs
           # instead: the versions of their lockfile, each checked against the lockfile's integrity.
           jq -r '.packages | to_entries[] | select((.value.dev | not) and ((.value.os // []) | index("darwin")) and ((.value.cpu // []) | length > 0))
-            | [.key, .value.version, .value.integrity, (.value.cpu | join(","))] | @tsv' package-lock.json > "$RUNNER_TEMP/native.tsv"
-          while IFS=$'\t' read -r path version integrity cpu; do
+            | [.key, (.value.version // ""), (.value.integrity // ""), (.value.cpu | join(","))] | join("\u001f")' package-lock.json > "$RUNNER_TEMP/native.txt"
+          # A separator that is not white space: an empty field stays a field of its own.
+          while IFS=$'\x1f' read -r path version integrity cpu; do
             name=${path##*node_modules/}
+            [[ "$path" == node_modules/* && -n "$version" && "$integrity" == sha512-* && -n "$cpu" ]] \
+              || { echo "::error::The lockfile entry of $path lacks a version, an integrity or a cpu"; exit 1; }
             case ",$cpu," in *,arm64,*) ;; *) rm -rf "$path"; continue ;; esac
             [ -d "$path" ] && continue
             tgz=$(npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --silent | tail -1)
@@ -116,7 +119,7 @@ jobs:
               || { echo "::error::$name@$version is not the one of the lockfile"; exit 1; }
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
             echo "$name@$version for arm64"
-          done < "$RUNNER_TEMP/native.tsv"
+          done < "$RUNNER_TEMP/native.txt"
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
       - name: The app and its capture helper are arm64 only
         run: |
@@ -174,15 +177,15 @@ jobs:
           find "$app" -type f -print0 > "$RUNNER_TEMP/files"
           macho=0
           while IFS= read -r -d '' f; do
-            archs=$(lipo -archs "$f" 2>/dev/null) || continue
+            case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
+            archs=$(lipo -archs "$f") || { echo "::error::Unreadable Mach-O file ${f#"$app"/}"; exit 1; }
             macho=$((macho + 1))
             case " $archs " in *" arm64 "*) ;; *) echo "::error::No arm64 code in ${f#"$app"/} ($archs)"; exit 1 ;; esac
           done < "$RUNNER_TEMP/files"
-          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture; do
-            [ "$(lipo -archs "$app/$f")" = arm64 ] || { echo "::error::$f is not arm64 only"; exit 1; }
+          for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture \
+            Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node; do
+            [ -f "$app/$f" ] && [ "$(lipo -archs "$app/$f" 2>/dev/null)" = arm64 ] || { echo "::error::$f is missing or not arm64 only"; exit 1; }
           done
-          [ -f "$app/Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node" ] \
-            || { echo "::error::No arm64 koffi in the app"; exit 1; }
           echo "$macho Mach-O files, all with arm64 code"
           echo "APP=$work/Twinmap.app" >> "$GITHUB_ENV"
 
