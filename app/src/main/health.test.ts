@@ -1,10 +1,27 @@
 import { expect, test } from 'vitest'
 import { errorsFor } from '../../../server/src/index'
-import { clean, fault, look, report, startHealth } from './health'
+import { clean, describe, fault, look, report, startHealth } from './health'
 
 const GAME = 'C:\\Users\\sebas\\Games\\World of Warcraft'
 const PLACES: [string, string][] = [[GAME, '<game>'], ['C:\\Users\\sebas', '<home>']]
 const NAMES = ['sebas', 'DESKTOP-K2', 'Catubbio', 'Sucameli']
+
+test('an error is told with its code, three places of its stack and what emitted it', () => {
+  const e = Object.assign(new Error('write EPIPE'), { code: 'EPIPE', syscall: 'write' })
+  e.stack = [
+    'Error: write EPIPE',
+    '    at afterWriteDispatched (node:internal/stream_base_commons:138:10)',
+    '    at writeGeneric (node:internal/stream_base_commons:129:3)',
+    '    at Socket._writeGeneric (node:net:966:11)',
+    '    at Socket._write (node:net:978:8)',
+    "Emitted 'error' event on Socket instance at:",
+    '    at emitErrorNT (node:internal/streams/destroy:170:8)',
+  ].join('\n')
+  expect(describe(e)).toBe("Error: write EPIPE at afterWriteDispatched (node:internal/stream_base_commons:138:10) at writeGeneric (node:internal/stream_base_commons:129:3) at Socket._writeGeneric (node:net:966:11) Emitted 'error' event on Socket instance at:")
+  // A code the message does not say is added; a thing that is not an error is told as it is.
+  expect(describe(Object.assign(new Error('the file is busy'), { code: 'EBUSY', stack: 'Error: the file is busy' }))).toBe('Error: the file is busy (EBUSY)')
+  expect(describe('gone')).toBe('gone')
+})
 
 test('a line leaves with no folder and no name in it, or not at all', () => {
   expect(clean(`ENOENT: no such file or directory, open '${GAME}\\_forever_\\Interface\\AddOns\\QuestieDB\\QuestieDB_Forever.toc'`, PLACES, NAMES)).toBe("ENOENT: no such file or directory, open '<game>\\_forever_\\Interface\\AddOns\\QuestieDB\\QuestieDB_Forever.toc'")

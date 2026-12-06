@@ -38,6 +38,13 @@ export type Updating = { version: string; percent: number; installing?: boolean 
  */
 export function updateFirst(open: () => void, say: (line: string) => void): void {
   const updates = updatesItself() && app.isPackaged
+  // Its own words go to the record, not to a console: an app started by a launcher that has gone writes to a closed
+  // pipe, and that write fails as an error nobody catches (write EPIPE, 16 reports of the 1.4.1). Its news of every look stays out.
+  autoUpdater.logger = {
+    info: () => {},
+    warn: (m: unknown) => say(`warning, ${String(m)}`),
+    error: (m: unknown) => say(`error, ${String(m).split('\n')[0]}`),
+  }
   // Started by the installer after an update: it says so, and there is nothing newer to look for.
   if (!updates || process.argv.includes('--updated')) {
     open()

@@ -40,6 +40,7 @@ export default {
 
   themes: {
     lines: {
+      dusk: 'Bleu nuit, l’or des étoiles, une bande de ciel en haut.',
       twinmap: 'Bronze, pierre et l’empattement du logo. Comme depuis toujours.',
       slate: 'Plat et sombre, bordures fines, une seule couleur d’accent.',
     },

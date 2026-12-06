@@ -9,6 +9,8 @@
 // pictures: the same pictures the app has, so a stop is brought to the yards of the app's map with
 // no error of its own. The stops themselves are approximate, taken from video guides: a boss may
 // stand some tens of yards from its skull. The entrance is where the addon's route starts.
+// Slavecrusher Grox does not stand where the addon has him, but in the middle of the places where the
+// players who share data killed him (MOVED in design/interiors/fdr-pins.ts).
 
 import type { DungeonPins } from './dungeon-pins'
 
@@ -80,7 +82,7 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
     bounds: [20148, 23558, 22356, 25378],
     entrance: [20781.1, 24655.5],
     bosses: [
-      ['Slavecrusher Grox', 20903.1, 24470.6],
+      ['Slavecrusher Grox', 20916.7, 24576.4],
       ['Twilight Commander Zarmok', 21156.2, 24558.2],
       ['Handler Ashka', 21539.4, 24363.8],
       ['Nar\'gurk', 21089.2, 24385],

@@ -40,6 +40,7 @@ export default {
 
   themes: {
     lines: {
+      dusk: 'Azul noche, el oro de las estrellas, una franja de cielo arriba.',
       twinmap: 'Bronce, piedra y la tipografía con serifa del logo. Como siempre.',
       slate: 'Plano y oscuro, bordes finos, un solo color de acento.',
     },

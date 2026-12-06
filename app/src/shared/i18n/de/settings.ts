@@ -40,6 +40,7 @@ export default {
 
   themes: {
     lines: {
+      dusk: 'Nachtblau, das Gold der Sterne, ein Streifen Himmel oben.',
       twinmap: 'Bronze, Stein und die Serifenschrift des Logos. Wie schon immer.',
       slate: 'Flach und dunkel, feine Ränder, eine Akzentfarbe.',
     },

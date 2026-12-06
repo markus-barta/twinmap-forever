@@ -8,7 +8,7 @@ import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -104,6 +104,21 @@ test("a quest pin carries what each quest gives: XP from QuestieDB's own files, 
     { name: 'A Parcel for the Miller', done: false, zone: 12, level: 12, xp: 650 },
     { name: 'Rats in the Cellar', done: false, head: 'Warlock', level: 3, xp: 100 },
   ])
+})
+
+test('an NPC in the places of npc-places.ts stands only there, in that zone, whatever QuestieDB says', () => {
+  // The miller moved to zone 99, the warden with no path left; the rat, not in the places, as QuestieDB has it.
+  const db = openQuestie(game(LINES), 'enUS', { 101: [99, 12.5, 34.25], 103: [40, 70, 80] })!
+  expect(db.places('Npc', 101)).toEqual({ 99: [[12.5, 34.25]] })
+  expect(npcSpots(db, 101)).toEqual({ 99: [[12.5, 34.25]] })
+  expect(db.get('Npc', 101, NPC.zone)).toBe(99)
+  expect(npcSpots(db, 103)).toEqual({ 40: [[70, 80]] })
+  expect(db.zoneIndex.Npc.get('12')).toEqual([102])
+  expect(db.zoneIndex.Npc.get('99')).toEqual([101])
+  expect(db.get('Npc', 101, NPC.name)).toBe('Miller Odo')
+  expect(Object.keys(db.places('Npc', 102))).toEqual(['12'])
+  // Without them, QuestieDB's own.
+  expect(openQuestie(game(LINES), 'enUS', {})!.places('Npc', 101)).toEqual({ 12: [[42.5, 65.25]], 40: [[10, 20]] })
 })
 
 test('an icon of a quest on offer is a pin on the same spot, named after who stands there', () => {

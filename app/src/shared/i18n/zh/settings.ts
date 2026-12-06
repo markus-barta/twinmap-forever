@@ -41,6 +41,7 @@ export default {
 
   themes: {
     lines: {
+      dusk: '夜空蓝、星光金，顶部一道天空。',
       twinmap: '青铜、石材与标志的衬线字体。一如既往。',
       slate: '扁平深色，细边框，一种强调色。',
     },

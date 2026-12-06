@@ -2,7 +2,7 @@
 // grow (both from the player's QuestieDB), the doors of the dungeons, the flight routes and the ships
 // and zeppelins (all from the game's own tables; the doors the tables do not give are in dungeon-doors.ts,
 // which of the game's ways are ships and zeppelins in VESSELS).
-import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, type Entrance } from './dungeon-doors'
+import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, TABLE_DOOR_AT, type Entrance } from './dungeon-doors'
 import type { InsidePlace } from './dungeon-trainers'
 import { unitsOfPlace, unitsOfWorld } from './geo'
 import { drawn as continentOf, type Continent, type GameMap } from './maps'
@@ -116,8 +116,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. */
-export const TRAVEL_FORMAT = 9
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. 10: the back doors of Gnomeregan and Stratholme, the side doors of Dire Maul, Maraudon's where players walk in. */
+export const TRAVEL_FORMAT = 10
 export interface Travel {
   format?: number
   /**
@@ -160,7 +160,7 @@ export function travel(maps: Table, taxiNodes: Table, taxiPaths: Table, zones: G
   const given = new Set<number>()
   for (const row of maps.rows) {
     const continent = continentOf(row.int(MAP_DOOR_WORLD)), kind = row.int(MAP_KIND), name = row.text(MAP_NAME)
-    const x = row.float(MAP_DOOR, 0), y = row.float(MAP_DOOR, 1)
+    const [x, y] = TABLE_DOOR_AT[row.id] ?? [row.float(MAP_DOOR, 0), row.float(MAP_DOOR, 1)]
     if (continent === null || (kind !== 1 && kind !== 2) || !name || name.startsWith('<') || (!x && !y)) continue
     const same = doors.find((d) => d.continent === continent && Math.hypot(d.at[0] - x, d.at[1] - y) < SAME_DOOR)
     if (same) {

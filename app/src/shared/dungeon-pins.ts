@@ -5,9 +5,11 @@
 // Map 0.30.2 by Tarolg, MIT License, Copyright (c) 2026 Tarolg.
 // The names of the dungeons, their split in wings (part) and what to show (bounds) are One for All's.
 // Both notices are in THIRD-PARTY-LICENSES.
-// Five bosses do not stand where One for All has them, but in the middle of the places where the players who
+// Fifteen bosses do not stand where One for All has them, but in the middle of the places where the players who
 // share data killed them (MOVED in design/interiors/ofa-pins.js): Roogug, Ramstein the Gorger, Stonespine,
-// Pusillin, with the east side of his wing's bounds, and Magmatus.
+// Pusillin, with the east side of his wing's bounds, Magmatus, Ironaya, Grubbis, with the east side of
+// Gnomeregan's bounds, Viscous Fallout, Tuten'kash, Hydromancer Velratha, Antu'sul, Quartermaster Zigris,
+// Hurley Blackbreath, Princess Theradras and Arcane Anomaly.
 //
 // The places are in the map's own yards, as the rooms in interiors.json: u east and v south from
 // the top left of the square of 64 x 64 blocks.
@@ -130,7 +132,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Baelog', 16949.5, 17419.7],
       ['Eric "The Swift"', 16958.5, 17419.7],
       ['Olaf', 16967.5, 17419.7],
-      ['Ironaya', 16757, 17302.3],
+      ['Ironaya', 16799.6, 17294.5],
       ['Obsidian Sentinel', 16678.7, 17230.4],
       ['Ancient Stone Keeper', 16845.4, 17105.1],
       ['Galgann Firehammer', 16652, 17077],
@@ -141,11 +143,11 @@ export const DUNGEON_PINS: DungeonPins[] = [
   {
     name: 'Gnomeregan',
     map: 90,
-    bounds: [16310.5, 17267.6, 17208.9, 17980.8],
+    bounds: [16310.5, 17267.6, 17224, 17980.8],
     entrance: [17069.9, 17395.8],
     bosses: [
-      ['Grubbis', 17205.2, 17581.6],
-      ['Viscous Fallout', 17018.2, 17538.1],
+      ['Grubbis', 17163.2, 17580.6],
+      ['Viscous Fallout', 16975.8, 17482.6],
       ['Electrocutioner 6000', 16565.8, 17616.1],
       ['Crowd Pummeler 9-60', 16706, 17955.8],
       ['Mekgineer Thermaplugg', 16396.5, 17598],
@@ -173,7 +175,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
     bounds: [15896.7, 14395.5, 16495.2, 14846],
     entrance: [15955.4, 14473],
     bosses: [
-      ['Tuten\'kash', 16209.7, 14514.2],
+      ['Tuten\'kash', 16211.1, 14551.4],
       ['Mordresh Fire Eye', 16395.2, 14600],
       ['Ragglesnout', 16162.1, 14701.9],
       ['Glutton', 16059.8, 14598],
@@ -229,9 +231,9 @@ export const DUNGEON_PINS: DungeonPins[] = [
     bounds: [15552, 14960, 16448, 15928],
     entrance: [16224.6, 15854],
     bosses: [
-      ['Hydromancer Velratha', 15841.6, 15386.2],
+      ['Hydromancer Velratha', 15898, 15368.1],
       ['Gahz\'rilla', 15876.1, 15399.1],
-      ['Antu\'sul', 16396.3, 15250.8],
+      ['Antu\'sul', 16319.2, 15258.8],
       ['Theka the Martyr', 16207.6, 15288.2],
       ['Witch Doctor Zum\'rah', 16050.6, 15154.5],
       ['Nekrum Gutchewer', 15865.2, 15184.3],
@@ -249,7 +251,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['War Master Voone', 17525.3, 17076.7],
       ['Mother Smolderweb', 17632.5, 17202.2],
       ['Urok Doomhowl', 17458.6, 17090.6],
-      ['Quartermaster Zigris', 17542.3, 17257.7],
+      ['Quartermaster Zigris', 17512.9, 17237],
       ['Halycon', 17404.8, 17260.6],
       ['Gizrul the Slavener', 17404.8, 17260.6],
       ['Overlord Wyrmthalak', 17552.9, 17089.3],
@@ -282,7 +284,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Bael\'Gar', 16882.2, 16364.3],
       ['General Angerforge', 17045.3, 16414.3],
       ['Golem Lord Argelmach', 17050.4, 16219.9],
-      ['Hurley Blackbreath', 17248.8, 16198],
+      ['Hurley Blackbreath', 17222.4, 16162.7],
       ['Phalanx', 17296.7, 16218.8],
       ['Plugger Spazzring', 17244.6, 16178.2],
       ['Ambassador Flamelash', 17305.7, 16056.9],
@@ -353,7 +355,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Celebras the Cursed', 16988.7, 16340.6],
       ['Landslide', 17252.1, 16710],
       ['Rotgrip', 17132.6, 17024.6],
-      ['Princess Theradras', 16983.5, 17038.8],
+      ['Princess Theradras', 17036.3, 17038.4],
     ],
   },
   {
@@ -412,7 +414,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
     map: 2959,
     bounds: [16392, 16460, 17140, 17240],
     bosses: [
-      ['Arcane Anomaly', 16826.7, 17018.4],
+      ['Arcane Anomaly', 16838, 16979.7],
       ['Arcanic Enigma', 16877.2, 16713.7],
       ['Unstable Sentinel', 16789.3, 16689.3],
       ['Fel Ancient', 16771.9, 16815.8],

@@ -28,11 +28,17 @@ export function fault(line: string): void {
   if (on() && lines.length < MOST_LINES && !lines.includes(line)) lines.push(line)
 }
 
-/** What went wrong, in a line: the kind and message of an error and where it was thrown. */
+/**
+ * What went wrong, in a line: the kind, message and code of an error, and the first three places of its stack. An
+ * error no one listened for brings the line Node adds of what emitted it ("Emitted 'error' event on Socket instance at:"):
+ * the first places of a failed write are all inside Node, and that line says whose write it was.
+ */
 export function describe(e: unknown): string {
   if (!(e instanceof Error)) return String(e)
-  const where = e.stack?.split('\n').find((l) => l.trim().startsWith('at '))?.trim()
-  return `${e.name}: ${e.message}${where ? ` ${where}` : ''}`
+  const stack = (e.stack ?? '').split('\n').map((l) => l.trim())
+  const code = (e as NodeJS.ErrnoException).code
+  const head = `${e.name}: ${e.message}${typeof code === 'string' && !e.message.includes(code) ? ` (${code})` : ''}`
+  return [head, ...stack.filter((l) => l.startsWith('at ')).slice(0, 3), stack.find((l) => l.startsWith('Emitted '))].filter(Boolean).join(' ')
 }
 
 /** A look at the minimap inside a dungeon that came to something new: how long it took, and whether it found the place. */
