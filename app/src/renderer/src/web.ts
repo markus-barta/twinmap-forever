@@ -104,6 +104,7 @@ if (!inApp) {
     zoomBy: () => Promise.resolve(),
     setLan: () => Promise.resolve(),
     setParticipate: () => Promise.resolve(),
+    setFar: () => Promise.resolve(),
     setPause: call('set-pause', undefined),
     drawn: () => {},
     onUpdate: () => {}, // the app updates itself on its computer, never from here

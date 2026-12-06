@@ -180,6 +180,8 @@ end
 -- Takes news in. What changed goes on top of the send it says, or of any send after that one: the
 -- app tells everything that changed since. Anything else is not for what we hold, and is left: the
 -- app reads on the strip what we hold, and writes what fits.
+-- A switch whose no is not the same as never told (an app from before it): false is kept.
+local SWITCHES = { far = true }
 local function Take(news)
   local inbox = ns.db.inbox
   if news.all then
@@ -191,7 +193,7 @@ local function Take(news)
   if news.id ~= inbox.id or not Num(news.from) or inbox.seq < news.from or inbox.seq >= news.seq then return end
   inbox.seq = news.seq
   for part, value in pairs(news.parts) do
-    inbox.parts[part] = value or nil -- false: the part was taken away
+    if value == false and SWITCHES[part] then inbox.parts[part] = false else inbox.parts[part] = value or nil end -- false: the part was taken away
     Tell(part)
   end
 end

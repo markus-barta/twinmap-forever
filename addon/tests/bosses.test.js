@@ -88,7 +88,7 @@ test('a game in another language tells the same numbers: they go with its names'
 
 test('kills kept by an addon before the numbers are still told, with no numbers', () => {
   const addon = enterWorld(STOCKADE);
-  addon.lua('local ns = ...; ns.db.kills = { map = 34, list = { "Hamhock" }, at = GetTime() }');
+  addon.lua('local ns = ...; ns.db.kills = { map = 34, list = { "Hamhock" }, at = time() }');
   addon.run(12);
   assert.deepEqual(kills(addon), { map: 34, list: ['Hamhock'], ids: [], rares: [], slain: [] });
   addon.lua(`T_fire(${JSON.stringify(['BOSS_KILL', 2756, 'Targorr the Dread']).slice(1, -1)})`);

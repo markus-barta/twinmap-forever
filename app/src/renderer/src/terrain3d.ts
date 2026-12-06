@@ -201,8 +201,12 @@ export class Terrain {
   private folder = ''
   /** A dungeon is on show, with a ground of its own or all buildings: no sea where it has no ground, and what stands in it stands on its buildings' floors, or on its ground. */
   bare = false
-  /** In a dungeon: the pictures of its rooms, and of the character in it the level it is on and whether it is in the open, as the minimap tells them (Map.svelte): they tell the floor it stands on (shared/floors.ts). */
-  rooms: { pieces: Piece[]; level?: number; open?: boolean } | null = null
+  /**
+   * In a dungeon: the pictures of its rooms, and of the character in it the level it is on and whether it is in the open, as the
+   * minimap tells them (Map.svelte): they tell the floor it stands on (shared/floors.ts). high: how high it stands, where the
+   * place comes from the flight masters: then the floor nearest to that height, whatever the minimap tells.
+   */
+  rooms: { pieces: Piece[]; level?: number; open?: boolean; high?: number } | null = null
   private solids = new Map<number, Uint8Array | null | undefined>() // the pictures of the rooms asked about, by file: undefined while one is read
   private stood: number | null = null // the height the character last stood at in the dungeon on show
   // A world with a floor (FLOORS: Zephras Isle over its void) draws its ground on its land only: all but the chunks of no
@@ -525,17 +529,19 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
   }
 
   /**
-   * The height the character stands at in the dungeon on show, at a place: the floor under it nearest to the one it
-   * stood on when last asked. undefined before the dungeon's building is in, or while a room's picture is read.
+   * The height the character stands at in the dungeon on show, at a place: the floor under it nearest to the height told,
+   * or to the one it stood on when last asked. undefined before the dungeon's building is in, or while a room's picture is read.
    */
   floorIn(x: number, z: number): number | undefined {
     const floors = this.bare ? this.floors() : null
     if (!floors) return undefined
-    const on = standsOn(floors, this.rooms?.pieces ?? [], x, z, this.rooms?.level, this.stood, this.solid, this.rooms?.open)
+    const high = this.rooms?.high
+    const on = standsOn(floors, this.rooms?.pieces ?? [], x, z, this.rooms?.level, high ?? this.stood, this.solid, high === undefined && this.rooms?.open)
     if (on === undefined) return undefined
     // Another floor than the one it stood on is taken once it has been the one for a while: the arrow glides between
-    // two places read (glide.ts) over whatever lies between them, a pit as well, and would be left at its bottom.
-    if (on !== null && this.stood !== null && Math.abs(on - this.stood) > FLOOR_STEP) {
+    // two places read (glide.ts) over whatever lies between them, a pit as well, and would be left at its bottom. Not with
+    // a height told: that is the floor it stands on.
+    if (high === undefined && on !== null && this.stood !== null && Math.abs(on - this.stood) > FLOOR_STEP) {
       const now = performance.now()
       if (!this.other || Math.abs(this.other.y - on) > FLOOR_STEP) this.other = { y: on, since: now }
       if (now - this.other.since < FLOOR_SETTLE) return this.stood

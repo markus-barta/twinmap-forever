@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { farPart } from './setup'
 import { BANK, buildFont, CAPACITY, channelInstalled, dataAdvances, hmtx, hear, installChannel, nameOf, removeSlots, send, sendOld, SLOTS } from './signal'
 
 // What the addon does with the widths of a font: the number in the letter A, and the bytes in the data letters.
@@ -171,3 +172,13 @@ test('a bank left half made is finished, and nothing is sent before it is whole'
   expect(existsSync(signal(4000)) && statSync(signal(BANK - 1)).nlink === 1023).toBe(true)
   expect(readFileSync(signal(0)).equals(before), 'a name the game may hold was written again').toBe(true)
 }, 60_000)
+
+test('the setting of the flight masters turned off reaches an addon told everything: 0, where false would be taken away', () => {
+  send(addons, { far: farPart({ noFar: true }) })
+  hear(addons, { id: 'another', seq: 1 }) // an addon that follows another history, or a new outbox: everything at once
+  expect(news()).toMatchObject({ all: true, parts: { far: 0 } })
+  send(addons, { far: false })
+  expect((news().parts as Record<string, unknown>).far, 'false is a part taken away').toBeUndefined()
+  send(addons, { far: farPart({}) })
+  expect(news()).toMatchObject({ all: true, parts: { far: true } })
+})

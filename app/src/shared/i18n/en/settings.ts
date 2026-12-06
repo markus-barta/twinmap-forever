@@ -233,6 +233,15 @@ export default {
     mapReady: 'Ready, game {version}',
   },
 
+  // In Game and addons, after what was found in the game folder: the place inside dungeons and raids from the flight masters (M2-F21).
+  far: {
+    title: 'In dungeons and raids',
+    // A checkbox, on to begin with. "Flight masters" as the game names the NPCs (GS MINIMAP_TRACKING_FLIGHTMASTER).
+    on: 'Exact position from the flight masters',
+    // Under the checkbox. "The game's arrow": the one the game shows toward the quest the player tracks; "leave": the dungeon or raid.
+    what: "Twinmap finds where you are from your distance to the flight masters: a yard or two, and the floor you are on. While it works, the game's arrow for the quest you track is hidden; it comes back when you leave. Off: the position comes from the minimap alone.",
+  },
+
   // The group about the app: its title is "Twinmap" and the version.
   version: {
     // Under the version: the app looks for a new version when it starts and, while open, every two hours.

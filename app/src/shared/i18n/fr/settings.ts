@@ -161,6 +161,13 @@ export default {
     mapReady: 'Prête, jeu {version}',
   },
 
+  // Worded as settings.far in en/settings.ts. Maître de vol as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); étage as map.corner.levels.
+  far: {
+    title: 'Dans les donjons et les raids',
+    on: 'Position exacte grâce aux maîtres de vol',
+    what: 'Twinmap trouve où vous êtes d’après votre distance aux maîtres de vol : à un mètre ou deux près, et l’étage où vous êtes. Pendant ce temps, la flèche du jeu vers la quête que vous suivez est masquée ; elle revient quand vous sortez. Désactivé : la position vient de la minicarte seule.',
+  },
+
   version: {
     updatesWhileOpen: 'Se met à jour toute seule. Une nouvelle version trouvée pendant que Twinmap est ouverte s’installe à sa fermeture. L’addon se met à jour via CurseForge.',
     report: 'Signaler un bug ou une idée',

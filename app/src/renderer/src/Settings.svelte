@@ -304,6 +304,11 @@
           </div>
         </dl>
       </div>
+      <div class="setting">
+        <h3 class="sub">{t('settings.far.title')}</h3>
+        <label class="choice"><input type="checkbox" class="check" checked={setup.far !== false} onchange={(e) => window.twinmap.setFar(e.currentTarget.checked)} />{t('settings.far.on')}</label>
+        <p class="hint">{t('settings.far.what')}</p>
+      </div>
     {:else if cat === 'phone'}
       <div class="setting">
         <label class="choice"><input type="checkbox" class="check" checked={!!setup.lan} onchange={(e) => window.twinmap.setLan(e.currentTarget.checked)} />{t('settings.phone.share')}</label>

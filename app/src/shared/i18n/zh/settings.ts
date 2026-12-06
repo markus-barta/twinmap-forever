@@ -164,6 +164,13 @@ export default {
     mapReady: '已就绪，游戏版本{version}',
   },
 
+  // Worded as settings.far in en/settings.ts. 飞行管理员 as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); 层 as map.corner.levels.
+  far: {
+    title: '地下城和团队副本',
+    on: '通过飞行管理员获取精确位置',
+    what: 'Twinmap根据你与飞行管理员之间的距离确定你的位置：误差在一两码以内，还能知道你所在的层。运行期间，游戏中指向你所追踪任务的箭头会被隐藏，离开后会恢复。关闭后，位置仅来自微缩地图。',
+  },
+
   version: {
     updatesWhileOpen: '自动更新。Twinmap打开时发现的新版本会在关闭时安装。插件通过CurseForge更新。',
     // "Bug" in Latin letters, as the game (GS SEND_BUG 提交Bug, GS BUG_BUTTON Bug及建议).

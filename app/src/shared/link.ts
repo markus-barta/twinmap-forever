@@ -82,7 +82,8 @@ export function linkStatus(link: LinkSnapshot, now: number): LinkStatus {
   if (link.resumedAt !== undefined && heard < link.resumedAt && now - link.resumedAt < LOST_AFTER) return { kind: 'waiting', word: t('app.link.connecting'), tone: 'dim' }
   if (now - heard > LOST_AFTER)
     return { kind: 'lost', word: t('app.link.lost'), tone: 'objective', line: t('app.link.lostLine') }
-  const line = insideLine(link.inside)
+  // The arrow standing on the place from the flight masters (its height told): nothing to say of the minimap.
+  const line = state.sections.pos?.inst?.z === undefined ? insideLine(link.inside) : undefined
   if (state.sections.pos?.combat) return { kind: 'combat', word: t('app.link.combat'), tone: 'gold', ...(line && { line }) }
   return { kind: 'connected', word: t('app.link.connected'), tone: 'done', ...(line && { line }) }
 }

@@ -162,6 +162,13 @@ export default {
     mapReady: 'Listo, juego {version}',
   },
 
+  // Worded as settings.far in en/settings.ts. Maestro de vuelo as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); planta as map.corner.levels.
+  far: {
+    title: 'En mazmorras y bandas',
+    on: 'Posición exacta con los maestros de vuelo',
+    what: 'Twinmap calcula dónde estás a partir de tu distancia a los maestros de vuelo: con uno o dos metros de margen, y la planta en la que estás. Mientras funciona, la flecha del juego hacia la misión que sigues se oculta; vuelve cuando sales. Desactivado: la posición sale solo del minimapa.',
+  },
+
   version: {
     updatesWhileOpen: 'Se actualiza sola. Una versión nueva encontrada con Twinmap abierta se instala al cerrarla. El addon se actualiza a través de CurseForge.',
     report: 'Comunicar un error o una idea',

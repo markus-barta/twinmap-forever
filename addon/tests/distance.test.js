@@ -8,11 +8,19 @@ const DIR = path.join(__dirname, '..', 'TwinmapForever');
 // The Stockade, where the game tells no place; the character somewhere in it, in yards of the instance.
 const STOCKADE = 'GAME.instance = { name = "The Stockade", kind = "party", id = 34 }; GAME.zone, GAME.sub, GAME.map, GAME.x, GAME.north = "The Stockade", "", nil, nil, nil; GAME.far = { x = 104.37, y = 22.81, z = -31.62 }';
 
-// A character in the world, with the participation programme on or off, the quest 123 super-tracked.
-function world(on) {
+// Whether the addon hears the app: what the inbox says of its reads (ns.signal), held at SIGNAL. The stand-in
+// client has no fonts, and the inbox would give up on them.
+const hears = (addon, signal) => addon.lua(`local ns = ...; SIGNAL = "${signal}"
+  if not HELD then HELD = true; rawset(ns, "signal", nil)
+    setmetatable(ns, { __index = function(_, k) if k == "signal" then return SIGNAL end end, __newindex = function(t, k, v) if k ~= "signal" then rawset(t, k, v) end end }) end`);
+
+// A character in the world, the quest 123 super-tracked, the app heard; with the participation programme on or
+// off, and the app's setting (the part far) as given: undefined for an app from before it.
+function world(on, far) {
   const addon = loadAddon(DIR);
   addon.fire('PLAYER_LOGIN');
-  addon.lua(`TwinmapForeverDB.inbox = { id = "test", seq = 1, parts = { log = ${on} } }; local ns = ...; FLIGHT_MASTERS = ns.FLIGHT_MASTERS; QUEST = 123`);
+  addon.lua(`TwinmapForeverDB.inbox = { id = "test", seq = 1, parts = { log = ${on}, far = ${far ?? 'nil'} } }; local ns = ...; FLIGHT_MASTERS = ns.FLIGHT_MASTERS; QUEST = 123`);
+  hears(addon, 'reading');
   addon.fire('PLAYER_ENTERING_WORLD');
   addon.run(2);
   return addon;
@@ -153,4 +161,172 @@ test('a distance the game hides stops it, with the pin given back', () => {
   addon.run(3);
   assert.equal(lastFar(addon), undefined);
   assert.equal(addon.lua('return PINNED == nil and QUEST == 123 and SuperTrackedFrame.alpha == 1'), 'true');
+});
+
+const untouched = (addon) => addon.lua('return PINNED == nil and QUEST == 123 and SuperTrackedFrame.alpha == 1');
+
+test('the app\'s setting off keeps it still, even with the programme on', () => {
+  const addon = world(true, false);
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(untouched(addon), 'true');
+});
+
+test('the app\'s setting on runs it with the programme off, and the place goes with its age', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  const far = lastFar(addon);
+  assert.ok(far && off(far, addon) < 0.2, `a place is told: ${JSON.stringify(far)}`);
+  assert.ok(far.a >= 0 && far.a <= 1, `its age: ${far.a}`);
+  assert.equal(far.m, undefined, 'ours');
+});
+
+test('the app turning the setting off stops it, with what the player tracked given back', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
+  addon.lua('(...).db.inbox.parts.far = false');
+  addon.run(2);
+  assert.equal(untouched(addon), 'true');
+});
+
+test('with the app not heard it does not run, and stops when the app goes quiet', () => {
+  const addon = world(false, true);
+  hears(addon, 'fonts not readable');
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(untouched(addon), 'true');
+
+  hears(addon, 'reading');
+  addon.run(12);
+  assert.ok(lastFar(addon), 'heard again: it runs');
+  addon.lua('(...).linkPaused = true'); // the app paused the strip
+  addon.run(2);
+  assert.equal(untouched(addon), 'true');
+});
+
+// MapUtils' locator at work, its place found and sure since `seen` seconds of the client's clock.
+const theirsFound = (addon, at, seen) => addon.lua(`D4_InstancePos = { pos = { active = true, fix = { valid = true, confirmed = true, x = ${at.x}, y = ${at.y}, z = ${at.z}, residual = 0.8, time = GetTime() - ${seen} } } }`);
+
+test('while the locator of MapUtils runs, its place is told, marked as its own', () => {
+  const addon = world(false, true);
+  theirsFound(addon, { x: 100.04, y: 20.01, z: -30 }, 0);
+  enter(addon);
+  addon.run(12);
+  addon.lua('D4_InstancePos.pos.fix.time = GetTime() - 2'); // its last distance two seconds ago
+  addon.run(1);
+  const far = lastFar(addon);
+  assert.deepEqual({ ...far, a: undefined }, { x: 100, y: 20, z: -30, r: 0.8, a: undefined, m: true });
+  assert.ok(far.a >= 2 && far.a <= 3.1, `its age: ${far.a}`);
+  assert.equal(untouched(addon), 'true', 'ours stays still');
+
+  // Not yet sure: nothing.
+  addon.lua('D4_InstancePos.pos.fix.confirmed = false');
+  const after = positions(addon).length;
+  addon.run(3);
+  assert.ok(positions(addon).slice(after).every((p) => !p.inst?.far));
+});
+
+test('the place of MapUtils goes with Waypoint UI loaded too, but not to an app from before the setting', () => {
+  const addon = world(true, true);
+  addon.lua('local was = C_AddOns.IsAddOnLoaded; C_AddOns.IsAddOnLoaded = function(name) return name == "WaypointUI" or was(name) end');
+  theirsFound(addon, { x: 100, y: 20, z: -30 }, 0);
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon)?.m, true);
+
+  const older = world(true);
+  theirsFound(older, { x: 100, y: 20, z: -30 }, 0);
+  enter(older);
+  older.run(12);
+  assert.equal(lastFar(older), undefined);
+});
+
+test('a call that fails stops it, with what the player tracked given back', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
+  addon.lua('C_Navigation.GetDistance = function() error("closed") end');
+  addon.run(2);
+  assert.equal(untouched(addon), 'true');
+  addon.lua('GAME.far.x = GAME.far.x + 30');
+  addon.run(3);
+  assert.equal(lastFar(addon), undefined);
+});
+
+test('distances that never meet stop it for the session, with what the player tracked given back', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
+  // Each flight master told at a distance of its own, from no one place.
+  addon.lua('local was = C_Navigation.GetDistance; C_Navigation.GetDistance = function() local d = was(); return d > 0 and d + (PINNED[2] * 37) % 90 or d end');
+  addon.run(120);
+  assert.equal(untouched(addon), 'true');
+  const after = positions(addon).length;
+  addon.run(5);
+  assert.ok(positions(addon).slice(after).every((p) => !p.inst?.far), 'no place told after');
+});
+
+test('flight masters that stop answering stop it for the session', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  addon.lua('C_Navigation.GetDistance = function() return 0 end');
+  addon.run(120);
+  assert.equal(untouched(addon), 'true');
+  assert.equal(lastFar(addon), undefined);
+});
+
+test('the age told is that of the newest distance in the place: where the game tells the same ones a while, it grows', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  const age = () => Number(addon.lua('local ns = ...; return select(5, ns.Far()) or -1'));
+  assert.ok(age() >= 0 && age() < 0.6, `fresh: ${age()}`);
+  // The distance no longer follows the pin: each flight master tells what the one before did.
+  addon.lua('local was = C_Navigation.GetDistance; local held = was(); C_Navigation.GetDistance = function() return held end');
+  addon.run(1.2);
+  assert.ok(age() === -1 || age() >= 1.1, `aged: ${age()}`);
+});
+
+// The app's clock as it last told it (the part alive), so many seconds ago by the PC's clock.
+const alive = (addon, ago) => addon.lua(`(...).db.inbox.parts.alive = time() - ${ago}`);
+
+test('an app that told its clock lately is heard; one silent for four minutes is not, and it stops', () => {
+  const addon = world(false, true);
+  alive(addon, 30);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon), 'heard: it runs');
+
+  addon.run(200); // no word since: the app was closed, its fonts still read
+  assert.equal(untouched(addon), 'true');
+  assert.equal(addon.lua('return (select(1, (...).Far()))'), undefined);
+
+  alive(addon, 0); // the app open again
+  addon.run(12);
+  assert.ok(lastFar(addon));
+});
+
+test('an app that told its clock four minutes ago is not heard on the way in', () => {
+  const addon = world(false, true);
+  alive(addon, 240);
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(untouched(addon), 'true');
+});
+
+test('an app from before the clock is heard from the inbox alone, and with the programme on it runs as before', () => {
+  const addon = world(true);
+  addon.run(300);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
 });

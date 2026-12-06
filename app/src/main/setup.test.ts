@@ -42,6 +42,10 @@ test('settings come back as they were written, and a file that is not ours gives
   // A no to Help improve Twinmap is kept too: it is what tells the question was asked.
   writeSettings(file, { participate: false })
   expect(readSettings(file)).toEqual({ participate: false })
+  // The place from the flight masters is on to begin with: only a no is kept, and the setup tells it.
+  writeSettings(file, { noFar: true })
+  expect(readSettings(file)).toEqual({ noFar: true })
+  expect(setupStatus(null, readSettings(file), '0.1.0').far).toBe(false)
   writeSettings(file, { zoom: 1.25 })
   expect(readSettings(file)).toEqual({ zoom: 1.25 })
   writeSettings(file, { noGpu: true })

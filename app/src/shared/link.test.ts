@@ -77,6 +77,8 @@ test('inside a dungeon a missing place has its reason on the map, and the link s
   expect(linkStatus(inside('minimap turns'), NOW).line).toContain('Rotate Minimap')
   expect(linkStatus(inside('no rooms'), NOW).line).toContain('no pictures of this dungeon')
   expect(linkStatus(inside('no minimap told'), NOW).line).toContain('update the Twinmap Forever addon')
+  // The arrow on the place from the flight masters: nothing said of the minimap.
+  expect(linkStatus({ ...link('open', heard(1000, { inst: { id: 230, z: -68.4 } })), inside: { why: 'no minimap told' } }, NOW).line).toBeUndefined()
   // Still looking is said only once it lasts.
   expect(linkStatus(inside('not sure', 4000), NOW).line).toBeUndefined()
   expect(linkStatus(inside('not sure', 12000), NOW).line).toContain('Looking for your place')

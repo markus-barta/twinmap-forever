@@ -72,6 +72,17 @@ test('small news arrives in the font within seconds, once, and spends no slot', 
   assert.equal(addon.ns('signal'), 'reading');
 });
 
+test('the setting far turned off is kept as a no, not as never told', () => {
+  const { addon } = world();
+  addon.run(12);
+  send({ far: true });
+  addon.run(7);
+  assert.equal(part(addon, 'tostring(parts.far)'), 'true');
+  send({ far: false });
+  addon.run(7);
+  assert.equal(part(addon, 'tostring(parts.far)'), 'false');
+});
+
 const notices = (addon) => addon.printed().split('\n').filter((line) => line.includes('newer version'));
 
 test('a newer version told by the app is said in chat once, and spends no slot', () => {

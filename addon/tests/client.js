@@ -96,6 +96,7 @@ const STUB = `
   }
   -- The server's clock, in seconds since 1970, a whole second: GAME.serverOffset seconds ahead of GetTime.
   function GetServerTime() return math.floor(now + (GAME.serverOffset or 1700000000)) end
+  function time() return math.floor(now + (GAME.clockOffset or 1700000000)) end -- the PC's clock
   -- GAME.bind: where the hearthstone is bound. GAME.known: the spells the character has, by number, as IsPlayerSpell tells.
   function GetBindLocation() return GAME.bind end
   function IsPlayerSpell(spell) return GAME.known ~= nil and GAME.known[spell] == true end

@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   picked: '',
   model: null as unknown,
   cut: vi.fn(),
+  sent: [] as Record<string, unknown>[],
 }))
 const worker = (kind: 'tiles' | 'quests' | 'walks') => (options: { workerData: Worker['workerData'] }): Worker => {
   const made = Object.assign(new EventEmitter(), { workerData: options.workerData, posted: [] as unknown[], terminated: false }) as Worker & { postMessage: (m: unknown) => void; terminate: () => Promise<number> }
@@ -68,6 +69,15 @@ vi.mock('./link', () => ({
       inside: () => null,
     }),
 }))
+// The way to the addon: what is sent is kept here, not written into twenty thousand fonts.
+vi.mock('./signal', async (original) => ({
+  ...(await original<typeof import('./signal')>()),
+  installChannel: () => Promise.resolve(false),
+  send: (_addons: string, changed: Record<string, unknown>) => (h.sent.push(changed), { seq: h.sent.length, pieces: 1, bytes: 0 }),
+  sentParts: () => ({}),
+  hear: () => {},
+  removeSlots: () => 0,
+}))
 // The game folder: the one TWINMAP_GAME names, once there is a game in it; any other folder picked is one.
 vi.mock('./client-files', async (original) => ({
   ...(await original<typeof import('./client-files')>()),
@@ -95,6 +105,7 @@ beforeEach(() => {
   h.served = null
   h.model = null
   h.cut.mockReset()
+  h.sent = []
   process.env.TWINMAP_GAME = h.game
 })
 afterEach(() => {
@@ -167,4 +178,18 @@ test('a portrait that cannot be written is not taken again four times a second (
   await start()
   await vi.advanceTimersByTimeAsync(5000)
   expect(h.cut).toHaveBeenCalledTimes(1)
+})
+
+test('the addon is told the app runs: the part alive, its clock in seconds, at the start and every minute after (M2-F23)', async () => {
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(join(addon, 'TwinmapForever.toc'), '## Version: 1.5.0\n## X-Channel: 2\n')
+  await start()
+  await until(() => h.sent.some((s) => 'sync' in s))
+  expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ far: true, alive: Math.floor(Date.now() / 1000) })
+  for (let minute = 1; minute <= 2; minute++) {
+    const before = h.sent.length
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(h.sent.slice(before).filter((s) => 'alive' in s)).toEqual([{ alive: Math.floor(Date.now() / 1000) }])
+  }
 })

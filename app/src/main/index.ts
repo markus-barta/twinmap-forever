@@ -39,7 +39,7 @@ import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../sha
 import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
 import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
-import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
+import { addonHearsFonts, addonsFolder, askLangOf, farPart, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
@@ -266,8 +266,8 @@ const send = (addons: string, changed: Record<string, unknown>, fonts: boolean):
   const kinds = [...new Set(Object.keys(changed).map((part) => /^[a-z]*/i.exec(part)![0]))].join(' ')
   if (fonts) {
     const sent = sendSignal(addons, changed)
-    // Not the character's place inside a dungeon: it goes every second and a half.
-    if (kinds !== 'here') record.say(`sent ${sent.seq}: ${kinds}, ${sent.bytes} bytes, in ${sent.pieces === 1 ? 'the font' : `${sent.pieces} fonts`}`)
+    // Not the character's place inside a dungeon, which goes every second and a half, nor the minute's word that the app runs.
+    if (kinds !== 'here' && kinds !== 'alive') record.say(`sent ${sent.seq}: ${kinds}, ${sent.bytes} bytes, in ${sent.pieces === 1 ? 'the font' : `${sent.pieces} fonts`}`)
     return sent
   }
   const sent = sendOld(addons, changed)
@@ -277,6 +277,9 @@ const send = (addons: string, changed: Record<string, unknown>, fonts: boolean):
 
 // The addon reads news every 5 s: a pause asked again sooner would only ask the same twice.
 const PAUSE_AGAIN = 10_000
+// How often the addon is told the app runs (the part "alive"), and what it is told: the app's clock in whole seconds.
+const ALIVE_EVERY = 60_000
+const aliveNow = (): number => Math.floor(Date.now() / 1000)
 
 // macOS window buttons: they would cover the character name in our top row,
 // so they stay hidden and fade in only while the pointer is near the top-left corner of that row,
@@ -435,6 +438,7 @@ function createWindow(): void {
   // The participation programme: with the choice on, the samples of a run in a dungeon are sent when the
   // character leaves it. With it off nothing is kept and nothing is sent. TWINMAP_SAMPLES, for trials, names another address.
   const participates = (): boolean => settings.participate === true
+  const flightMasters = (): true | 0 => farPart(settings) // the place in dungeons from the flight masters, as the addon is told it
   const samples = startSamples(participates)
   const bosses = startBosses(participates, app.getVersion()) // where the bosses die, sent at the same moment (bosses.ts)
   const link = startLink(
@@ -456,6 +460,7 @@ function createWindow(): void {
       if (paused && Date.now() - pauseToldAt > PAUSE_AGAIN) tellPause()
     },
     updatesItself(),
+    () => flightMasters() === true,
   )
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
@@ -736,6 +741,18 @@ function createWindow(): void {
     turnLan(settings.lan)
     setup = lookSetup()
   })
+  ipcMain.handle('set-far', (_event, on: unknown) => {
+    settings.noFar = on !== true
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+    // The addon finds the place from the flight masters only while the player lets it: told at once, and at every start (readyChannel).
+    if (!gameFolder || !channel) return
+    try {
+      send(addonsFolder(gameFolder), { far: flightMasters() }, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there: it is told at the next start
+    }
+  })
   ipcMain.handle('set-participate', (_event, on: unknown) => {
     settings.participate = on === true
     writeSettings(settingsFile, settings)
@@ -973,11 +990,24 @@ function createWindow(): void {
     }
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), ...(fonts ? { pause: paused ? Date.now() : false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       .catch(() => {})
   }
   readyChannel()
+  // The addon cannot tell the app was closed: the fonts it reads stay in the game folder. So while the app runs it is told
+  // so, the part "alive", the app's clock in seconds, at the start and every minute: the addon finds the place in dungeons
+  // from the flight masters (hiding the game's arrow for the quest tracked) only while that is recent. A send that small
+  // is one font and the outbox written again, and one read of the addon, which reads anyway: the place in a dungeon in a
+  // group goes every second and a half.
+  const tellAlive = setInterval(() => {
+    if (!gameFolder || !channel || !addonHearsFonts(gameFolder)) return
+    try {
+      send(addonsFolder(gameFolder), { alive: aliveNow() }, true)
+    } catch {
+      // the way to the game is not there yet: the start send tells it
+    }
+  }, ALIVE_EVERY)
   // Send to game: a point of the map becomes a pin in the game. The answer is the number of the
   // send, which the addon tells back on the strip once it has it, or what went wrong.
   type Sent = { seq: number } | { error: string }
@@ -1388,10 +1418,12 @@ function createWindow(): void {
     ipcMain.removeHandler('zoom-by')
     ipcMain.removeHandler('set-lan')
     ipcMain.removeHandler('set-participate')
+    ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('save-portrait')
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
     if (marksTimer) clearTimeout(marksTimer)
+    clearInterval(tellAlive)
     link.stop()
     stopCapture()
     gameLog.stop()

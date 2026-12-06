@@ -17,7 +17,7 @@ const FIND_EVERY = 3000 // ms between looks for the game's window while it is no
 const EDGE_KEPT = 5000 // ms without a strip before the edges of the window are read in turn again, one a read
 // The edges the addon may draw on, in the order they are tried: top and bottom first, where most players keep it.
 const EDGES: Edge[] = ['top', 'bottom', 'left', 'right']
-const REPLAY_EVERY = 5000 // ms between the strips of a recorded session
+const REPLAY_EVERY = Number(process.env.TWINMAP_REPLAY_EVERY) || 5000 // ms between the strips of a recorded session (a trial may want them closer)
 // Paused, the strip is looked for a second every five: a /reload of the game draws it again, and the
 // app has to ask for the pause once more. A block is up 50 ms and a character standing still sends one
 // every 10 s, so one row now and then would miss it; a whole second catches what a login sends.
@@ -48,7 +48,7 @@ function withInside(state: GameState, found: (Inside & { at: number }) | null): 
   if (!found || !pos?.inst) return state
   // The app counts a facing anticlockwise from north, as the game does.
   const facing = found.facing === undefined ? pos.facing : (360 - found.facing) % 360
-  return { ...state, sections: { ...state.sections, pos: { ...pos, facing, inst: { ...pos.inst, ...worldOfYards(found), level: found.level, ...(found.open ? { open: true } : {}) } } }, updatedAt: { ...state.updatedAt, pos: Math.max(state.updatedAt.pos ?? 0, found.at) } }
+  return { ...state, sections: { ...state.sections, pos: { ...pos, facing, inst: { ...pos.inst, ...worldOfYards(found), level: found.level, ...(found.open ? { open: true } : {}), ...(found.z !== undefined ? { z: found.z } : {}) } } }, updatedAt: { ...state.updatedAt, pos: Math.max(state.updatedAt.pos ?? 0, found.at) } }
 }
 
 /**
@@ -62,11 +62,16 @@ export function startLink(
   drawnWhilePaused: () => void = () => {},
   // Whether a newer app comes by itself at the next start (update.ts): else the player is told how to get it.
   automaticUpdates = process.platform === 'win32',
+  // Whether the player lets the arrow take the place the addon finds from the flight masters (minimap.ts).
+  far: () => boolean = () => true,
 ): { snapshot: () => LinkSnapshot; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
-  const inside = startInside(tilesFolder)
+  const inside = startInside(tilesFolder, undefined, undefined, far)
   let found: (Inside & { at: number }) | null = null
+  // A place told again as it was keeps the moment it was first told.
+  const held = (place: Inside | null, now: number): (Inside & { at: number }) | null =>
+    place && (found && found.u === place.u && found.v === place.v && found.facing === place.facing && found.level === place.level && found.open === place.open && found.z === place.z ? found : { ...place, at: now })
   const startedAt = Date.now(), cpuAtStart = process.cpuUsage()
   let hwnd: WindowHandle | null = null
   let status: LinkSnapshot['game'] = 'closed'
@@ -94,7 +99,7 @@ export function startLink(
     let at: { x: number; y: number; size: number } | null = null
     const began = performance.now()
     const place = inside.look(game.state.sections.pos, (x, y, size) => ((at = { x: Math.round(x * stretch), y: Math.round(y * stretch), size: Math.round(size * stretch) }), readBox(window, at.x, at.y, at.size)), now)
-    found = place && (found && found.u === place.u && found.v === place.v && found.facing === place.facing && found.level === place.level && found.open === place.open ? found : { ...place, at: now })
+    found = held(place, now)
     const told = inside.report(), report = told?.report ?? null
     if (report === said) return
     said = report
@@ -119,7 +124,7 @@ export function startLink(
       else if (walk) {
         const place = walk.filter((p) => p.ms <= now - walkFrom).at(-1) ?? null
         found = place && (found && found.u === place.u && found.v === place.v ? found : { u: place.u, v: place.v, facing: place.facing, level: place.level, ...(place.open ? { open: true } : {}), at: now })
-      }
+      } else found = held(inside.look(game.state.sections.pos, () => null, now), now) // no minimap on a screen: only the place from the flight masters
       return READ_EVERY
     }
     if (hwnd === null) {

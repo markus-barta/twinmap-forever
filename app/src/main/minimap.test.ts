@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import type { Piece } from '../shared/inside'
+import type { Far, Position } from '../shared/game'
+import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
 import { locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
 
@@ -325,4 +326,35 @@ test('a place on the picture of a room drawn alone counts only inside that room'
   // A room the picture does not have, or no table: no rooms drawn alone.
   expect(roomsAlone(level, { '0.9': '0.2' })).toHaveLength(0)
   expect(roomsAlone(level, undefined)).toHaveLength(0)
+})
+
+test('the place from the flight masters is the arrow while it is fresh, at its height; the minimap goes on from there', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, mini = { x: 2408, y: 187, size: 238, zoom: 0 }
+  const noise = { size: 238, rgb: Uint8Array.from({ length: 238 * 238 * 3 }, (_, i) => (Math.floor(i / 3) * 37) % 256) }
+  // The addon tells x to the north and y to the west of the instance: u = MIDDLE_YARDS - y, v = MIDDLE_YARDS - x.
+  const at = (u: number, v: number, more: Partial<Far> = {}): Position => ({ inst: { id: 36, kind: 'party', mini, far: { x: MIDDLE_YARDS - v, y: MIDDLE_YARDS - u, z: 12.5, r: 0, a: 0.2, ...more } } })
+  const near = (got: { u: number; v: number } | null, u: number, v: number): boolean => !!got && Math.hypot(got.u - u, got.v - v) < 0.01
+
+  // Fresh, while the minimap shows nothing to find: the arrow there, at its height.
+  const inside = startInside(() => 'anywhere', () => [only])
+  expect(inside.look(at(1300, 2300), () => noise, 3000)).toMatchObject({ u: 1300, v: 2300, z: 12.5 })
+  // Missed by too much, or too old, or the player turned it off: the minimap's place, here none.
+  for (const more of [{ r: 2 }, { a: 2 }]) expect(startInside(() => 'anywhere', () => [only]).look(at(1300, 2300, more), () => noise, 3000)).toBeNull()
+  expect(startInside(() => 'anywhere', () => [only], undefined, () => false).look(at(1300, 2300), () => noise, 3000)).toBeNull()
+  // From an addon that tells no age: fresh while it changes, not once it stays the same.
+  const older = startInside(() => 'anywhere', () => [only])
+  expect(near(older.look(at(1300, 2300, { a: undefined }), () => noise, 3000), 1300, 2300)).toBe(true)
+  expect(near(older.look(at(1300, 2300, { a: undefined }), () => noise, 4000), 1300, 2300)).toBe(true)
+  expect(near(older.look(at(1301, 2300, { a: undefined }), () => noise, 5000), 1301, 2300)).toBe(true)
+
+  // It stops coming, with a third of the minimap covered: too little alike for a place found anew, but the search goes on
+  // from where the arrow was, so the minimap's place follows it at once, a step on.
+  const lost = startInside(() => 'anywhere', () => [only])
+  lost.look(at(1300, 2300), () => noise, 3000)
+  const pos = { inst: { id: 36, kind: 'party', mini } }
+  const then = lost.look(pos, () => covered(shown(only, 1302, 2300), 0.3), 3600)
+  expect(near(then, 1300, 2300)).toBe(true) // the arrow stays where it was for the moment
+  expect(then!.z).toBeUndefined() // its height no longer told: the 3D view keeps the floor it was on
+  const next = lost.look(pos, () => covered(shown(only, 1303, 2300), 0.3), 4200)
+  expect(next && Math.hypot(next.u - 1303, next.v - 2300)).toBeLessThanOrEqual(1.5)
 })

@@ -61,7 +61,9 @@ export interface Instance {
   open?: boolean
   /** Where the minimap is on the game's window: sent inside dungeons and raids only, where the app finds the place from it (minimap.ts). */
   mini?: MinimapPlace
-  /** With the participation programme on, inside dungeons and raids: the place the addon found from the distances to the flight masters (Distance.lua), yards of the instance, x to the north, y to the west, z the height, r how far the distances miss it. */
+  /** The height the character stands at, yards of the instance: told by the app where the place came from the flight masters (main/minimap.ts), not sent by the game. */
+  z?: number
+  /** Inside dungeons and raids: the place the addon found from the distances to the flight masters (Distance.lua), yards of the instance, x to the north, y to the west, z the height, r how far the distances miss it. */
   far?: Far
 }
 
@@ -70,6 +72,10 @@ export interface Far {
   y: number
   z: number
   r: number
+  /** Seconds since the place was found, to a tenth; missing from an older addon. */
+  a?: number
+  /** True when the place is the one MapUtils' locator found. */
+  m?: boolean
 }
 
 interface ProtocolMismatch {
