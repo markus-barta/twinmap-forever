@@ -118,6 +118,8 @@ test('a dungeon with more than one door has them all, the one of the table first
   const maps = table([
     { id: 70, cols: { 1: 'Uldaman', 6: [-6060.2, -2955.0, 0], 8: 1, 17: 0 } },
     { id: 429, cols: { 1: 'La Masacre', 6: [-3908.0, 1130.0, 0], 8: 1, 17: 1 } }, // in the game's language
+    { id: 329, cols: { 1: 'Stratholme', 6: [3352.9, -3379.0, 0], 8: 1, 17: 0 } },
+    { id: 349, cols: { 1: 'Maraudon', 6: [-1432.7, 2924.6, 0], 8: 1, 17: 1 } },
   ])
   const doors = travel(maps, table([]), table([])).doors
   expect(doors.filter((d) => d.maps?.includes(70))).toEqual([
@@ -125,7 +127,12 @@ test('a dungeon with more than one door has them all, the one of the table first
     { continent: 0, ...unitsOfWorld(-6619.97, -3765.74), names: ['Uldaman'], maps: [70], entrance: 'back' }, // in Dustwind Gulch
   ])
   // Dire Maul: the table's, then a door for each wing, by the name of its pins; East has a back door too.
-  expect(doors.filter((d) => d.maps?.includes(429)).map((d) => `${d.names[0]} ${d.entrance ?? ''} ${d.wing ?? ''}`)).toEqual(['La Masacre  ', 'La Masacre north Dire Maul: North', 'La Masacre west Dire Maul: West', 'La Masacre east Dire Maul: East', 'La Masacre eastBack Dire Maul: East'])
+  expect(doors.filter((d) => d.maps?.includes(429)).map((d) => `${d.names[0]} ${d.entrance ?? ''} ${d.wing ?? ''}`)).toEqual(['La Masacre  ', 'La Masacre north Dire Maul: North', 'La Masacre west Dire Maul: West', 'La Masacre westSide Dire Maul: West', 'La Masacre east Dire Maul: East', 'La Masacre eastBack Dire Maul: East', 'La Masacre eastSide Dire Maul: East'])
+  // Stratholme: the gate of the table in front, the service gate behind, where the players walk in by the back.
+  expect(doors.filter((d) => d.maps?.includes(329)).map((d) => d.entrance)).toEqual(['front', 'back'])
+  expect(doors.find((d) => d.maps?.includes(329) && d.entrance === 'back')).toMatchObject(unitsOfWorld(3233.06, -4048.3))
+  // Maraudon: its door of the table stands where the players walk in, not at the mouth of the caves the table has.
+  expect(doors.find((d) => d.maps?.includes(349) && !d.entrance)).toMatchObject(unitsOfWorld(-1381.6, 2918))
   // A ghost walks back in at the door of the table, not at the back door.
   expect(deathPlaces({ ghost: true, inst: 70 }, [], doors).back).toEqual({ continent: 0, at: unitsOfWorld(-6060.2, -2955.0), name: 'Uldaman', door: true })
   // Searched, a dungeon is found once, at the door of the table; a wing at its own door.

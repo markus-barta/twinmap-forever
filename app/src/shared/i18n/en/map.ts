@@ -161,7 +161,8 @@ export default {
     entrance: 'Entrance',
     // On the label of a door of a dungeon that has several, in place of Entrance: which door it is. The dungeon's name is the
     // title above. front, back: Uldaman's two. purple, orange: Maraudon's two sides, as players call them. north, west, east:
-    // the doors of the wings of Dire Maul; eastBack: the back door of its east wing, far from the others.
+    // the doors of the wings of Dire Maul; westSide, eastSide: a second door of its west and of its east wing, beside the
+    // first; eastBack: the back door of its east wing, far from the others. Gnomeregan and Stratholme have front and back too.
     doors: {
       front: 'Front entrance',
       back: 'Back entrance',
@@ -169,7 +170,9 @@ export default {
       orange: 'Orange entrance',
       north: 'North entrance',
       west: 'West entrance',
+      westSide: 'West side entrance',
       east: 'East entrance',
+      eastSide: 'East side entrance',
       eastBack: 'East back entrance',
     },
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.

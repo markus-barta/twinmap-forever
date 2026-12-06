@@ -32,10 +32,18 @@ export const DUNGEON_DOORS: DungeonDoor[] = [
 ]
 
 /** Which door of a dungeon with several it is, as its label names it (map.pins.doors in the files of the languages). */
-export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'east' | 'eastBack'
+export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'westSide' | 'east' | 'eastSide' | 'eastBack'
 
 /** The name of the door the game's table gives, where the dungeon has others and it is not the plain entrance. */
-export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front' }
+export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front', 90: 'front', 329: 'front' }
+
+/**
+ * Where the players walk in, for a door of the game's table some way off it: by the dungeon's map, in yards of its
+ * continent as the game counts them. Maraudon: the table has the mouth of the caves; players of the shared data
+ * walked in 52 yards further in, 37 times in 26 sessions, all within 5 yards (22 November to 5 December 2026), and 2 at the
+ * table's place.
+ */
+export const TABLE_DOOR_AT: Partial<Record<number, [number, number]>> = { 349: [-1381.6, 2918] }
 
 /** A door more of a dungeon the game's table gives one door for: in yards of its continent, as the game counts them. */
 interface MoreDoor {
@@ -52,14 +60,25 @@ interface MoreDoor {
 
 // Where the game puts one who walks out through each of these doors, a few yards from it: the target of the exits in
 // the areatrigger_teleport table of the CMaNGOS classic-db database (GNU General Public License, version 3; the
-// notice is in THIRD-PARTY-LICENSES). The doors of the wings of Dire Maul are where MapUtils has them too.
+// notice is in THIRD-PARTY-LICENSES). The doors of the wings of Dire Maul are where MapUtils has them too. The back doors
+// of Gnomeregan and Stratholme and the side doors of Dire Maul are where the players who share data walk in (22 November
+// to 5 December 2026): 11, 128, 15 and 12 times, within 0.2 points of these exits on the map of the zone.
 export const MORE_DOORS: MoreDoor[] = [
   // Uldaman Instance End, in Dustwind Gulch. In: the target of trigger 902 ("Uldaman Exit", the way in by the back), -212.95, 382.427.
   { map: 70, continent: 0, x: -6619.97, y: -3765.74, entrance: 'back', inside: [16684.2, 17279.6] },
+  // Gnomeregan Train Depot Instance, in the north-west of Dun Morogh (trigger 523, "Gnomeregan Train Depot Entrance").
+  { map: 90, continent: 0, x: -4858.97, y: 770.207, entrance: 'back' },
+  // Stratholme - Exiting Back Door (trigger 2214, "Stratholme - Entering Back Door").
+  { map: 329, continent: 0, x: 3233.06, y: -4048.3, entrance: 'back' },
   { map: 349, continent: 1, x: -1182.8, y: 2877.43, entrance: 'purple' },
   { map: 349, continent: 1, x: -1468.2, y: 2614.21, entrance: 'orange' },
   { map: 429, continent: 1, x: -3520.24, y: 1078.4, entrance: 'north', wing: 'Dire Maul: North' },
   { map: 429, continent: 1, x: -3749.41, y: 1249.25, entrance: 'west', wing: 'Dire Maul: West' },
+  // Exit 3190, beside the one of the west door: the side door of West (trigger 3187, "Dire Maul West - Entering Side Door").
+  { map: 429, continent: 1, x: -3829.68, y: 1250.52, entrance: 'westSide', wing: 'Dire Maul: West' },
   { map: 429, continent: 1, x: -3738.62, y: 934.522, entrance: 'east', wing: 'Dire Maul: East' },
   { map: 429, continent: 1, x: -4031.25, y: 129.345, entrance: 'eastBack', wing: 'Dire Maul: East' }, // by Lariss Pavilion
+  // Exit 3195, east of the gate of Dire Maul. Its way in is trigger 3184, named only "Dire Maul": it puts one nearer to
+  // the way in of East than of any other wing, so East is told from that, not from a name.
+  { map: 429, continent: 1, x: -3981.04, y: 777.815, entrance: 'eastSide', wing: 'Dire Maul: East' },
 ]

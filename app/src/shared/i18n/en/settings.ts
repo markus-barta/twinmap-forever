@@ -62,6 +62,7 @@ export default {
   // with small feet of the TWINMAP of the logo.
   themes: {
     lines: {
+      dusk: 'Night blue, the gold of the stars, a band of sky over the top.',
       twinmap: 'Bronze, stone and the serif of the mark. As it has always been.',
       slate: 'Flat and dark, thin edges, one accent colour.',
     },

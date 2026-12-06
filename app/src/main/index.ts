@@ -255,6 +255,9 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
 const record = startLog(join(app.getPath('userData'), 'twinmap.log'))
 // What falls over in the main process goes in the record, and in the reports of the app's health (health.ts).
 process.on('uncaughtExceptionMonitor', (e, origin) => fault(`${origin}: ${describe(e)}`))
+// A console with nowhere to go (a launcher that started the app and has gone, its pipe closed) is nothing the app did:
+// what anything writes there is lost, and its failure is not an error the app stops on.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
 process.on('unhandledRejection', (why) => fault(`unhandled rejection: ${describe(why)}`))
 // Every send to the game goes in the record: its number, the parts it changes by kind (the name of
 // a mark holds its place, which the record does not keep), and how it goes: in how many fonts, or,

@@ -12,6 +12,7 @@ import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
+import { NPC_PLACES } from '../shared/npc-places'
 import { professionWords } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
@@ -108,8 +109,9 @@ const TRANSLATED: Record<Kind, Record<number, number>> = { Quest: { [QUEST.name]
 /**
  * Opens the QuestieDB in a game folder; null when the player has none, or it is not one this app can read. The names of
  * quests, NPCs, objects and items come in the game's language (locale, its textLocale) where QuestieDB has them in it.
+ * An NPC in standing (npc-places.ts) stands there alone, in that zone: no other spawn, no path.
  */
-export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS'): Questie | null {
+export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS', standing: typeof NPC_PLACES = NPC_PLACES): Questie | null {
   let text: string
   try {
     text = readFileSync(questieFile(gameFolder), 'utf8')
@@ -178,6 +180,8 @@ export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) 
   }
   // Scalars live in the -S row, tables on a line of their own; a name in the game's language before the English one.
   const get = (kind: Kind, id: number, field: number, english = false): unknown => {
+    const fixed = kind === 'Npc' ? standing[id] : undefined
+    if (fixed && (field === NPC.spawns || field === NPC.waypoints || field === NPC.zone)) return field === NPC.spawns ? { [fixed[0]]: [[fixed[1], fixed[2]]] } : field === NPC.zone ? fixed[0] : undefined
     const own = english ? undefined : translated(kind, id, field)
     if (own !== undefined) return own
     const scalar = (value(`${kind}-${id}-S`) as Record<string, unknown> | undefined)?.[field]

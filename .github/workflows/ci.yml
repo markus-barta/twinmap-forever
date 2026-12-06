@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # A branch with a pull request is checked by pull_request alone. A push runs only on main, for the commit a
+  # merge makes there: release.yml waits for that run before it publishes a tag.
   push:
+    branches: [main]
   pull_request:
 
 jobs:
