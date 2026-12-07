@@ -5,8 +5,9 @@ name: Sync with upstream
 # Every hour this merges their main into this main, but only when their changes since the last merge leave
 # .github/ alone. A workflow merged into main runs on main, and main is the only branch that reaches the signing
 # environment of sign-mac.yml: a change there waits for someone to review it and merge it by hand. Such a run
-# fails in its step "Blocked", listing the paths; later scheduled runs on the same main only warn, so one blocked
-# merge sends one notice. Their tags are never fetched: release.yml builds the Windows app for v tags.
+# opens a pull request from their main to review, and fails in its step "Blocked", listing the paths; later
+# scheduled runs on the same main only warn, so one blocked merge sends one notice. Their tags are never fetched:
+# release.yml builds the Windows app for v tags.
 on:
   schedule:
     - cron: '13 * * * *'
@@ -22,6 +23,7 @@ concurrency:
 
 env:
   UPSTREAM: https://github.com/catubba/twinmap-forever.git
+  UPSTREAM_REPO: catubba/twinmap-forever
 
 jobs:
   sync:
@@ -29,6 +31,7 @@ jobs:
     permissions:
       contents: write # to push the merge to main
       actions: read # to find an earlier run that was blocked on the same main
+      pull-requests: write # to open the pull request for a blocked merge
     steps:
       # A run started by hand on another branch would merge into that branch and push it to main.
       - name: Only on main
@@ -62,6 +65,7 @@ jobs:
             exit 1
           fi
           base=$(git merge-base "$ours" "$theirs")
+          echo "base=$base" >> "$GITHUB_OUTPUT"
           # Without rename detection, so a file moved out of .github/ counts as well.
           paths=$(git diff --no-renames --name-only "$base" "$theirs" -- .github)
           if [ -z "$paths" ]; then
@@ -78,6 +82,46 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning::Their main ${theirs:0:7} changes .github/: $(echo "$paths" | tr '\n' ' ')"
           echo "state=blocked" >> "$GITHUB_OUTPUT"
+
+      # The review, as a pull request whose head is their main itself: it follows their later pushes, and merging it
+      # with a merge commit leaves main holding their main. One per state of their main: none is opened while one is
+      # open, nor again for a commit of theirs whose pull request was closed. Needs the setting "Allow GitHub Actions
+      # to create and approve pull requests". GitHub runs no workflows for a pull request opened by this token; CI runs
+      # on main once it is merged.
+      - name: Open a pull request
+        if: steps.look.outputs.state == 'blocked'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.look.outputs.base }}
+          THEIRS: ${{ steps.look.outputs.theirs }}
+        run: |
+          set -euo pipefail
+          head="${UPSTREAM_REPO%%/*}:main" into="${GITHUB_REF#refs/heads/}"
+          known=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&base=$into&head=$head&per_page=100" \
+            --jq "map(select(.state == \"open\" or .head.sha == \"$THEIRS\")) | first | .html_url // empty")
+          if [ -n "$known" ]; then
+            echo "Already a pull request for their main: $known"
+            echo "Pull request: $known" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          paths=$(git diff --no-renames --name-only "$BASE" "$THEIRS" -- .github)
+          body=$(cat <<EOF
+          Their main ${THEIRS:0:7} changes \`.github/\`, so the hourly sync (sync-upstream.yml) does not merge it by itself. Changed since ${BASE:0:7}:
+
+          \`\`\`
+          $paths
+          \`\`\`
+
+          - Review: \`git fetch $UPSTREAM main && git diff --no-renames $BASE FETCH_HEAD -- .github\` (their main as it is now).
+          - The head is their main itself, so later pushes of theirs show up here: look at \`.github/\` again just before merging.
+          - Merge with a merge commit, not squash or rebase, so main holds their main and the hourly sync goes on.
+          - GitHub runs no CI for a pull request opened by GitHub Actions; CI runs on main after the merge.
+          EOF
+          )
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$head" -f base="$into" -F maintainer_can_modify=false \
+            -f title="Merge $UPSTREAM_REPO main ${THEIRS:0:7}: changes .github/" -f body="$body" --jq .html_url)
+          echo "::notice::Opened $url to review their .github/ changes."
+          echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"
 
       # Fails once per blocked main. Only a failure of this step counts as the notice, not a failure for another reason.
       - name: Blocked
@@ -104,7 +148,7 @@ jobs:
             echo "::warning::Still waiting for a review of their .github/ changes (reported in an earlier run)."
             exit 0
           fi
-          echo "::error::Their main changes .github/: review it and merge by hand (see the summary of this run)."
+          echo "::error::Their main changes .github/: review the pull request this run names and merge it with a merge commit (see the summary of this run)."
           exit 1
 
       - name: Merge their main
