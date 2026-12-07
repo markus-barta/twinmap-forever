@@ -83,13 +83,15 @@ jobs:
           echo "::warning::Their main ${theirs:0:7} changes .github/: $(echo "$paths" | tr '\n' ' ')"
           echo "state=blocked" >> "$GITHUB_OUTPUT"
 
-      # The review, as a pull request whose head is their main itself: it follows their later pushes, and merging it
-      # with a merge commit leaves main holding their main. One per state of their main: none is opened while one is
-      # open, nor again for a commit of theirs whose pull request was closed. Needs the setting "Allow GitHub Actions
-      # to create and approve pull requests". GitHub runs no workflows for a pull request opened by this token; CI runs
-      # on main once it is merged.
+      # The review, as a pull request whose head is their main itself: merging it with a merge commit leaves main
+      # holding their main. Its head moves with their pushes, so its text names the commit to review and a merge bound
+      # to that commit. One per state of their main: none while one is open (GitHub allows one open pull request per
+      # head and base), nor again for a commit of theirs whose pull request was closed. Needs the setting "Allow
+      # GitHub Actions to create and approve pull requests". GitHub starts no CI jobs for a pull request this token
+      # opens. This step is an aid: if it fails, the step "Blocked" still sends the notice.
       - name: Open a pull request
         if: steps.look.outputs.state == 'blocked'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.look.outputs.base }}
@@ -97,8 +99,12 @@ jobs:
         run: |
           set -euo pipefail
           head="${UPSTREAM_REPO%%/*}:main" into="${GITHUB_REF#refs/heads/}"
-          known=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&base=$into&head=$head&per_page=100" \
-            --jq "map(select(.state == \"open\" or .head.sha == \"$THEIRS\")) | first | .html_url // empty")
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          known=$(gh api "$pulls?state=open&base=$into&head=$head" --jq 'first | .html_url // empty')
+          if [ -z "$known" ]; then
+            known=$(gh api --paginate "$pulls?state=closed&base=$into&head=$head&per_page=100" \
+              --jq ".[] | select(.head.sha == \"$THEIRS\") | .html_url" | sed -n 1p)
+          fi
           if [ -n "$known" ]; then
             echo "Already a pull request for their main: $known"
             echo "Pull request: $known" >> "$GITHUB_STEP_SUMMARY"
@@ -112,14 +118,27 @@ jobs:
           $paths
           \`\`\`
 
-          - Review: \`git fetch $UPSTREAM main && git diff --no-renames $BASE FETCH_HEAD -- .github\` (their main as it is now).
-          - The head is their main itself, so later pushes of theirs show up here: look at \`.github/\` again just before merging.
-          - Merge with a merge commit, not squash or rebase, so main holds their main and the hourly sync goes on.
-          - GitHub runs no CI for a pull request opened by GitHub Actions; CI runs on main after the merge.
+          Review exactly ${THEIRS:0:7}:
+
+          \`\`\`
+          git fetch $UPSTREAM main
+          git diff --no-renames $BASE $THEIRS -- .github
+          \`\`\`
+
+          Merge only that commit, with a merge commit, so main holds their main and the hourly sync goes on:
+
+          \`\`\`
+          gh pr merge NUMBER -R $GITHUB_REPOSITORY --merge --match-head-commit $THEIRS
+          \`\`\`
+
+          The head of this pull request is their main itself and follows their later pushes. If it moved, the merge above refuses: review the new head the same way and merge with its commit. Do not merge with squash or rebase.
+
+          GitHub starts no CI jobs for a pull request opened by GitHub Actions (a run may show as failed with no jobs). CI runs on main after the merge.
           EOF
           )
-          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$head" -f base="$into" -F maintainer_can_modify=false \
-            -f title="Merge $UPSTREAM_REPO main ${THEIRS:0:7}: changes .github/" -f body="$body" --jq .html_url)
+          number=$(gh api "$pulls" -f head="$head" -f base="$into" -F maintainer_can_modify=false \
+            -f title="Merge $UPSTREAM_REPO main ${THEIRS:0:7}: changes .github/" -f body="$body" --jq .number)
+          url=$(gh api -X PATCH "$pulls/$number" -f body="${body/NUMBER/$number}" --jq .html_url)
           echo "::notice::Opened $url to review their .github/ changes."
           echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"
 
