@@ -33,6 +33,7 @@
         <div class="head">
           <h1>Your position on the map, in real time</h1>
           <p class="lead">In 2D or in 3D, even inside dungeons. World&nbsp;of&nbsp;Warcraft:&nbsp;Forever on your second screen.</p>
+          <p class="jump"><a href="#try">Or try it live in your browser first</a></p>
         </div>
 
         <figure class="map">
@@ -42,8 +43,10 @@
               <img src="assets/map.webp" width="900" height="610" alt="Twinmap showing Redridge Mountains: the player's yellow arrow at Three Corners, the dotted line of a journey over the bridge of Lakeshire, quests to take in the town and objectives around the lake" />
             </picture>
             <i class="stud tl"></i><i class="stud tr"></i><i class="stud bl"></i><i class="stud br"></i>
+            <!-- The live demo (M31): the first screen's map is its door. -->
+            <a class="try" href="demo.html"><span class="play" aria-hidden="true"></span><span class="try-words"><b>Try it live</b><small>In your browser, nothing to install</small></span></a>
           </div>
-          <figcaption>Redridge Mountains, on the way to Lakeshire. The yellow arrow is the player. A staged scene, replayed in the app.</figcaption>
+          <figcaption>Redridge Mountains, on the way to Lakeshire. The yellow arrow is the player. Click the map to try Twinmap live, in your browser.</figcaption>
         </figure>
 
         <ol class="steps">
@@ -71,6 +74,24 @@
         </ol>
       </section>
 
+      <!-- The live demo, for whoever scrolls on: it opens in its own page, loaded only then. -->
+      <section class="proof turned" id="try">
+        <div class="words">
+          <h2>Try it before you install it</h2>
+          <p>A recorded session of the game plays in the real Twinmap, right here in your browser. Follow a character through Westfall and into the Deadmines, or leave it and move the map, switch to 3D, open a panel, change the theme.</p>
+          <p>Nothing to install, and nothing you do reaches a game.</p>
+          <a class="btn" href="demo.html">Open the live demo</a>
+        </div>
+        <figure class="map">
+          <a class="frame still" href="demo.html">
+            <img data-src="assets/laptop.webp" width="1440" height="900" alt="Twinmap as the live demo opens it" />
+            <i class="stud tl"></i><i class="stud tr"></i><i class="stud bl"></i><i class="stud br"></i>
+            <span class="try still-play"><span class="play" aria-hidden="true"></span></span>
+          </a>
+          <figcaption>Opens in its own page. A recorded session, replayed in the app.</figcaption>
+        </figure>
+      </section>
+
       <!-- The proofs, each with a real screen. -->
       <section class="proof turned">
         <div class="words">
@@ -96,7 +117,7 @@
         <div class="words">
           <h2>Even inside dungeons</h2>
           <p>Your arrow moves through the rooms of dungeons and raids as you do, with every boss marked on the way. You can open a dungeon's map from its door, before you go in. A Route button draws the usual way through, the bosses in order.</p>
-          <p>The game gives addons no position in there, so Twinmap reads your place from the minimap on your screen. Keep it visible, not rotating and zoomed all the way out.</p>
+          <p>The game gives addons no position in there, so Twinmap finds your place from where the game points on your screen, or takes it from MapUtils or Dungeon Maps Navigation, and reads the minimap too. Keep it visible, not rotating and zoomed all the way out.</p>
         </div>
         <figure class="map">
           <div class="frame">
@@ -180,7 +201,7 @@
       <section class="proof turned">
         <div class="words">
           <h2>Show only what you need</h2>
-          <p>Your quests, your party, flight masters, inns, trainers, repair, banks, ore, herbs, dungeons, caves and mines, the relief of the ground, the levels of the zones, what you have not explored yet: each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill.</p>
+          <p>Your quests, your party, flight masters, inns, trainers, repair, banks, ore, herbs, fishing, dungeons, caves and mines, the relief of the ground, the levels of the zones, what you have not explored yet: each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill. Fishing shows where pools may appear and where each fish is caught.</p>
           <p>And it goes both ways: mark a point or build a route on Twinmap, and it appears in the game, with the way there drawn on both maps.</p>
           <p>With a guide addon in the game, from Polestar to RestedXP, Guidelime or WoW-Pro, the Guide panel follows your guide step by step, and the map numbers the steps ahead.</p>
           <p>Keep a page beside the map in the Web panel: your guild's notes, a PDF of your own, or Wowhead, which opens there from the label of any quest, NPC or item.</p>
@@ -204,9 +225,9 @@
           <dt>From the game to the app</dt>
           <dd>The addon draws a line one pixel tall at the edge of the game window and writes your position, your zone, your quests and what your character carries, wears and knows in the colors of its pixels. The app reads that line from the screen. It never touches the game's memory and never plays for you.</dd>
           <dt>The map</dt>
-          <dd>Built on your computer from the files of your own game, so it always matches your version. No map is downloaded.</dd>
+          <dd>Built on your computer from the files of your own game, so it always matches your version. No map is downloaded. The live demo on this site is the exception: it shows a copy of that map, so that it works without the game.</dd>
           <dt>Privacy</dt>
-          <dd>Nothing leaves your computer unless you send it, or turn on Help improve Twinmap, which is off until you do. No account, no ads, no tracking. Twinmap connects to GitHub to look for a newer version, to prices.twinmap.app for the prices of your auction house, and to our server when you send a message from the Feedback window or share anonymous data about the world of Forever. It shows the pages you open in the Web panel, Wowhead included, as a browser does. <a href="privacy.html">Privacy</a></dd>
+          <dd>Nothing leaves your computer unless you send it, or turn on Help improve Twinmap, which is off until you do. No account, no ads, no tracking. Twinmap connects to GitHub to look for a newer version, to prices.twinmap.app for the prices of your auction house, and to our server when you send a message from the Feedback window or share anonymous data about the world of Forever. It shows the pages you open in the Web panel, Wowhead included, as a browser does. The live demo on this site sends nothing either: what you change in it stays in your browser. <a href="privacy.html">Privacy</a></dd>
           <dt>Photosensitivity</dt>
           <dd>The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.</dd>
         </dl>
@@ -223,7 +244,7 @@
           <dd>Twinmap is made in spare time and costs nothing. If it is useful to you and you feel like it, you can <a href="https://ko-fi.com/catubba">buy me a coffee on Ko-fi</a>. It is never needed, and it unlocks nothing.</dd>
         </dl>
 
-        <h2 class="band">Get Twinmap</h2>
+        <h2 class="band" id="get">Get Twinmap</h2>
         <dl class="get">
           <dt>1. The addon</dt>
           <dd><a class="btn" href="https://www.curseforge.com/wow/addons/twinmap-forever">Get the addon on CurseForge</a></dd>
@@ -247,6 +268,10 @@
       <p>Free software under the GNU General Public License, version 3. It comes with no warranty.</p>
     </footer>
     <script>
+      // The picture of the demo's section comes when the section does: it is too near the first screen for the browser's
+      // own lazy loading, which would fetch it as the page opens.
+      const near = new IntersectionObserver((all) => { for (const one of all) if (one.isIntersecting) (one.target.src = one.target.dataset.src, near.unobserve(one.target)) }, { rootMargin: '200px' })
+      for (const picture of document.querySelectorAll('img[data-src]')) near.observe(picture)
       // The films play while they are in view. A visitor who asked the system for less motion keeps the still pictures.
       if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
         const seen = new IntersectionObserver((all) => { for (const one of all) one.isIntersecting ? one.target.play().catch(() => {}) : one.target.pause() }, { threshold: 0.35 })

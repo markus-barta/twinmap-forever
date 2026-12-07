@@ -326,6 +326,14 @@ export default {
     chooseOnComputer: '컴퓨터의 Twinmap에서 게임 폴더를 선택하십시오.',
   },
 
+  demo: {
+    toGame: '앱에서는 이 내용이 게임으로 전송됩니다. 데모에는 전송할 게임이 없습니다.',
+    noPrices: '데모에는 경매장 시세가 없습니다. 앱에서는 캐릭터 서버의 시세를 매시간 받아옵니다.',
+    feedback: '데모에서는 아무것도 전송되지 않습니다. 앱의 의견 보내기를 이용하거나 dev@twinmap.app으로 메일을 보내십시오.',
+    needsApp: '데모에서는 사용할 수 없습니다. 앱과 게임이 있어야 합니다.',
+    getTwinmap: 'Twinmap 받기',
+  },
+
   main: {
     pickFolder: 'World of Warcraft: Forever 설치 위치',
     notGame: '이 폴더에는 World of Warcraft: Forever가 없습니다. _forever_ 폴더가 들어 있는 폴더를 선택하십시오.',

@@ -246,6 +246,51 @@ test('the place of MapUtils goes with Waypoint UI loaded too, but not to an app 
   assert.equal(lastFar(older), undefined);
 });
 
+// Dungeon Maps Navigation's locator at work, its place as Get gives it once sure (DN_AT), its age and how unsure.
+const dungeonNav = (addon) => addon.lua(`DN_RUN = true; DN_AGE, DN_UNSURE = 0.4, 2.5
+  DungeonNavLocator = { IsRunning = function() return DN_RUN end, Get = function() if DN_AT then return DN_AT.x, DN_AT.y, DN_AT.z, 1.2, DN_AGE, 3, DN_UNSURE end end }`);
+
+test('while the locator of Dungeon Maps Navigation runs, its place is told, marked as its own', () => {
+  const addon = world(false, true);
+  dungeonNav(addon);
+  addon.lua('DN_AT = { x = 100.04, y = 20.01, z = -30 }');
+  enter(addon);
+  addon.run(12);
+  assert.deepEqual(lastFar(addon), { x: 100, y: 20, z: -30, r: 2.5, a: 0.4, n: true });
+  assert.equal(untouched(addon), 'true', 'ours stays still');
+
+  // Not yet sure (Get tells nothing): nothing.
+  addon.lua('DN_AT = nil');
+  let after = positions(addon).length;
+  addon.run(3);
+  assert.ok(positions(addon).slice(after).every((p) => !p.inst?.far));
+
+  // Stopped (the world map opened): ours may start, and finds the place itself.
+  addon.lua('DN_RUN = false');
+  addon.run(12);
+  const far = lastFar(addon);
+  assert.ok(far && off(far, addon) < 0.2 && far.n === undefined, `ours: ${JSON.stringify(far)}`);
+});
+
+test('the place of Dungeon Maps Navigation does not go to an app from before the setting', () => {
+  const addon = world(true);
+  dungeonNav(addon);
+  addon.lua('DN_AT = { x = 100, y = 20, z = -30 }');
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+});
+
+test("with the distance hidden on the way in, as since build 71309, and the camera's zoom too, nothing is ever pinned", () => {
+  const addon = world(false, true);
+  addon.lua('GAME.secret = true; GAME.camSecret = "zoom"; PINS = 0; local was = C_SuperTrack.SetSuperTrackedMapPin; C_SuperTrack.SetSuperTrackedMapPin = function(...) PINS = PINS + 1; return was(...) end');
+  enter(addon);
+  addon.run(12);
+  assert.equal(addon.lua('return PINS'), '0');
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(untouched(addon), 'true');
+});
+
 test('a call that fails stops it, with what the player tracked given back', () => {
   const addon = world(false, true);
   enter(addon);

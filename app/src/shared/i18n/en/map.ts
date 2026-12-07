@@ -12,7 +12,7 @@ export default {
     // Tooltip on the name of a group, which turns all its layers off or on. {group}: one of map.layers.groups.
     hideAll: 'Hide all {group}',
     showAll: 'Show all {group}',
-    // The arrow beside Ore and beside Herbs that opens the list of their kinds beside the menu. {layer}: map.layers.names.ore or .herbs.
+    // The arrow beside Ore, Herbs and Fishing that opens the list of their kinds beside the menu. {layer}: map.layers.names.ore, .herbs or .fishing.
     kinds: 'Kinds of {layer}',
     // The first row of that list: hides the kinds that give the character no more skill points, grey in the game. Short.
     hideGrey: 'Hide grey',
@@ -24,6 +24,8 @@ export default {
     notLearned: 'Not learned',
     // In its place before the addon has sent the character's skills.
     skillUnread: 'Skill not read yet',
+    // The first row of the list of Fishing in place of Hide grey: ticks or unticks every pool and fish, to keep only one. Short.
+    allKinds: 'All',
     // The groups: a heading in the menu, over its layers. Short.
     groups: {
       you: 'You',
@@ -58,6 +60,8 @@ export default {
       stable: 'Stable',
       ore: 'Ore',
       herbs: 'Herbs',
+      // Fishing pools and where fish are caught: the secondary skill, as the game names it.
+      fishing: 'Fishing',
       // The names of towns, regions and areas written over the map.
       zones: 'Place names',
       // The shading of hills and valleys.
@@ -187,6 +191,10 @@ export default {
     // Under a flight master's name, when the character has not discovered its flight path yet (as the game says it, ERR_NEWTAXIPATH).
     notLearned: 'Flight path not discovered yet',
     // On the hearthstone drawn beside the inn it is bound at. {inn}: the innkeeper's name.
+    // Over a place where players reported catching fish, then each fish with how many catches (GatherLite's data, from Wowhead).
+    catches: 'Catches reported here',
+    // Under the name of a fishing pool (a school, floating wreckage): it is not always there.
+    poolMay: 'May appear here',
     hearth: 'Hearthstone: {inn}',
     // On one of My pins that the game's arrow is following. {name}: the name the player gave it.
     followed: '{name}, followed in the game',

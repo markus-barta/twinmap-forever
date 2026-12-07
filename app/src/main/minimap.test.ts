@@ -341,6 +341,10 @@ test('the place from the flight masters is the arrow while it is fresh, at its h
   // Missed by too much, or too old, or the player turned it off: the minimap's place, here none.
   for (const more of [{ r: 2 }, { a: 2 }]) expect(startInside(() => 'anywhere', () => [only]).look(at(1300, 2300, more), () => noise, 3000)).toBeNull()
   expect(startInside(() => 'anywhere', () => [only], undefined, () => false).look(at(1300, 2300), () => noise, 3000)).toBeNull()
+  // The place of MapUtils (m) or of Dungeon Maps Navigation (n) is taken by how sure that addon says it is: up to 2 for MapUtils, 4 for
+  // Dungeon Maps Navigation, against 1 for ours.
+  for (const [more, taken] of [[{ m: true, r: 1.8 }, true], [{ m: true, r: 2.5 }, false], [{ n: true, r: 3.5 }, true], [{ n: true, r: 4.5 }, false], [{ r: 1.5 }, false]] as const)
+    expect(near(startInside(() => 'anywhere', () => [only]).look(at(1300, 2300, more), () => noise, 3000), 1300, 2300), JSON.stringify(more)).toBe(taken)
   // From an addon that tells no age: fresh while it changes, not once it stays the same.
   const older = startInside(() => 'anywhere', () => [only])
   expect(near(older.look(at(1300, 2300, { a: undefined }), () => noise, 3000), 1300, 2300)).toBe(true)

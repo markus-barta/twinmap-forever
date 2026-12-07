@@ -317,6 +317,14 @@ export default {
     chooseOnComputer: 'Wählt den Spielordner in Twinmap auf dem Computer.',
   },
 
+  demo: {
+    toGame: 'In der App geht dies an Euer Spiel. In der Demo gibt es kein Spiel, das es erreichen könnte.',
+    noPrices: 'Die Demo hat keine Preise des Auktionshauses. In der App kommen sie jede Stunde, für den Realm Eures Charakters.',
+    feedback: 'In der Demo wird nichts gesendet. Nutzt Feedback in der App oder schreibt an dev@twinmap.app.',
+    needsApp: 'Nicht in der Demo: Dafür braucht es die App und Euer Spiel.',
+    getTwinmap: 'Holt Euch Twinmap',
+  },
+
   main: {
     pickFolder: 'Wo ist World of Warcraft: Forever installiert?',
     notGame: 'World of Warcraft: Forever ist nicht in diesem Ordner. Wählt den, der _forever_ enthält.',

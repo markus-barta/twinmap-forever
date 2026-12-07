@@ -1,0 +1,37 @@
+/* The note of the live demo (demo.ts), at the foot of the page over everything, an open Settings too (a popover is in the
+   top layer, over a modal opened before it): as approved in M31-F2 (design/demo/demo.html). */
+.demo-note {
+  position: fixed;
+  inset: auto; /* a popover is centred by the browser: this one sits at the foot */
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  width: max-content;
+  max-width: min(560px, calc(100% - 24px));
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  padding: 10px 14px 10px 16px;
+  border-radius: 4px;
+  background: var(--float);
+  box-shadow:
+    inset 0 0 0 1px var(--float-edge),
+    0 4px 16px #000c;
+  font: 400 17px/1.35 var(--font);
+  color: var(--text);
+}
+.demo-note a {
+  flex: none;
+  color: var(--gold);
+}
+@media (max-width: 560px) {
+  .demo-note {
+    bottom: 12px;
+    flex-wrap: wrap;
+    width: calc(100% - 24px);
+    font-size: 15px;
+  }
+}

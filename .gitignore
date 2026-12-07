@@ -4,3 +4,6 @@ dist/
 dist-*/
 out/
 .wrangler/
+
+# The live demo, gathered by scripts/demo-site.js before a deploy (M31).
+site/demo/

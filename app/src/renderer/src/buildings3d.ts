@@ -48,7 +48,7 @@ const SMALL = 128
 const STONE = 0x9a8f80
 /** A building's own liquids, by kind (shared/water.ts: water, lava, fel, tar), as terrain3d.ts draws those of the ground: colour, and how much of what is under shows through. */
 const LIQUIDS: Record<number, [number, number]> = { 1: [0x2b5f86, 0.75], 2: [0xff5a14, 0.9], 3: [0x59c832, 0.8], 4: [0x15110e, 0.9] }
-/** Seconds before the list of a continent is asked again, while the app is still making it. */
+/** Seconds before the list of a continent, or a building's file that did not come, is asked again, while the app is still making it. */
 const RETRY = 30
 /** Yards over the floor a building inside the ground is cut at. */
 const CUT = 30
@@ -71,6 +71,7 @@ interface File {
   walked?: Float32Array // of a dungeon's: its triangles one walks on (shared/floors.ts)
   bytes?: number // on the graphics card
   used: number
+  failed?: number // when it did not come, in seconds
 }
 
 // A building on show: how much of it is out of the ground (0 to 1), and whether it is rising or sinking.
@@ -115,6 +116,7 @@ export class Buildings {
   private on = true
   private changed = false
   private from = new THREE.Vector3(Infinity, 0, 0) // where the camera was when the choice was last made
+  private again = Infinity // when a file that did not come is asked again, in seconds
 
   /** over: the plane what stands on the ground is cut by, with the ground (terrain3d.ts: the roof of a dungeon's room); a building inside the ground has its own. */
   constructor(
@@ -204,6 +206,11 @@ export class Buildings {
       }
       return changed
     }
+    // a file that did not come (the app making the map again under the view) is asked again
+    if (performance.now() / 1000 >= this.again) {
+      this.again = Infinity
+      this.from.set(Infinity, 0, 0)
+    }
     // chosen again once the camera has moved a little
     if (this.from.distanceTo(camera) > Math.max(10, reach * 0.01) || perRadian !== this.perRadian) {
       this.from.copy(camera)
@@ -272,7 +279,11 @@ export class Buildings {
 
   // A file wanted: read when it is not, a few at a time; its textures whole if it is one of the fine, also once it is in with small ones.
   private want(id: string, fine: Set<string>): void {
-    const f = this.files.get(id)
+    let f = this.files.get(id)
+    if (f?.state === 'none' && performance.now() / 1000 - f.failed! > RETRY) {
+      this.files.delete(id)
+      f = undefined
+    }
     if (f) {
       f.used = this.frame
       if (f.state === 'in' && !f.fine && fine.has(id)) this.refine(id, f)
@@ -286,11 +297,11 @@ export class Buildings {
     void this.load(id, !!file.fine)
       .then((made) => {
         if (folder !== this.folder || this.files.get(id) !== file) return made?.dispose()
-        if (!made) return void (file.state = 'none')
+        if (!made) return this.fail(file)
         Object.assign(file, made.parts, { state: 'in' })
         this.sizes.set(id, made.parts.bytes!)
       })
-      .catch(() => (file.state = 'none'))
+      .catch(() => this.fail(file))
       .finally(() => {
         this.loading--
         // the ones waiting for it are put in place, and the next one waiting is read: also after a file of the folder
@@ -298,6 +309,13 @@ export class Buildings {
         this.from.set(Infinity, 0, 0)
         this.changed = true
       })
+  }
+
+  // A file that did not come: none for now, asked again after RETRY seconds.
+  private fail(file: File): void {
+    file.state = 'none'
+    file.failed = performance.now() / 1000
+    this.again = Math.min(this.again, file.failed + RETRY + 0.1)
   }
 
   // The arrays of textures of a file in, read again whole, each put in place of the small one.

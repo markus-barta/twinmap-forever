@@ -24,6 +24,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      # The live demo of the site (M31): the same page, built for a browser.
+      - run: npm run build:demo
 
   # Does this push or pull request touch the app? The Mac build waits for a macOS runner, which GitHub does not
   # always have: it runs only when the app or this file changed. A required check that is skipped counts as passed.

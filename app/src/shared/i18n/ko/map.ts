@@ -13,6 +13,7 @@ export default {
     skill: '숙련도 {skill}',
     notLearned: '배우지 않음',
     skillUnread: '숙련도를 아직 읽지 않음',
+    allKinds: '전체',
     groups: {
       // The character, never "당신" or "나".
       you: '캐릭터',
@@ -46,6 +47,7 @@ export default {
       stable: '야수 관리인',
       ore: '광물',
       herbs: '약초',
+      fishing: '낚시',
       zones: '지명',
       relief: '지형',
       levels: '지역 레벨',
@@ -130,6 +132,8 @@ export default {
     graveyard: '무덤',
     corpse: '내 시체',
     notLearned: '아직 발견하지 않은 비행 경로',
+    catches: '여기서 잡은 물고기',
+    poolMay: '여기에 나타날 수 있음',
     hearth: '귀환석: {inn}',
     followed: '{name}, 게임에서 추적 중',
     journey: '{name}, 게임 속 이동 경로',

@@ -138,11 +138,12 @@
   // The log in groups, as the game's log heads them, the zone the character is in first.
   const groups = $derived(questGroups<PlacelessRow>([...lists.here, ...lists.placeless], me?.zone.name))
   // My pins, the saved ones (not the temporary), the nearest first and those of the other continent last.
+  // Without the character (the game closed) they are all there still, as they were saved.
   // A click takes the map to one, where its label renames it.
   const keptPins = keptByApp('pins', savedFrom)
   const myPins = $derived.by((): NowRow[] => {
-    if (!me) return []
     const rows = keptPins.value.flatMap((p, i): NowRow[] => (p.temp ? [] : [{ key: `pin ${i} ${p.name}`, name: p.name, kind: '', tone: 'service', continent: p.continent, at: p.at }]))
+    if (!me) return rows
     const far = (row: NowRow): number => (row.continent === me.continent ? wayOf(me.at, row.at).yards : Infinity)
     return rows.sort((a, b) => far(a) - far(b))
   })
@@ -227,8 +228,9 @@
 {#snippet place(row: NowRow)}
   <!-- A place on the other continent has no distance to walk: the row still takes the map there. -->
   <!-- The yards are those on foot where a way is known; the arrow points at the place itself. -->
-  {@const way = row.continent === me!.continent ? { ...wayOf(me!.at, row.at), ...(walked.yards(row.at) === undefined ? {} : { yards: walked.yards(row.at)! }) } : null}
-  {@const said = [dropSaid(row), way ? '' : t('app.now.otherContinent')].filter(Boolean).join('\n')}
+  <!-- Without the character (only My pins then) there is neither distance nor arrow. -->
+  {@const way = me && row.continent === me.continent ? { ...wayOf(me.at, row.at), ...(walked.yards(row.at) === undefined ? {} : { yards: walked.yards(row.at)! }) } : null}
+  {@const said = [dropSaid(row), way || !me ? '' : t('app.now.otherContinent')].filter(Boolean).join('\n')}
   <button class="row" title={said || undefined} aria-current={row.key === chosen} onclick={() => pick(row)} onpointerenter={() => (over = row)} onpointerleave={() => (over = null)} onfocus={() => (over = row)} onblur={() => (over = null)}>
     {@render named(row)}
     <span class="t-{row.tone}">{row.kind}</span>

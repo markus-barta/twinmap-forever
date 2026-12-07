@@ -8,6 +8,7 @@ import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
+import { POOL_GROUPS, POOLS } from '../shared/fishing'
 import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
@@ -175,8 +176,8 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
     `## X-Item-60-S: ${b64({ [ITEM.name]: 'Copper Shortsword' })}`,
     `## X-Item-60-${ITEM.vendors}: ${b64([105])}`,
   ]))!
-  // A vendor or a trainer carries its number for its panel, and a vendor what it sells.
-  expect(fixedPins(db)).toEqual([
+  // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing has its own test.
+  expect(fixedPins(db).filter((p) => !p.layers.includes('fishing'))).toEqual([
     // Miller Odo sells (flags 4) in the two zones he stands in; the place inside an instance is left out.
     { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
     { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
@@ -185,6 +186,27 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
     { area: 12, x: 31, y: 32, name: 'Copper Vein', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 40, x: 70, y: 70, name: 'Peacebloom', layers: ['herbs'], kind: 'Peacebloom', need: 1 },
   ])
+})
+
+test('fishing pools and catches are pinned from GatherLite, named by QuestieDB where it has them', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Object-${POOL_GROUPS.oily.objects[0]}-S: ${b64({ [OBJECT.name]: 'Banc de Bouche-noire huileux' })}`,
+    `## X-Item-6358-S: ${b64({ [ITEM.name]: 'Bouche-noire huileux' })}`,
+  ]))!
+  const pins = fixedPins(db).filter((p) => p.layers.includes('fishing')), pools = pins.filter((p) => p.kind), catches = pins.filter((p) => p.caught)
+  expect(pools.length).toBe(POOLS.length)
+  expect(pools.find((p) => p.kind === 'oily')!.name).toBe('Banc de Bouche-noire huileux')
+  // QuestieDB without the object: the English name.
+  expect(pools.find((p) => p.kind === 'wreckage')!.name).toBe('Floating Wreckage')
+  // Every catch is on a pin, its fish named as QuestieDB has it, else in English.
+  expect(catches.reduce((n, p) => n + p.caught!.reduce((m, [, , count]) => m + count, 0), 0)).toBe(8324)
+  const oily = catches.find((p) => p.caught!.some(([item]) => item === 6358))!
+  expect(oily.caught!.find(([item]) => item === 6358)![1]).toBe('Bouche-noire huileux')
+  expect(catches.flatMap((p) => p.caught!).find(([item]) => item === 6291)![1]).toBe('Raw Brilliant Smallfish')
+  // The pools of a place: wreckage, debris and chests first, so that a school is drawn over them.
+  const first = (group: string): number => pools.findIndex((p) => p.kind === group)
+  expect(first('wreckage')).toBeLessThan(first('oily'))
 })
 
 test('with the game in another language, ore and herbs are still told by their English names and shown by the translated ones', () => {

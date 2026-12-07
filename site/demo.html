@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twinmap: live demo</title>
+    <meta name="theme-color" content="#15110e" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <style>
+      /* The live demo (M31): the site's top row over the app's own page, which fills the rest; Blizzard's notices and
+         the credits at the foot. As approved in M31-F2 (design/demo/demo.html). */
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .top {
+        flex: none;
+        gap: 18px;
+      }
+      .live {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 10px;
+        border-radius: 3px;
+        background: #000a;
+        box-shadow: inset 0 0 0 1px var(--bronze-600);
+        font: 600 15px/1.6 Barlow Semi Condensed, sans-serif;
+        letter-spacing: 0.08em;
+        color: var(--gold);
+      }
+      .live i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e0402c;
+      }
+      .what {
+        color: var(--text-dim);
+        font-size: 17px;
+      }
+      .top .btn {
+        min-height: 36px;
+        margin-left: auto;
+        padding: 3px 16px;
+        font-size: 17px;
+      }
+      .close {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        color: var(--text-dim);
+        font-size: 22px;
+        text-decoration: none;
+      }
+      .app {
+        flex: 1;
+        min-height: 0;
+        background: #000;
+      }
+      .app iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .marks {
+        flex: none;
+        margin: 0;
+        padding: 5px var(--side) 6px;
+        background: var(--stone-950);
+        box-shadow: 0 -1px 0 var(--bronze-700);
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--text-dim);
+      }
+      .marks a {
+        color: inherit;
+      }
+      @media (max-width: 560px) {
+        .top {
+          gap: 10px;
+          padding: 0 12px;
+        }
+        .brand span,
+        .what {
+          display: none;
+        }
+        .marks {
+          font-size: 12px;
+          padding: 4px 12px 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="index.html" aria-label="Twinmap, back to the site">
+        <img src="assets/mark.svg" width="34" height="34" alt="" />
+        <span>TWINMAP</span>
+      </a>
+      <span class="live"><i aria-hidden="true"></i>LIVE DEMO</span>
+      <span class="what">A recorded game session, replayed in Twinmap. Click anything.</span>
+      <a class="btn" href="index.html#get">Get Twinmap</a>
+      <a class="close" href="index.html" aria-label="Close the demo">✕</a>
+    </header>
+
+    <main class="app">
+      <iframe src="demo/" title="Twinmap: live demo" allow="fullscreen"></iframe>
+    </main>
+
+    <p class="marks">Map, 3D models and icons © Blizzard Entertainment, Inc. World of Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries. Twinmap is a fan project, not affiliated with or endorsed by Blizzard. Hand-painted map art of the lands between zones by Santiago Reyes (<a href="https://sreyesmaps.com">sreyesmaps.com</a>), through OpenMap. Quest, NPC and item data from QuestieDB, by the Questie team (<a href="https://github.com/Questie">github.com/Questie</a>).</p>
+  </body>
+</html>

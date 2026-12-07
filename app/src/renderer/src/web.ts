@@ -1,6 +1,7 @@
-// The same page in two places. In the app's own window the preload script has put window.twinmap
+// The same page in three places. In the app's own window the preload script has put window.twinmap
 // there. In the browser of a phone on the home network nothing has: this file puts one there
 // that hears the app on /events and asks it things on /call/<name> (main/lan.ts answers both).
+// In the live demo of the site (M31) demo.ts puts one there that plays a recorded session.
 import type { LinkSnapshot } from '../../shared/link'
 import type { Look } from '../../shared/themes'
 import { feedbackLink } from '../../shared/feedback'
@@ -10,12 +11,20 @@ import { t } from '../../shared/i18n'
 /** The page runs in the app's own window, not in a browser on the home network. */
 export const inApp = 'twinmap' in window
 
-/** Where the map's files are asked for. */
-export const TILES = inApp ? 'twinmap://tiles' : '/tiles'
+/** The page is the live demo of the site (built with npm run build:demo): no app and no game behind it. */
+export const demo = import.meta.env.MODE === 'demo'
 
-if (!inApp) {
-  // No buttons of a window over the top row here: the page may use its whole width.
-  document.documentElement.classList.add('web')
+/** The language, the look and the map's choices are set on this page: in the app's own window and in the demo, not on a phone. */
+export const chooses = inApp || demo
+
+/** Where the map's files are asked for. The demo's lie beside its page, wherever the site puts it. */
+export const TILES = inApp ? 'twinmap://tiles' : demo ? new URL('tiles', document.baseURI).href : '/tiles'
+
+// No buttons of a window over the top row in a browser: the page may use its whole width.
+if (!inApp) document.documentElement.classList.add('web')
+
+if (demo) await import('./demo')
+else if (!inApp) {
   // The code that let this browser in is kept by it now: off the address bar, and out of what gets shared or saved.
   if (location.search) history.replaceState(null, '', location.pathname + location.hash)
   const events = new EventSource('/events')

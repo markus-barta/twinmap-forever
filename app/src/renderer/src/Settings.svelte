@@ -10,7 +10,7 @@
   import Logo from './Logo.svelte'
   import type { GlyphName } from './marks'
   import qrcode from 'qrcode-generator'
-  import { inApp } from './web'
+  import { chooses, inApp } from './web'
   import { ZOOMS } from '../../shared/window'
   import { frame, layout, setMapRight } from './frame.svelte'
   import { arrow, setArrow } from './arrow.svelte'
@@ -54,7 +54,7 @@
   // Appearance in two tabs (M29-F4): the map's choices, and the themes of the whole app; the tab chosen is kept for the
   // session. A phone has the map's alone: the theme is chosen on the computer.
   type Look = 'map' | 'themes'
-  let look = $state<Look>(inApp && sessionStorage.getItem('appearance') === 'themes' ? 'themes' : 'map')
+  let look = $state<Look>(chooses && sessionStorage.getItem('appearance') === 'themes' ? 'themes' : 'map')
   const lookAt = (to: Look): void => {
     look = to
     sessionStorage.setItem('appearance', to)
@@ -141,8 +141,8 @@
     <h2 class="title">{t(CATS.find((c) => c.key === cat)!.name)}</h2>
     <!-- No cards: one column of rows, a label and its control, the notes small under their row. -->
     {#if cat === 'general'}
-      <!-- The language is the computer's: a phone's page follows it. A pick is spoken at once, the page loads again in it. -->
-      {#if inApp}
+      <!-- The language is the computer's: a phone's page follows it (the demo's is its own). A pick is spoken at once, the page loads again in it. -->
+      {#if chooses}
         <div class="setting">
           <label class="choice">{t('language.label')} <select class="field" value={langNow()} onchange={(e) => void window.twinmap.setLang(e.currentTarget.value)}>{#each setup.langs ?? [] as lang (lang.code)}<option value={lang.code} disabled={!lang.ready}>{lang.ready ? lang.name : lang.soon}</option>{/each}</select></label>
           <p class="hint">{t('language.hint')}</p>
@@ -159,7 +159,7 @@
         <label class="choice"><input type="checkbox" class="check" checked={setup.onTop} onchange={(e) => window.twinmap.setOnTop(e.currentTarget.checked)} />{t('settings.window.onTop')}</label>
       {/if}
     {:else if cat === 'appearance'}
-      {#if inApp}
+      {#if chooses}
         <div class="tabs" role="tablist" aria-label={t('settings.categories.appearance')}>
           <button role="tab" aria-selected={look === 'map'} class:on={look === 'map'} onclick={() => lookAt('map')}>{t('settings.appearanceTabs.map')}</button>
           <button role="tab" aria-selected={look === 'themes'} class:on={look === 'themes'} onclick={() => lookAt('themes')}>{t('settings.appearanceTabs.themes')}</button>

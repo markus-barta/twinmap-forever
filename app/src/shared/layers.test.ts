@@ -39,3 +39,12 @@ test('choices that still differ are left as they are, the same object', () => {
   expect(gatherSettled(c, 'Mage', { ore: 0, herbs: 0 })).toBe(c)
   expect(gatherSettled(c, 'Mage', { ore: undefined, herbs: undefined })).toBe(c)
 })
+
+test('fishing follows the skill as ore and herbs do, for players whose choices were saved before it', () => {
+  const saved = gatherFrom(JSON.stringify({ Miner: { herbs: false } }), layersFrom(null))
+  expect(gatherShown(saved, 'Miner', 'fishing', 75)).toBe(true)
+  expect(gatherShown(saved, 'Mage', 'fishing', 0)).toBe(false)
+  const off = gatherChosen(saved, 'Miner', 'fishing', 75, false)
+  expect(gatherShown(off, 'Miner', 'fishing', 75)).toBe(false)
+  expect(gatherSettled(off, 'Miner', { fishing: 0 })).toEqual({ Miner: { herbs: false } })
+})

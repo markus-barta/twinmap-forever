@@ -164,8 +164,8 @@ export default {
   // Worded as settings.far in en/settings.ts. 비행 조련사 as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); 층 as map.corner.levels.
   far: {
     title: '던전 및 공격대',
-    on: '비행 조련사를 이용한 정확한 위치',
-    what: 'Twinmap은 비행 조련사와의 거리로 현재 위치를 찾습니다. 오차는 1~2미터이며, 서 있는 층까지 알 수 있습니다. 작동하는 동안 추적 중인 퀘스트를 가리키는 게임의 화살표는 숨겨지며, 밖으로 나가면 다시 나타납니다. 끄면 미니맵만으로 위치를 찾습니다.',
+    on: '던전 및 공격대의 정확한 위치',
+    what: 'Twinmap은 게임이 화면에서 비행 조련사를 가리키는 방향으로 현재 위치를 찾거나, MapUtils 또는 Dungeon Maps Navigation을 사용 중이면 그 위치를 가져옵니다. 오차는 1~2미터이며, 서 있는 층까지 알 수 있습니다. Twinmap이 위치를 찾는 동안 추적 중인 퀘스트를 가리키는 게임의 화살표는 숨겨지며, 밖으로 나가면 다시 나타납니다. 끄면 미니맵만으로 위치를 찾습니다.',
   },
 
   version: {

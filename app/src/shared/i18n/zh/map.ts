@@ -12,6 +12,7 @@ export default {
     skill: '技能 {skill}',
     notLearned: '未学会',
     skillUnread: '尚未读取技能',
+    allKinds: '全部',
     groups: {
       // The character (glossary), never 你: "隐藏全部你" would not read.
       you: '角色',
@@ -45,6 +46,7 @@ export default {
       stable: '兽栏管理员',
       ore: '矿脉',
       herbs: '草药',
+      fishing: '钓鱼',
       zones: '地名',
       relief: '地形',
       levels: '地区等级',
@@ -129,6 +131,8 @@ export default {
     graveyard: '墓地',
     corpse: '你的尸体',
     notLearned: '尚未发现的飞行路线',
+    catches: '有人在此钓到',
+    poolMay: '可能在此出现',
     hearth: '炉石：{inn}',
     followed: '{name}，正在游戏中追踪',
     journey: '{name}，游戏中的行程',

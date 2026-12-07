@@ -168,8 +168,8 @@ export default {
   // Worded as settings.far in en/settings.ts. Flugmeister as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); Etage as map.corner.levels.
   far: {
     title: 'In Dungeons und Schlachtzügen',
-    on: 'Genaue Position über die Flugmeister',
-    what: 'Twinmap bestimmt aus Eurer Entfernung zu den Flugmeistern, wo Ihr seid: auf ein, zwei Meter genau, samt der Etage, auf der Ihr steht. Solange das läuft, ist der Pfeil des Spiels zur verfolgten Quest ausgeblendet; er kehrt zurück, wenn Ihr hinausgeht. Aus: Die Position kommt allein von der Minikarte.',
+    on: 'Genaue Position in Dungeons und Schlachtzügen',
+    what: 'Twinmap bestimmt, wo Ihr seid, daraus, wohin das Spiel auf Eurem Bildschirm zu den Flugmeistern zeigt, oder übernimmt es von MapUtils oder Dungeon Maps Navigation, wenn Ihr sie nutzt: auf ein, zwei Meter genau, samt der Etage, auf der Ihr steht. Solange Twinmap danach sucht, ist der Pfeil des Spiels zur verfolgten Quest ausgeblendet; er kehrt zurück, wenn Ihr hinausgeht. Aus: Die Position kommt allein von der Minikarte.',
   },
 
   version: {

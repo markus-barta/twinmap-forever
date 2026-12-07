@@ -157,6 +157,12 @@ const IN_ROOM = 3 // yards from a room within which a place is still in it
 // yards off; by more, 15 to 18. Those places were at most a second old (the addon told none older); the arrow takes one
 // a moment longer, for the strip to bring it.
 const FAR_MISS = 1 // yards the distances may miss the place by
+// Since Forever's build 71309 the place comes from the locator of MapUtils (m) or of Dungeon Maps Navigation (n), each
+// telling how sure it is in its own way: MapUtils at least 0.2, plus 1.5 times what its camera misses the pins by on the
+// screen in pixels, plus a yard a second since its last solution (it holds a place for sure below 0.8 pixels: 1.2);
+// Dungeon Maps Navigation in yards, a place sure below 4. ponytail: their own measures until the samples (M2-F26) give ours.
+const MAPUTILS_MISS = 2
+const DUNGEON_NAV_MISS = 4
 const FAR_AGE = 1.5 // seconds since it was found, counted on from when it came
 
 /** A room from which the game leaves others out of the minimap (room-left.ts): its number on the picture, the box it lies in (pixels of the picture), the numbers of the rooms it is drawn with, and its own picture at each width tried. */
@@ -316,7 +322,8 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
   let farCame: { key: string; at: number } | null = null, byFar: Inside | null = null, turnedAt: { u: number; v: number; facing?: number } | null = null
   const fromFar = (pos: Position | undefined, now: number): { u: number; v: number; z: number } | null => {
     const f = pos?.inst?.far
-    if (!f || !far() || ![f.x, f.y, f.z, f.r].every(Number.isFinite) || f.r > FAR_MISS) return (farCame = null), null
+    const most = f?.m ? MAPUTILS_MISS : f?.n ? DUNGEON_NAV_MISS : FAR_MISS
+    if (!f || !far() || ![f.x, f.y, f.z, f.r].every(Number.isFinite) || f.r > most) return (farCame = null), null
     const key = `${f.x} ${f.y} ${f.z} ${f.r} ${f.a}`
     if (farCame?.key !== key) farCame = { key, at: now }
     // An older addon tells no age: its place is fresh only while it changes.

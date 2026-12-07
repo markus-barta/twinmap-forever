@@ -22,6 +22,8 @@ An interactive map of World of Warcraft: Forever for your second screen.</p>
 
 <p align="center">You need both. Free, with no account, no ads and no Overwolf.</p>
 
+<p align="center">Try it first in your browser: <a href="https://twinmap.app/demo.html">the live demo</a>, nothing to install.</p>
+
 <p align="center">
   <a href="https://github.com/catubba/twinmap-forever/releases/latest"><img src="https://img.shields.io/github/v/release/catubba/twinmap-forever?label=version" alt="Latest version"></a>
   <a href="https://github.com/catubba/twinmap-forever/releases"><img src="https://img.shields.io/github/downloads/catubba/twinmap-forever/total" alt="Downloads"></a>
@@ -114,7 +116,7 @@ Bags, bank, gear and statistics of every character you play, with a picture of e
 
 - **Your own layout.** The tabs at the top are workspaces of panels. With Edit layout, put the map, Now, your bags or the auction house side by side, stack them or group them as tabs, and make workspaces of your own.
 - **Web panel.** Keep a page beside the map in a panel of its own: an address on the web, or an HTML page or a PDF on your PC, such as your guild's notes. Pages open in tabs and come back the next time, and the star keeps them in Pages. The label of a quest, an NPC, an object or an item opens its page on Wowhead there.
-- **Your look.** The 2D map as the game's minimap or as its own World map, your arrow in any colour and size, the quest pins with Twinmap's icons, the game's or Questie's, and objectives as icons or as areas.
+- **Your look.** Three themes for the whole app (Twinmap, Slate and Dusk), with an accent colour of your choice and a compact density; the 2D map as the game's minimap or as its own World map, your arrow in any colour and size, the quest pins with Twinmap's icons, the game's or Questie's, and objectives as icons or as areas.
 - **Shopping list.** Add a recipe or an item, and Twinmap says what is missing, where to get it and what it all costs, and shows the vendors on the map or puts them on your route.
 - **In your language.** English, Français, Deutsch, Español (España), Español (Latinoamérica), Русский, 한국어 and 简体中文, the app and the addon, with the names of your game in its own language.
 - **Auction House.** The prices of your character's auction house every hour, with Blackwater beside it and the other faction's on asking: what your bags, bank and gear are worth, how a price moved over up to 30 days, deals under the usual or the vendor price, what each recipe costs and leaves, the price to sell your items at, and your own auctions, with an alert when one is undercut or a price crosses your line.
@@ -122,7 +124,7 @@ Bags, bank, gear and statistics of every character you play, with a picture of e
 - **Your guide.** The guide you follow in Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro or Forever Pathfinder, step by step in the Guide panel, with the step you are on and the next ones numbered on the map. The buttons of the guide (Back, Skip, Next, Done) work from Twinmap. Where TomTom's arrow or the game's map pin points shows on the map too.
 - **Zone levels and exploration.** Every zone tinted by its levels against your character's, in the game's colours, and what your character has not explored shaded blue.
 - **Zephras Isle.** The island of Forever is on the map, in 2D and in 3D, with its quests, trainers, vendors and zeppelins.
-- **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore and herbs, each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill.
+- **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore, herbs and fishing, each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill. Fishing shows where pools may appear and where each fish is caught.
 - **Caves and mines.** Zoom in on a zone and their galleries show through the ground, before you go in.
 - **When you die.** The map marks your corpse, the graveyard and the way back on foot, or the door of the dungeon you died in.
 - **The way there.** Mark a point or build a route on Twinmap, and it appears in the game. Twinmap plans the way to it, on foot along the roads, by flight, ship, zeppelin, tram and hearthstone, and draws it on its map and in the game, with the arrow at the next turn.
@@ -144,7 +146,7 @@ Twinmap never touches the game's memory and never plays for you.
 
 - **From the game to the app.** The addon draws a line one pixel tall at the edge of the game window and writes your position, your zone, your quests and what your character carries, wears and knows in the colors of its pixels. The app reads that line from the screen.
 - **The map.** The app builds the map from the files of your own game, so it always matches your version of the game. No map is downloaded.
-- **Inside dungeons.** The game does not tell addons where you are in a dungeon, so the app reads your place from the game's minimap on the screen. Keep the minimap visible, not rotating and zoomed all the way out.
+- **Inside dungeons.** The game does not tell addons where you are in a dungeon. Twinmap finds your place from where the game points on your screen, or takes it from MapUtils or Dungeon Maps Navigation, and reads the game's minimap on the screen too. Keep the minimap visible, not rotating and zoomed all the way out.
 - **The picture of your character.** When you open the character window, the app reads the picture of your character from the screen, as it does the minimap.
 - **From the app to the game.** Points and routes go back through a few small files next to the addon, which the game reads by itself.
 - **Your group.** The game tells the addon where your companions are. From far away it tells it only every few seconds, so in a group each Twinmap addon also tells the others where its own character is, through the game. Inside a dungeon the game tells nothing at all: there each Twinmap tells the group the place it reads from its own minimap.
@@ -159,6 +161,7 @@ None of these is needed. When one is installed, Twinmap shows more.
 - [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever): the journey on the map is the one it plans and guides in the game, on the floor the game guides you on. Without it, Twinmap plans the same journeys by itself, on the walking grid Shortest Path made.
 - Guide addons (Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro, Forever Pathfinder): the Guide panel shows the guide you have open in one of them, and the map its steps. Without one, there is no Guide panel. Guidelime shows its whole guide only after `/lime debug true` in the game.
 - TomTom: the map shows where its arrow points, also when no guide is open.
+- MapUtils or Dungeon Maps Navigation: inside dungeons and raids Twinmap takes your place from them. Without either, it finds it itself.
 
 ![The map draws back from Lakeshire until the whole journey to Ironforge shows, by gryphon and by tram](https://twinmap.app/media/journey.gif)
 </details>

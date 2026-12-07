@@ -451,6 +451,20 @@ export default {
     chooseOnComputer: 'Choose the game folder in Twinmap on the computer.',
   },
 
+  // Notes of the live demo on the site (renderer/src/demo.ts), at the foot of the page, one at a time. Approved word for
+  // word in M31-F2 (design/demo/texts.md). getTwinmap: the link after a note, to the site's page with the downloads.
+  demo: {
+    // When the page would send something to the game: a pin, a route, a step of a guide.
+    toGame: 'In the app this goes to your game. In the demo there is no game to reach.',
+    // When the Auction House would ask for prices.
+    noPrices: "The demo has no auction house prices. In the app they come every hour, for your character's realm.",
+    // When Feedback would send. "Feedback" is the name of the button at the top (top.feedback).
+    feedback: 'In the demo nothing is sent. Use Feedback in the app, or write to dev@twinmap.app.',
+    // Anything else that needs the app on a computer or the game (the game folder, the map on the home network).
+    needsApp: 'Not in the demo: this needs the app and your game.',
+    getTwinmap: 'Get Twinmap',
+  },
+
   // Messages of the app on the computer (main process), shown in its window or on the phone.
   main: {
     // The title of the window that picks a folder.

@@ -2,13 +2,14 @@
 // kept by this window as the arrow is (arrow.svelte.ts), so a phone chooses its own. They start on in the app with a
 // graphics card, whichever it is, and off where the view is drawn by the processor and on a phone or tablet: the 3D view
 // of before. Measured in M23-F5: a phone's card reads no DXT, and with the buildings on the view falls to 12-25 frames a
-// second with next to none of them shown; trees and objects alone halve its frames when the view moves.
+// second with next to none of them shown; trees and objects alone halve its frames when the view moves. The live demo of
+// the site (M31) shows what the app shows: all of them on, trees few, dungeons in 3D too, wherever there is a card.
 import type { Density } from '../../shared/props'
-import { inApp } from './web'
+import { demo, inApp } from './web'
 
 // The test of terrain3d.ts: the browser refuses a context that needs the graphics card.
 const software = (): boolean => !document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-const starts = (): boolean => inApp && !software()
+const starts = (): boolean => (inApp || demo) && !software()
 
 const DENSITY_NAMES: readonly Density[] = ['few', 'some', 'many']
 export { DENSITY_NAMES }
@@ -25,8 +26,8 @@ export const graphics = $state({
   objects: on('objects', starts),
   /** The ground's own textures up close (M23-F8). */
   ground: on('ground', starts),
-  /** Dungeons and raids in the 3D view (M23-F23): "3D Dungeon (Experimental)", off until the player turns it on. */
-  dungeons: on('dungeons', () => false),
+  /** Dungeons and raids in the 3D view (M23-F23): "3D Dungeon (Experimental)", off until the player turns it on; on in the demo. */
+  dungeons: on('dungeons', () => demo && !software()),
   /** The light of the game's hour of the day (M23-F10): colours only, nothing to load, on everywhere. */
   daynight: on('daynight', () => true),
 })
