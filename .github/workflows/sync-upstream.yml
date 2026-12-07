@@ -131,12 +131,13 @@ jobs:
 
           The head of this pull request is their main itself and follows their later pushes. If it moved, the merge above refuses: review the new head the same way and merge with its commit. Do not merge with squash or rebase.
 
-          GitHub starts no CI jobs for a pull request opened by GitHub Actions (a run may show as failed with no jobs). CI runs on main after the merge.
+          GitHub starts no CI jobs by itself for a pull request opened by GitHub Actions (a run may show as failed with no jobs). CI runs on main after the merge.
           EOF
           }
-          # An open one of ours whose text lacks the merge is completed, for the commit of theirs it has now.
+          # An open one of ours whose text lacks the merge line is completed, for the commit of theirs it has now. Only a
+          # whole line counts: every path listed starts with .github/, so none can look like it.
           open=$(gh api "$pulls?state=open&base=$into&head=$head" --jq 'first | select(.) |
-            "\(.number) \(.user.login == "github-actions[bot]" and ((.body // "") | contains("--match-head-commit") | not))"')
+            "\(.number) \(.user.login == "github-actions[bot]" and ((.body // "") | test("(?m)^gh pr merge [0-9]+ -R ") | not))"')
           if [ -n "$open" ]; then
             number=${open% *}
             if [ "${open#* }" = true ]; then
