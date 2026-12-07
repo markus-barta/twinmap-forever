@@ -295,10 +295,6 @@
             <dd>{#if setup.questie}{t('settings.found.installed')}{:else}<button class="btn" onclick={() => window.twinmap.openCurseForge('questie')}>{t('settings.found.get')}</button>{/if}</dd>
           </div>
           <div>
-            <dt><i class:off={!setup.shortestPath}></i>Shortest Path <small>{t('settings.found.optional')}</small></dt>
-            <dd>{#if setup.shortestPath}{t('settings.found.installed')}{:else}<button class="btn" onclick={() => window.twinmap.openCurseForge('shortestPath')}>{t('settings.found.get')}</button>{/if}</dd>
-          </div>
-          <div>
             <dt><i class:off={tiles?.state !== 'ready'} class:bad={tiles?.state === 'failed'}></i>{t('settings.found.map')}</dt>
             <dd>{map}</dd>
           </div>

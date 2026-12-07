@@ -267,8 +267,6 @@ export default {
       intro: '这些插件都不是必需的。安装后，Twinmap会显示更多内容。',
       questie: 'QuestieDB：已安装。地图会显示提供服务的NPC、矿脉、草药和任务日志中的任务。如果同时运行Questie，地图会显示与Questie相同的任务，包括可接任务。',
       noQuestie: 'QuestieDB：未安装。通过CurseForge应用安装Twinmap Forever时会一并安装。没有它，地图上不会显示NPC、服务和任务。',
-      shortestPath: 'Shortest Path：已安装。地图会显示它的行程，前往你发送到游戏的地点时会沿道路行进。',
-      noShortestPath: 'Shortest Path：未安装。安装后，地图会显示它规划的行程，前往你发送到游戏的地点时会沿道路行进。',
     },
     play: {
       title: '启动游戏',

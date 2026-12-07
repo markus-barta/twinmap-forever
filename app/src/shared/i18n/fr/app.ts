@@ -263,8 +263,6 @@ export default {
       intro: 'Aucun n’est nécessaire. Quand l’un d’eux est installé, Twinmap en montre plus.',
       questie: 'QuestieDB : installé. La carte montre les PNJ qui proposent un service, les gisements, les herbes et les quêtes de votre journal. Si Questie est aussi lancé, elle montre les mêmes quêtes que Questie, y compris celles à prendre.',
       noQuestie: 'QuestieDB : non installé. Il est fourni avec Twinmap Forever par l’application CurseForge. Sans lui, la carte n’a ni PNJ, ni services, ni quêtes.',
-      shortestPath: 'Shortest Path : installé. La carte montrera son trajet, et les destinations que vous envoyez au jeu seront rejointes par les routes.',
-      noShortestPath: 'Shortest Path : non installé. Avec lui, la carte montre le trajet qu’il prévoit, et les destinations que vous envoyez au jeu sont rejointes par les routes.',
     },
     play: {
       title: 'Lancer le jeu',

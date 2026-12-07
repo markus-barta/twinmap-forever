@@ -271,8 +271,6 @@ export default {
       intro: '모두 필수는 아닙니다. 설치되어 있으면 Twinmap이 더 많은 정보를 보여 줍니다.',
       questie: 'QuestieDB: 설치됨. 지도에 서비스를 제공하는 NPC, 광물, 약초, 퀘스트 목록의 퀘스트가 표시됩니다. Questie도 실행 중이면 Questie에 표시되는 퀘스트가 받을 수 있는 퀘스트까지 그대로 표시됩니다.',
       noQuestie: 'QuestieDB: 설치되지 않음. CurseForge 앱에서 Twinmap Forever와 함께 설치됩니다. 없으면 지도에 NPC, 편의 시설, 퀘스트가 표시되지 않습니다.',
-      shortestPath: 'Shortest Path: 설치됨. 지도에 이동 경로가 표시되고, 게임으로 보낸 지점까지 도로를 따라 안내됩니다.',
-      noShortestPath: 'Shortest Path: 설치되지 않음. 설치하면 지도에 계획한 이동 경로가 표시되고, 게임으로 보낸 지점까지 도로를 따라 안내됩니다.',
     },
     play: {
       title: '게임 시작',

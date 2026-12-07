@@ -149,8 +149,6 @@ export default {
     inFolder: '폴더에서 찾은 항목',
     addon: 'Twinmap Forever 애드온',
     questie: 'NPC, 편의 시설, 퀘스트',
-    // GS OPTIONAL.
-    optional: '선택 사항',
     installed: '설치됨',
     get: 'CurseForge에서 받기',
     map: '지도',

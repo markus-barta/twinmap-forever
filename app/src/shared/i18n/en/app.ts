@@ -380,8 +380,6 @@ export default {
       intro: 'None of these is needed. When one is installed, Twinmap shows more.',
       questie: 'QuestieDB: installed. The map shows who offers a service, ore, herbs and the quests of your log. With Questie running too, it shows the same quests Questie shows, the ones to take as well.',
       noQuestie: 'QuestieDB: not installed. It comes with Twinmap Forever from the CurseForge app. Without it the map has no NPCs, no services and no quests.',
-      shortestPath: 'Shortest Path: installed. The map will show its journey, and what you send to the game is reached along the roads.',
-      noShortestPath: 'Shortest Path: not installed. With it, the map shows the journey it plans, and what you send to the game is reached along the roads.',
     },
     play: {
       title: 'Start the game',

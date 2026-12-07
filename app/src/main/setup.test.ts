@@ -150,12 +150,10 @@ test('the time left is said once there is something to tell it from, in round nu
 test('an optional addon that is missing gets a button to its own page, and no other page can be asked for', () => {
   const setup = { gameFolder: 'D:\WoW', addon: '0.1.0', questie: true, shortestPath: false, done: false, version: '0.1.0', onTop: false, participate: false }
   const extras = (s: typeof setup): unknown => setupPages(s, { state: 'looking' }, null).find((p) => p.id === 'extras')!.get
-  expect(extras(setup)).toEqual(['shortestPath'])
-  expect(extras({ ...setup, questie: false })).toEqual(['questie', 'shortestPath'])
-  expect(extras({ ...setup, shortestPath: true })).toEqual([])
+  expect(extras(setup)).toEqual([])
+  expect(extras({ ...setup, questie: false })).toEqual(['questie'])
   expect(pageOf('questie')).toBe('https://www.curseforge.com/wow/addons/questiedb')
-  expect(pageOf('shortestPath')).toBe('https://www.curseforge.com/wow/addons/shortest-path-forever')
-  for (const other of [undefined, 'toString', 'https://example.com', 7]) expect(pageOf(other)).toBe('https://www.curseforge.com/wow/addons/twinmap-forever')
+  for (const other of [undefined, 'shortestPath', 'toString', 'https://example.com', 7]) expect(pageOf(other)).toBe('https://www.curseforge.com/wow/addons/twinmap-forever')
 })
 
 test('the language is asked once after the update, only to a player whose game speaks one the app speaks now', () => {

@@ -65,7 +65,6 @@ const CURSEFORGE = 'https://www.curseforge.com/wow/addons/twinmap-forever'
 /** The optional addons the app points to, each with its name and its page on CurseForge. */
 export const OPTIONAL = {
   questie: { name: 'QuestieDB', page: 'https://www.curseforge.com/wow/addons/questiedb' },
-  shortestPath: { name: 'Shortest Path', page: 'https://www.curseforge.com/wow/addons/shortest-path-forever' },
 } as const
 export type Optional = keyof typeof OPTIONAL
 
@@ -140,9 +139,8 @@ export function setupPages(setup: SetupStatus, tiles: TilesStatus | null, link: 
     state: 'done',
     lines: [
       setup.questie ? t('app.firstRun.extras.questie') : t('app.firstRun.extras.noQuestie'),
-      setup.shortestPath ? t('app.firstRun.extras.shortestPath') : t('app.firstRun.extras.noShortestPath'),
     ],
-    get: (['questie', 'shortestPath'] as const).filter((addon) => !setup[addon]),
+    get: (['questie'] as const).filter((addon) => !setup[addon]),
   }
 
   const live = link?.kind === 'connected' || link?.kind === 'combat'

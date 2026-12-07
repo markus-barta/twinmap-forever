@@ -148,7 +148,6 @@ export default {
     inFolder: 'Trouvé dans ce dossier',
     addon: 'Addon Twinmap Forever',
     questie: 'PNJ, services et quêtes',
-    optional: 'facultatif',
     installed: 'Installé',
     get: 'Obtenir sur CurseForge',
     map: 'Carte',

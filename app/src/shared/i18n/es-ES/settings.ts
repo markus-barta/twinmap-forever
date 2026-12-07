@@ -149,7 +149,6 @@ export default {
     // The game says "addon" in its texts (GS DISABLE_ADDONS "Desactivar addons").
     addon: 'Addon Twinmap Forever',
     questie: 'PNJ, servicios y misiones',
-    optional: 'opcional',
     installed: 'Instalado',
     get: 'Descargar de CurseForge',
     map: 'Mapa',

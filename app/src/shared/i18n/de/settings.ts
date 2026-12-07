@@ -153,7 +153,6 @@ export default {
     addon: 'Twinmap-Forever-Addon',
     // "Dienste" as the services layer (de/map.ts).
     questie: 'NSC, Dienste und Quests',
-    optional: 'optional',
     installed: 'Installiert',
     get: 'Von CurseForge laden',
     map: 'Karte',

@@ -215,8 +215,6 @@ export default {
     addon: 'Twinmap Forever addon',
     // Small, after the name QuestieDB.
     questie: 'NPCs, services and quests',
-    // Small, after the name Shortest Path.
-    optional: 'optional',
     // On the right of an addon that is there.
     installed: 'Installed',
     // A button on the right of an addon that is missing: short.

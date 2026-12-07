@@ -264,8 +264,6 @@ export default {
       intro: 'Ninguno es necesario. Cuando uno está instalado, Twinmap muestra más.',
       questie: 'QuestieDB: instalado. El mapa muestra quién ofrece cada servicio, los minerales, las hierbas y las misiones de tu registro. Si además tienes Questie activo, muestra las mismas misiones que Questie, incluidas las que puedes aceptar.',
       noQuestie: 'QuestieDB: no instalado. Viene con Twinmap Forever desde la aplicación de CurseForge. Sin él, el mapa no muestra PNJ, servicios ni misiones.',
-      shortestPath: 'Shortest Path: instalado. El mapa mostrará su trayecto, y los destinos que envíes al juego se alcanzarán por los caminos.',
-      noShortestPath: 'Shortest Path: no instalado. Con él, el mapa muestra el trayecto que planea, y los destinos que envíes al juego se alcanzan por los caminos.',
     },
     play: {
       title: 'Iniciar el juego',

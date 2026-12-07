@@ -261,8 +261,6 @@ export default {
       intro: 'Keines davon ist nötig. Ist eines installiert, zeigt Twinmap mehr.',
       questie: 'QuestieDB: installiert. Die Karte zeigt, wer einen Dienst anbietet, Erze, Kräuter und die Quests Eures Questlogs. Läuft auch Questie, zeigt sie dieselben Quests wie Questie, auch die, die Ihr annehmen könnt.',
       noQuestie: 'QuestieDB: nicht installiert. Es kommt mit Twinmap Forever aus der CurseForge-App. Ohne es zeigt die Karte keine NSC, keine Dienste und keine Quests.',
-      shortestPath: 'Shortest Path: installiert. Die Karte zeigt seine Reise, und was Ihr an das Spiel sendet, wird entlang der Wege erreicht.',
-      noShortestPath: 'Shortest Path: nicht installiert. Damit zeigt die Karte die Reise, die es plant, und was Ihr an das Spiel sendet, wird entlang der Wege erreicht.',
     },
     play: {
       title: 'Spiel starten',

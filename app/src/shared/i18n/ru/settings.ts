@@ -150,7 +150,6 @@ export default {
     addon: 'Аддон Twinmap Forever',
     // "Услуги" as the services layer (ru/map.ts).
     questie: 'NPC, услуги и задания',
-    optional: 'необязательно',
     // Masculine: it stands for "аддон".
     installed: 'Установлен',
     get: 'Скачать с CurseForge',

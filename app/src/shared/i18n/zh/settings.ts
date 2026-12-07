@@ -152,8 +152,6 @@ export default {
     addon: 'Twinmap Forever插件',
     // Services is 服务, as the group of the map.
     questie: 'NPC、服务和任务',
-    // GS OPTIONAL.
-    optional: '可选',
     installed: '已安装',
     get: '从CurseForge获取',
     map: '地图',
