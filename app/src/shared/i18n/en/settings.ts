@@ -237,9 +237,9 @@ export default {
   far: {
     title: 'In dungeons and raids',
     // A checkbox, on to begin with. "Flight masters" as the game names the NPCs (GS MINIMAP_TRACKING_FLIGHTMASTER).
-    on: 'Exact position from the flight masters',
+    on: 'Exact position in dungeons and raids',
     // Under the checkbox. "The game's arrow": the one the game shows toward the quest the player tracks; "leave": the dungeon or raid.
-    what: "Twinmap finds where you are from your distance to the flight masters: a yard or two, and the floor you are on. While it works, the game's arrow for the quest you track is hidden; it comes back when you leave. Off: the position comes from the minimap alone.",
+    what: "Twinmap finds where you are from where the game points to the flight masters on your screen, or takes it from MapUtils or Dungeon Maps Navigation if you use them: a yard or two, and the floor you are on. While Twinmap looks for it, the game's arrow for the quest you track is hidden; it comes back when you leave. Off: the position comes from the minimap alone.",
   },
 
   // The group about the app: its title is "Twinmap" and the version.

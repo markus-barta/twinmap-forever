@@ -2,7 +2,7 @@
 ## Title: Twinmap Forever
 ## Notes: Live map on your second screen. Reads and draws, never plays for you.
 ## Author: Twinmap contributors
-## Version: 1.5.0
+## Version: 1.6.0
 ## X-Website: https://twinmap.app
 ## IconTexture: Interface\AddOns\TwinmapForever\Icon
 ## X-License: GPL-3.0-only
@@ -30,6 +30,8 @@ Death.lua
 Inbox.lua
 Log.lua
 FlightMasters.lua
+AreaPOIs.lua
+Locator.lua
 Distance.lua
 Doors.lua
 Finds.lua

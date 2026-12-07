@@ -76,6 +76,8 @@ export interface Far {
   a?: number
   /** True when the place is the one MapUtils' locator found. */
   m?: boolean
+  /** True when the place is the one Dungeon Maps Navigation's locator found. */
+  n?: boolean
 }
 
 interface ProtocolMismatch {
@@ -118,6 +120,10 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
   const texts = new Map<string, string>()
   let lastId: number | null = null
   let lastKey = ''
+  // Another character: the sections of the one before that the new one has not sent since the game's interface started
+  // over (a guide addon, Questie, turned off for this character) are dropped, not shown as if they were its own.
+  let who: string | undefined
+  let since = 0
   let foreign = { protocol: -1, times: 0 }
 
   function feed(reading: Reading, now = Date.now()): void {
@@ -141,6 +147,7 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
     state.blocks++
     // The number restarts when the game's interface reloads: going down is not a loss.
     if (lastId !== null && reading.id > lastId) state.lost += reading.id - lastId - 1
+    if (lastId !== null && reading.id < lastId) since = now
     lastId = reading.id
 
     let section = pending.get(reading.section)
@@ -164,6 +171,15 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
       state.sections[reading.section] = data
       state.updatedAt[reading.section] = now
       texts.set(reading.section, json)
+      const name = reading.section === 'char' ? (data as Character).name : undefined
+      if (name !== undefined && who !== undefined && name !== who)
+        for (const key of Object.keys(state.sections))
+          if ((state.updatedAt[key] ?? 0) < since) {
+            delete state.sections[key]
+            delete state.updatedAt[key]
+            texts.delete(key)
+          }
+      if (name !== undefined) who = name
     } catch {
       state.corrupt++ // every block passed its checksum, yet the whole does not read: parts of two versions
     }

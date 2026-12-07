@@ -251,3 +251,25 @@ test('a section sent again the same stays the object it was, with the time it ca
   expect(game.state.sections.sheet).toEqual({ rev: 4 })
   expect(game.state.sections.sheet).not.toBe(first)
 })
+
+test("another character: what the one before had and the new one does not send is dropped, what it sends stays", () => {
+  const game = createGame()
+  let id = 0, version = 0
+  const send = (section: string, data: unknown, now: number): void => game.feed({ kind: 'block', id: ++id, negative: false, section, version: ++version, part: 1, total: 1, text: JSON.stringify(data) }, now)
+  send('char', { level: 20, name: 'Castor Twinmap' }, 1000)
+  send('guide', { src: 'Polestar', id: 'elwynn' }, 1000)
+  send('questie', { icons: [] }, 1000)
+  // The interface starts over (the block numbers with it) for Pollux, who has no guide addon on: Questie comes before his sheet.
+  id = 0
+  send('questie', { icons: [1] }, 5000)
+  send('char', { level: 12, name: 'Pollux Twinmap' }, 5000)
+  expect(game.state.sections.guide).toBeUndefined()
+  expect(game.state.updatedAt.guide).toBeUndefined()
+  expect(game.state.sections.questie).toEqual({ icons: [1] })
+  expect(game.state.sections.char).toMatchObject({ name: 'Pollux Twinmap' })
+  // A reload of the same character drops nothing.
+  send('guide', { src: 'Polestar', id: 'dunmorogh' }, 6000)
+  id = 0
+  send('char', { level: 13, name: 'Pollux Twinmap' }, 9000)
+  expect(game.state.sections.guide).toEqual({ src: 'Polestar', id: 'dunmorogh' })
+})

@@ -218,6 +218,31 @@ test('after a yes a creature targeted or under the mouse and an object looted ar
   assert.ok(!('error' in logFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }), texts[0])));
 });
 
+test('every catch of fishing is written down with its item, the object it came from and the place', () => {
+  const addon = world('true');
+  const link = (item, name) => `|cffffffff|Hitem:${item}::::::::20:::::::|h[${name}]|h|r`;
+  // At a school of Oily Blackmouth, twice; then in open water, the bobber the source; then a chest looted, not fishing.
+  addon.lua(`GAME.fishing = true; GAME.loot = { "GameObject-0-5250-0-11-180750-0000ABCDEF" }; GAME.lootItems = { "${link(6358, 'Oily Blackmouth')}" }`);
+  addon.fire('LOOT_OPENED');
+  addon.fire('LOOT_OPENED');
+  addon.lua(`GAME.loot = { "GameObject-0-5250-0-11-35591-0000ABCDEF", false }; GAME.lootItems = { "${link(6291, 'Raw Brilliant Smallfish')}", "${link(6291, 'Raw Brilliant Smallfish')}" }`);
+  addon.fire('LOOT_OPENED');
+  addon.lua(`GAME.fishing = false; GAME.loot = { "GameObject-0-5250-0-11-2843-0000ABCDEF" }; GAME.lootItems = { "${link(2589, 'Linen Cloth')}" }`);
+  addon.fire('LOOT_OPENED');
+  // Inside a dungeon: nothing.
+  addon.lua(`GAME.fishing = true; GAME.loot = { false }; GAME.lootItems = { "${link(6358, 'Oily Blackmouth')}" }`);
+  addon.lua(DUNGEON);
+  addon.fire('LOOT_OPENED');
+  const { sessions, texts } = logout(addon);
+  assert.deepEqual(sessions[0].e.filter((e) => e[0] === 'fish').map((e) => e.slice(2)), [
+    [6358, 180750, 1455, 0.3012, 0.62],
+    [6358, 180750, 1455, 0.3012, 0.62],
+    [6291, 35591, 1455, 0.3012, 0.62],
+    [6291, 0, 1455, 0.3012, 0.62],
+  ]);
+  assert.ok(!('error' in logFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }), texts[0])));
+});
+
 test('an objective of a quest that moves on is written down where it moved, every step', () => {
   const addon = world('true');
   addon.lua(`QUESTS = { [1] = { questID = 26, isHeader = false } }; KILLED = 0

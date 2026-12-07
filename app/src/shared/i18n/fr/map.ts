@@ -13,6 +13,7 @@ export default {
     skill: 'Compétence {skill}',
     notLearned: 'Non appris',
     skillUnread: 'Compétence pas encore lue',
+    allKinds: 'Tous',
     groups: {
       you: 'Vous',
       quests: 'Quêtes',
@@ -41,6 +42,7 @@ export default {
       stable: 'Maître des écuries',
       ore: 'Gisements',
       herbs: 'Herbes',
+      fishing: 'Pêche',
       zones: 'Noms des lieux',
       relief: 'Relief',
       levels: 'Niveau des zones',
@@ -124,6 +126,8 @@ export default {
     graveyard: 'Cimetière',
     corpse: 'Votre cadavre',
     notLearned: 'Trajet aérien pas encore découvert',
+    catches: 'Prises signalées ici',
+    poolMay: 'Peut apparaître ici',
     hearth: 'Pierre de foyer : {inn}',
     // "suivi": a pin (repère) is masculine.
     followed: '{name}, suivi en jeu',

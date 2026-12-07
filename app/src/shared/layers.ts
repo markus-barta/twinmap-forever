@@ -31,6 +31,7 @@ export const LAYER_GROUPS = [
     layers: [
       { id: 'ore', built: true },
       { id: 'herbs', built: true },
+      { id: 'fishing', built: true },
     ],
   },
   {
@@ -75,18 +76,19 @@ export function layersFrom(saved: string | null, anew: readonly LayerId[] = []):
   return choices
 }
 
-// Ore and herbs, character by character: on for a character that has learned the profession (or whose skills are
+// Ore, herbs and fishing, character by character: on for a character that has learned the profession (or whose skills are
 // not read yet), off for one that has not, unless the player chose otherwise for that character. A choice that
 // comes to agree with what the character would have anyway is forgotten, so learning the profession later turns
 // the layer on by itself. '*' holds a choice for every character: the layers unticked before they were per character.
-export type GatherLayer = 'ore' | 'herbs'
+export type GatherLayer = 'ore' | 'herbs' | 'fishing'
+export const GATHER_LAYERS = ['ore', 'herbs', 'fishing'] as const satisfies readonly GatherLayer[]
 export type GatherChoices = Record<string, Partial<Record<GatherLayer, boolean>>>
 
 /** The choices as saved; the first time, the ore or herbs the player had unticked for all characters stay off for all of them. */
 export function gatherFrom(saved: string | null, before: LayerChoices): GatherChoices {
   if (saved === null) {
     const off: Partial<Record<GatherLayer, boolean>> = {}
-    for (const layer of ['ore', 'herbs'] as const) if (!before[layer]) off[layer] = false
+    for (const layer of GATHER_LAYERS) if (!before[layer]) off[layer] = false
     return Object.keys(off).length ? { '*': off } : {}
   }
   try {
@@ -116,9 +118,9 @@ export function gatherChosen(choices: GatherChoices, who: string, layer: GatherL
 }
 
 /** A character's choices with those that now agree with what it would have anyway left out: a profession learned since. */
-export function gatherSettled(choices: GatherChoices, who: string, skill: Record<GatherLayer, number | undefined>): GatherChoices {
+export function gatherSettled(choices: GatherChoices, who: string, skill: Partial<Record<GatherLayer, number>>): GatherChoices {
   let next = choices
-  for (const layer of ['ore', 'herbs'] as const) {
+  for (const layer of GATHER_LAYERS) {
     const chosen = choices[who]?.[layer]
     // Only when it agrees: a new object each time would wake the map's effect again and again.
     if (chosen !== undefined && skill[layer] !== undefined && chosen === gatherBase(next, layer, skill[layer])) next = gatherChosen(next, who, layer, skill[layer], chosen)

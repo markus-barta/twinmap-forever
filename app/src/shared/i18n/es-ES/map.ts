@@ -13,6 +13,7 @@ export default {
     skill: 'Habilidad {skill}',
     notLearned: 'No aprendido',
     skillUnread: 'Habilidad aún no leída',
+    allKinds: 'Todos',
     groups: {
       you: 'Tú',
       quests: 'Misiones',
@@ -41,6 +42,7 @@ export default {
       stable: 'Maestro de establos',
       ore: 'Minerales',
       herbs: 'Hierbas',
+      fishing: 'Pesca',
       zones: 'Nombres de lugares',
       relief: 'Relieve',
       levels: 'Nivel de las zonas',
@@ -124,6 +126,8 @@ export default {
     graveyard: 'Cementerio',
     corpse: 'Tu cadáver',
     notLearned: 'Ruta de vuelo aún no descubierta',
+    catches: 'Capturas registradas aquí',
+    poolMay: 'Puede aparecer aquí',
     hearth: 'Piedra de hogar: {inn}',
     // "seguida": a pin (marca) is feminine.
     followed: '{name}, seguida en el juego',

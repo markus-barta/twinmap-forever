@@ -28,7 +28,7 @@ const STUB = `
   function GetPlayerFacing() return GAME.facing end
   function IsIndoors() return GAME.indoors == true end
   -- GAME.run: how fast the character runs, as the game tells it; GAME.mount on a mount.
-  function GetUnitSpeed() return 0, GAME.run, 0, 0 end
+  function GetUnitSpeed() return GAME.speed or 0, GAME.run, 0, 0 end -- GAME.speed: how fast it goes now
   function IsMounted() return GAME.mount == true end
   -- GAME.instance = { name, kind, id } inside a dungeon; GAME.north, GAME.west where the game tells the place in yards.
   function GetInstanceInfo()
@@ -200,6 +200,8 @@ const STUB = `
   function UnitClassification(unit) local c = CREATURE_OF(unit) if c then return c.classification end if unit == "target" and GAME.target then return GAME.classification or "normal" end end
   function GetNumLootItems() return GAME.loot and #GAME.loot or 0 end
   function GetLootSourceInfo(slot) if GAME.loot and GAME.loot[slot] then return GAME.loot[slot], 1 end end
+  function GetLootSlotLink(slot) return GAME.lootItems and GAME.lootItems[slot] end
+  function IsFishingLoot() return GAME.fishing == true end
   local function shown()
     local out = {}
     for _, l in ipairs(GAME.trainer and GAME.trainer.lines or {}) do if (GAME.filters or { available = true })[l[7]] then out[#out + 1] = l end end
@@ -320,7 +322,7 @@ const STUB = `
   C_SuperTrack = {
     SetSuperTrackedUserWaypoint = function(on) TRACKED = on end,
     IsSuperTrackingUserWaypoint = function() return TRACKED == true end,
-    SetSuperTrackedMapPin = function(kind, id) PINNED_BEFORE, PINNED, PINNED_AT = PINNED, { kind, id }, now end,
+    SetSuperTrackedMapPin = function(kind, id) PINNED_BEFORE, PINNED, PINNED_AT, PINNED_FRAME = PINNED, { kind, id }, now, FRAME end,
     GetSuperTrackedMapPin = function() if PINNED then return PINNED[1], PINNED[2] end end,
     ClearSuperTrackedMapPin = function() PINNED = nil end,
     SetSuperTrackedQuestID = function(quest) QUEST = quest end,
@@ -337,6 +339,54 @@ const STUB = `
       return 0
     end,
   }
+  -- The camera, for the mark the game draws on the screen for the pin super-tracked: GAME.cam = { yaw, pitch, zoom,
+  -- fov, jitter } behind the character at GAME.far (yaw from north toward west and pitch up, in radians; zoom the
+  -- boom in yards; fov the setting cameraFov; jitter the pixels the mark may be off, at random), as MapUtils models
+  -- the game's camera. The screen is 768 pixels of the interface high. The mark stays on the pin pinned before
+  -- during the frame of a switch, and is held 20 pixels in from the edge of the screen when its pin is out of view.
+  -- GAME.camSecret, GAME.camFails: "center", "valid", "clamped" or "zoom" hidden, or failing.
+  FRAME = 0
+  local function camRead(name, v)
+    if GAME.camFails == name then error("closed") end
+    if GAME.camSecret == name then return SECRET end
+    return v
+  end
+  function GetScreenHeight() return 768 end
+  function GetScreenWidth() return 768 * GAME.width / GAME.height end
+  function GetCameraZoom() return camRead("zoom", GAME.cam and GAME.cam.zoom or 15) end
+  C_CVar = { GetCVar = function(name) if name == "cameraFov" then return tostring(GAME.cam and GAME.cam.fov or 90) end end }
+  local seed = 1
+  local function jitter()
+    seed = (seed * 16807) % 2147483647
+    return (seed / 2147483647 * 2 - 1) * (GAME.cam.jitter or 0)
+  end
+  local function pinPlace(pin)
+    for _, n in ipairs(pin[1] == 2 and FLIGHT_MASTERS or pin[1] == 0 and AREA_POIS or {}) do
+      if n[1] == pin[2] then return n[2], n[3], n[4] end
+    end
+  end
+  local function mark()
+    local pin = PINNED and PINNED_FRAME == FRAME and PINNED_BEFORE or PINNED
+    local c, at = GAME.cam, GAME.far
+    if not (pin and c and at) then return end
+    local x, y, z = pinPlace(pin)
+    if not x then return end
+    local cp, sp, cy, sy = math.cos(c.pitch), math.sin(c.pitch), math.cos(c.yaw), math.sin(c.yaw)
+    local dx, dy, dz = x - (at.x - c.zoom * cp * cy), y - (at.y - c.zoom * cp * sy), z - (at.z - c.zoom * sp)
+    local df = dx * cp * cy + dy * cp * sy + dz * sp
+    local dr, du = dx * sy - dy * cy, -dx * sp * cy - dy * sp * sy + dz * cp
+    local h, w = GetScreenHeight(), GetScreenWidth()
+    local f = h / (2 * math.tan(math.rad((c.fov or 90) * 0.6) / 2))
+    if df > 5 and math.abs(f * dr / df) < w / 2 - 20 and math.abs(f * du / df) < h / 2 - 20 then
+      return w / 2 + f * dr / df + jitter(), h / 2 + f * du / df + jitter(), false
+    end
+    local k = math.min((w / 2 - 20) / math.max(math.abs(dr), 1e-9), (h / 2 - 20) / math.max(math.abs(du), 1e-9))
+    return w / 2 + dr * k, h / 2 + du * k, true
+  end
+  NAVFRAME = { GetCenter = function() local u, v = mark() return camRead("center", u), camRead("center", v) end }
+  C_Navigation.GetFrame = function() return NAVFRAME end
+  C_Navigation.HasValidScreenPosition = function() return camRead("valid", mark() ~= nil) end
+  C_Navigation.WasClampedToScreen = function() return camRead("clamped", select(3, mark()) == true) end
   SECRET = setmetatable({}, { __tostring = function() return "secret" end })
   function issecretvalue(v) return v == SECRET end
   SuperTrackedFrame = { alpha = 1, SetAlpha = function(self, a) self.alpha = a end }
@@ -511,7 +561,7 @@ const STUB = `
   function T_run(seconds)
     local step = 1 / 60
     for _ = 1, math.floor(tonumber(seconds) / step + 0.5) do
-      now = now + step
+      now, FRAME = now + step, FRAME + 1
       for _, f in ipairs(frames) do
         local fn = rawget(f, "OnUpdate")
         if fn then fn(f, step) end

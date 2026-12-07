@@ -186,10 +186,11 @@ local function BuildPos()
       end
     end
     -- The place found from the distances to the flight masters (Distance.lua): yards of the instance,
-    -- north, west and height, how far off, its age in seconds, and m when MapUtils' locator found it.
+    -- north, west and height, how far off, its age in seconds, and m when MapUtils' locator found it,
+    -- n when Dungeon Maps Navigation's did.
     local fx, fy, fz, fr, fa, fm = Try(ns.Far)
     if Num(fx) and Num(fy) and Num(fz) and Num(fr) and Num(fa) then
-      inst.far = { x = Round(fx, 0.1), y = Round(fy, 0.1), z = Round(fz, 0.1), r = Round(fr, 0.1), a = Round(fa, 0.1), m = fm == true or nil }
+      inst.far = { x = Round(fx, 0.1), y = Round(fy, 0.1), z = Round(fz, 0.1), r = Round(fr, 0.1), a = Round(fa, 0.1), m = fm == "m" or nil, n = fm == "n" or nil }
     end
     out.inst = inst
   end

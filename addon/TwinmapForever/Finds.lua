@@ -7,6 +7,9 @@
 -- Entry "object": the object's number, then the place. On Forever the tooltip of an object has no
 -- number: an object is known by its loot, whose source the game tells.
 -- Entry "quest": the quest's number, the objective's (from 1), then the place.
+-- Entry "fish": every item of every catch (IsFishingLoot), not once a session: the item's number, the object it came
+-- from (a pool, or the bobber: whatever the game names as the source; 0 when it names none), then the place, the
+-- character's and not the bobber's. Where fish are caught and pools appear, for the Fishing layer (M33-F3).
 -- Entry "talk": an NPC the player talked to (its window opened: gossip, vendor, quest, trainer,
 -- flights, bank), the creature's number, then the place: a few steps from the NPC itself. The app
 -- sends it only where QuestieDB lacks the NPC or has it somewhere else (M15-F24).
@@ -151,12 +154,17 @@ frame:SetScript("OnEvent", function(_, event)
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
     Npc("mouseover")
   elseif event == "LOOT_OPENED" then
+    local fishing = Try(IsFishingLoot) == true and not ns.Inside()
     for slot = 1, Num(Try(GetNumLootItems)) or 0 do
-      local sources = { Try(GetLootSourceInfo, slot) } -- guid, count, guid, count, ...
+      local sources, from = { Try(GetLootSourceInfo, slot) }, nil -- guid, count, guid, count, ...
       for i = 1, #sources, 2 do
         local id = Entry(sources[i], OBJECTS)
         if id then Once("object", id) end
+        from = from or id
       end
+      local item = fishing and Num(tonumber((Str(Try(GetLootSlotLink, slot)) or ""):match("item:(%d+)") or ""))
+      local place = item and { ns.Place() }
+      if place and place[1] then ns.Log("fish", item, from or 0, unpack(place)) end
     end
   else
     Objectives()

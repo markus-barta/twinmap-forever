@@ -17,6 +17,7 @@
   "include": [
     "src",
     "electron.vite.config.ts",
+    "demo.vite.config.ts",
     "../server/prices"
   ]
 }

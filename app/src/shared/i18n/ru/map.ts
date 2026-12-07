@@ -13,6 +13,7 @@ export default {
     skill: 'Навык {skill}',
     notLearned: 'Не изучено',
     skillUnread: 'Навык ещё не прочитан',
+    allKinds: 'Все',
     groups: {
       you: 'Вы',
       quests: 'Задания',
@@ -42,6 +43,7 @@ export default {
       stable: 'Хозяин стойл',
       ore: 'Руда',
       herbs: 'Травы',
+      fishing: 'Рыбная ловля',
       zones: 'Названия мест',
       relief: 'Рельеф',
       levels: 'Уровни зон',
@@ -126,6 +128,8 @@ export default {
     graveyard: 'Кладбище',
     corpse: 'Ваше тело',
     notLearned: 'Маршрут полета еще не открыт',
+    catches: 'Здесь ловили',
+    poolMay: 'Может появиться здесь',
     hearth: 'Камень возвращения: {inn}',
     // A verb, not a participle, so nothing agrees with the pin's name.
     followed: '{name}, отслеживается в игре',

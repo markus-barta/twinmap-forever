@@ -164,8 +164,8 @@ export default {
   // Worded as settings.far in en/settings.ts. Maestro de vuelo as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); piso as map.corner.levels.
   far: {
     title: 'En calabozos y bandas',
-    on: 'Posición exacta con los maestros de vuelo',
-    what: 'Twinmap calcula dónde estás a partir de tu distancia a los maestros de vuelo: con uno o dos metros de margen, y el piso en el que estás. Mientras funciona, la flecha del juego hacia la misión que sigues se oculta; regresa cuando sales. Desactivado: la posición sale solo del minimapa.',
+    on: 'Posición exacta en calabozos y bandas',
+    what: 'Twinmap calcula dónde estás a partir de hacia dónde señala el juego a los maestros de vuelo en tu pantalla, o la toma de MapUtils o Dungeon Maps Navigation si los usas: con uno o dos metros de margen, y el piso en el que estás. Mientras Twinmap la busca, la flecha del juego hacia la misión que sigues se oculta; regresa cuando sales. Desactivado: la posición sale solo del minimapa.',
   },
 
   version: {

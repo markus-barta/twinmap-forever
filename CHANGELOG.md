@@ -2,6 +2,27 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.6.0 - 2026-12-06
+
+### New
+
+- **Themes.** Settings > Appearance > Themes changes the look of the whole app: Twinmap as it has always been, Slate, flat and dark with one accent colour, or Dusk, night blue with the gold of the stars. Under them, the accent colour (the theme's, your faction's, your class's or any other) and Density, where Compact fits more rows in a panel. A phone or tablet on your home network shows the computer's choice.
+- **Fishing on the map.** Filters > Resources > Fishing shows where fishing pools may appear, each with the fish it gives, and where players reported catching each fish, with how many kinds were caught there. The arrow beside Fishing lists the pools and the fish: untick All and tick one fish to see only where it is caught. It is on for a character that has learned Fishing. The places come from GatherLite by Wuild.
+- **A live demo.** twinmap.app has a demo of Twinmap that runs in the browser, with nothing to install: the map in 2D and 3D, a character, its quests and a journey.
+
+### Changed
+
+- **Your place in dungeons and raids.** The game no longer tells addons the distance to a flight master inside instances. Twinmap now takes your place from MapUtils or Dungeon Maps Navigation when one of them is installed, and otherwise finds it itself from where the game points on your screen, a method adapted from MapUtils. In 3D the arrow stands on the floor you are on. While Twinmap looks for your place, the game's arrow for the quest you track is hidden; it comes back when you leave. Settings > Game and addons > Exact position in dungeons and raids turns it off, and the place then comes from the minimap alone.
+- **NPCs, doors and bosses where players find them.** From what the players who share data saw: 28 NPCs that Questie has somewhere else or nowhere (among them the vendors of the PvP ranks in Orgrimmar and Stormwind, and Lady Jaina Proudmoore), the back doors of Stratholme and Gnomeregan, the side doors of Dire Maul, Maraudon's door where players walk in, and eleven boss pins where the bosses are killed.
+- **More trainers.** The trainer panel has the spells and costs of thirty more trainers, and new lines for fourteen others.
+- **What you catch.** With Help improve Twinmap on, what you catch when fishing is shared too, so that the Fishing layer grows with each version.
+
+### Fixed
+
+- **The guide of another character.** After you change character, the Guide panel no longer shows the guide of the character before when the new one has no guide addon turned on.
+- **Buildings in 3D.** A building that did not load once, while Twinmap was making its map again, is asked for again instead of staying missing.
+- **The 2D map on a Mac.** At half zoom, no more thin light lines where the tiles of the map meet.
+
 ## 1.5.0 - 2026-12-05
 
 ### New

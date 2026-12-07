@@ -1,12 +1,14 @@
-// The pictures of the pins of services, ore and herbs, taken from the player's own game and kept
+// The pictures of the pins of services, ore, herbs and fishing, taken from the player's own game and kept
 // beside the tiles as PNG files: what the minimap shows for who offers a service, the cursor of
 // the game over a herb or a vendor, for a vein the picture of its ore, for a herb its own on a
-// dark disc (the cursor where its picture is missing), and for the door of a
+// dark disc (the cursor where its picture is missing), for a fishing pool the fish it gives (a fishing
+// pole for wreckage, debris and chests) on a disc in a blue ring, for a place of catches its fish in a silver ring, and for the door of a
 // dungeon or a raid the swirl the game's own maps mark it with, for a death its tombstone and a
 // ghost. Nothing of them is in the app: a game without them leaves the map its plain pins.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decodeBlpCutout, type Cutout } from '../shared/blp'
+import { FISH, POOL_GROUPS } from '../shared/fishing'
 import { herbIcon, HERBS, ORES } from '../shared/services'
 import { readTable } from '../shared/wdc5'
 import type { ClientFiles } from './client-files'
@@ -31,8 +33,9 @@ const SHEET_NAMES: Record<string, string> = {
   dungeon: 'dungeon', raid: 'raid', 'Navigation-Tombstone-Icon': 'corpse', 'poi-soulspiritghost': 'ghost',
   questnormal: 'game-quest', questturnin: 'game-turnin', questobjective: 'game-objective', vignettekill: 'game-slay', vignetteloot: 'game-loot', vignetteevent: 'game-event',
 }
-/** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again. */
-export const ICONS_MADE = 'made-7'
+/** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again,
+ * and so is one made before a fish came into the table of fishing (its picture is new). */
+export const ICONS_MADE = `made-8-${Object.keys(FISH).length}`
 
 const SIZE = 32 // of an icon cut from an item's picture: the size of the others
 const FRAME = 5 // pixels of border an item's picture has on each side, of 64
@@ -81,14 +84,15 @@ export function withoutGround({ width, height, rgba }: Cutout): Cutout {
 }
 
 const DISC = 64 // of a herb's icon: drawn at 20 pixels, as sharp on a screen of three times the density
+const GOLD = [217, 183, 126], WATER = [110, 200, 255], SILVER = [225, 230, 235] // the rings: herbs, pools, catches
 /**
  * The picture of an item cut round, without its frame, on a dark disc in a gold ring with a black line around it:
- * a herb on the map, its greens apart from the green of the grass.
+ * a herb on the map, its greens apart from the green of the grass. Fishing has other rings.
  */
-export function onDisc({ width, height, rgba }: Cutout): Cutout {
+export function onDisc({ width, height, rgba }: Cutout, ring = GOLD): Cutout {
   const out = new Uint8Array(DISC * DISC * 4), frame = (FRAME * width) / 64, mid = DISC / 2
   // The rings from the outside in: the black line, the gold, the dark ground under the picture. Their edges are smoothed.
-  const rings: [number, number[]][] = [[mid, [0, 0, 0]], [mid - 3, [217, 183, 126]], [mid - 8, [8, 18, 24]]]
+  const rings: [number, number[]][] = [[mid, [0, 0, 0]], [mid - 3, ring], [mid - 8, [8, 18, 24]]]
   const inner = mid - 8, scale = (width - 2 * frame) / (inner * 2)
   const at = (x: number, y: number, c: number): number => rgba[(Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))) * 4 + c]!
   for (let y = 0; y < DISC; y++) for (let x = 0; x < DISC; x++) {
@@ -150,6 +154,8 @@ export function writeIcons(files: ClientFiles, folder: string): void {
     const picture = rows.get(item)?.int(ITEM_ICON)
     write(herbIcon(herb), picture || CURSORS.herbs, picture ? onDisc : undefined)
   }
+  for (const [group, { item }] of Object.entries(POOL_GROUPS)) write(`pool-${group}`, rows.get(item)?.int(ITEM_ICON), (c) => onDisc(c, WATER))
+  for (const item of Object.keys(FISH)) write(`fish-${item}`, rows.get(+item)?.int(ITEM_ICON), (c) => onDisc(c, SILVER))
   try {
     const sheets = files.read(SHEETS_FILE, true), pictures = files.read(SHEET_PICTURES_FILE, true)
     const sheetOf = new Map(sheets ? readTable(sheets).rows.map((r) => [r.id, r.int(SHEET_PICTURE)]) : [])

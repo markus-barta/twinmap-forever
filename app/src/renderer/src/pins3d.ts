@@ -12,7 +12,7 @@ import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
 type Sorted = { markers: L.Marker[]; marks: L.CircleMarker[]; lines: L.Polyline[] }
-type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number }
+type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number; size?: number; count?: number }
 /** A line that is a flight: on the 3D view an arc through the air from end to end, not a line along the ground. */
 export const ARC = { arc: true } as L.PolylineOptions
 /** A flight route of the net, not of the journey: an arc too, and gone in the distance as the pins are, a little farther. */
@@ -35,13 +35,18 @@ function atSize(picture: HTMLImageElement, pixels: number): HTMLCanvasElement {
   return made
 }
 
-/** A pin of a service, of ore or of herbs: the game's own picture, or our shape where the game gave none (marks.ts). For the 2D map and the 3D view alike. */
-export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement; alpha?: number }, scale = ctx.getTransform().a): void {
+/**
+ * A pin of a service, of ore, herbs or fishing: the game's own picture, or our shape where the game gave none (marks.ts).
+ * For the 2D map and the 3D view alike. size: of the picture, where not the usual; count: a number at its foot (the fish
+ * caught at a place), from 2.
+ */
+export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement; alpha?: number; size?: number; count?: number }, scale = ctx.getTransform().a): void {
   if (o.picture.naturalWidth) {
-    const size = o.lozenge ? 20 : 24, before = ctx.globalAlpha
+    const size = o.size ?? (o.lozenge ? 20 : 24), before = ctx.globalAlpha
     ctx.globalAlpha = before * (o.alpha ?? 1) // a flight master the character has not learned is faded
     ctx.drawImage(atSize(o.picture, Math.round(size * scale)), x - size / 2, y - size / 2, size, size)
     ctx.globalAlpha = before
+    if ((o.count ?? 0) > 1) countAt(ctx, x + size / 2, y + size / 2, o.count!)
     return
   }
   ctx.beginPath()
@@ -58,6 +63,22 @@ export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.lineJoin = 'round'
   ctx.strokeStyle = COLOURS.edge
   ctx.stroke()
+}
+
+/** A small number on a dark tag, its lower right corner at x, y. */
+function countAt(ctx: CanvasRenderingContext2D, x: number, y: number, count: number): void {
+  ctx.save()
+  ctx.font = '600 10px system-ui, sans-serif'
+  const text = String(count), w = ctx.measureText(text).width + 6
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'
+  ctx.beginPath()
+  ctx.roundRect(x - w + 2, y - 11, w, 13, 4)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x - w / 2 + 2, y - 4.5)
+  ctx.restore()
 }
 
 /** Points of a line on the ground a screen apart, at most: it rises and falls with the land between its corners. */
@@ -359,7 +380,7 @@ export class Pins3d {
     if (!shows || s.x < -30 || s.y < -30 || s.x > w + 30 || s.y > h + 30) return
     ctx.globalAlpha = shows
     if (o.picture) {
-      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha }, ratio)
+      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha, size: o.size, count: o.count }, ratio)
       this.painted.push({ layer: mark, x: s.x, y: s.y, r: 10 })
       return
     }

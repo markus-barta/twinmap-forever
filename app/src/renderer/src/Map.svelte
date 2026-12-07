@@ -41,7 +41,8 @@
   import { gatherColour, GATHER_SKILL, HERBS, iconOf, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
   import { WORLDS } from '../../shared/world'
-  import { gatherChosen, gatherFrom, gatherSettled, gatherShown, groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
+  import { GATHER_LAYERS, gatherChosen, gatherFrom, gatherSettled, gatherShown, groupName, LAYER_GROUPS, layerName, layersFrom, type GatherLayer, type LayerId } from '../../shared/layers'
+  import { POOL_GROUPS, type PoolGroup } from '../../shared/fishing'
   import { hearthInn, notLearned } from '../../shared/hearth'
   import { fitNames, tierRank, tierShows, type Avoid, type NameBox, type NameTier, type Place } from '../../shared/places'
   import { knowLand, placeText, RUN, wayTo, zoneAt, type Size } from '../../shared/point-label'
@@ -128,9 +129,12 @@
   }
   let kindsOff = $state(savedList('kindsOff'))
   let hideGrey = $state(savedList('hideGrey'))
-  // Ore and herbs, character by character (layers.ts): who is the character shown, whose profession and choice count.
+  // Ore, herbs and fishing, character by character (layers.ts): who is the character shown, whose profession and choice count.
   let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))
-  let kindsOpen = $state<'ore' | 'herbs' | null>(null)
+  let kindsOpen = $state<GatherLayer | null>(null)
+  const isGather = (id: LayerId): id is GatherLayer => (GATHER_LAYERS as readonly LayerId[]).includes(id)
+  /** The key of a fish in the list of kinds, and in kindsOff. */
+  const fishKey = (item: number): string => `fishing:${item}`
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
   // pin: the same point as the game names it, a zone map and a place on it; none where no zone is.
@@ -251,26 +255,52 @@
   // The pictures of the blocks, decoded, for the tiles of the two top levels (0.8 MB each): the four
   // tiles of a block ask for the same one, and so does coming back to it.
   const block = kept(40, (url: string) => inflated(url).then((dxt) => dxt && pictureOfBlock(dxt)))
+  // Its pixels, as they are, on a canvas of their size.
+  const paint = (canvas: HTMLCanvasElement, rgb: Uint8Array, size: number): void => {
+    const image = new ImageData(size, size)
+    for (let i = 0, o = 0; i < rgb.length; i += 3, o += 4) {
+      image.data[o] = rgb[i]!
+      image.data[o + 1] = rgb[i + 1]!
+      image.data[o + 2] = rgb[i + 2]!
+      image.data[o + 3] = 255
+    }
+    canvas.getContext('2d')!.putImageData(image, 0, 0)
+  }
+  // The whole picture of a block on a canvas, for the tiles past zoom 7: each is a part of it.
+  const blockCanvas = kept(12, (url: string) =>
+    block(url).then((picture) => {
+      if (!picture) return null
+      const size = Math.sqrt(picture.length / 3), canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      paint(canvas, picture, size)
+      return canvas
+    }),
+  )
 
-  // Zoom 6 and 7 are drawn from the game's own blocks; past 7 Leaflet stretches them.
+  // Zoom 6 and 7 are drawn from the game's own blocks, and so is each zoom past 7, from the part of its block it shows
+  // with a pixel of the next part round it. Stretched by Leaflet instead, each tile was smoothed alone, and where two of
+  // them met a faint line showed on a Mac (issue 479).
   const BlockLayer = L.GridLayer.extend({
     createTile(this: L.GridLayer & { options: { world: string } }, coords: L.Coords, done: L.DoneCallback) {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 256
+      if (coords.z > TOP_ZOOM) {
+        const across = 2 << (coords.z - TOP_ZOOM) // tiles of this zoom across a block
+        const column = Math.floor(coords.x / across), row = Math.floor(coords.y / across)
+        void blockCanvas(`${TILES}/${this.options.world}/blocks/${column}/${row}.dxt`).then((picture) => {
+          if (picture) {
+            const side = picture.width / across, scale = 256 / side
+            const x = (coords.x - column * across) * side, y = (coords.y - row * across) * side
+            canvas.getContext('2d')!.drawImage(picture, x - 1, y - 1, side + 2, side + 2, -scale, -scale, 256 + 2 * scale, 256 + 2 * scale)
+          }
+          done(undefined, canvas)
+        })
+        return canvas
+      }
       const top = coords.z === TOP_ZOOM
       const column = top ? coords.x >> 1 : coords.x, row = top ? coords.y >> 1 : coords.y
       void block(`${TILES}/${this.options.world}/blocks/${column}/${row}.dxt`).then((picture) => {
-        if (picture) {
-          const rgb = tileOfPicture(picture, top ? (coords.x & 1) + (coords.y & 1) * 2 : undefined)
-          const image = new ImageData(256, 256)
-          for (let i = 0, o = 0; i < rgb.length; i += 3, o += 4) {
-            image.data[o] = rgb[i]!
-            image.data[o + 1] = rgb[i + 1]!
-            image.data[o + 2] = rgb[i + 2]!
-            image.data[o + 3] = 255
-          }
-          canvas.getContext('2d')!.putImageData(image, 0, 0)
-        }
+        if (picture) paint(canvas, tileOfPicture(picture, top ? (coords.x & 1) + (coords.y & 1) * 2 : undefined), 256)
         done(undefined, canvas)
       })
       return canvas
@@ -428,7 +458,7 @@
           ]
         : [
             L.tileLayer(`${TILES}/${folder}/{z}/{x}/{y}.png`, { minZoom: 0, maxZoom: 9, maxNativeZoom: TOP_ZOOM - 2, bounds: WORLD_BOUNDS, errorTileUrl: BLANK, keepBuffer: 4, zIndex: 1, opacity }),
-            new BlockLayer({ world: folder, minZoom: TOP_ZOOM - 1.5, minNativeZoom: TOP_ZOOM - 1, maxNativeZoom: TOP_ZOOM, bounds: WORLD_BOUNDS, keepBuffer: 3, zIndex: 2, opacity }),
+            new BlockLayer({ world: folder, minZoom: TOP_ZOOM - 1.5, minNativeZoom: TOP_ZOOM - 1, maxNativeZoom: 9, bounds: WORLD_BOUNDS, keepBuffer: 3, zIndex: 2, opacity }),
           ]
     // Under the 3D view no ground is drawn: its tiles would be read and decoded for nothing.
     if (!threeD) for (const layer of shown) layer.addTo(map)
@@ -543,6 +573,11 @@
         for (const [image, l, t, w, h] of await Promise.all(wanted)) if (image) g.drawImage(image, l, t, w, h)
         g.globalCompositeOperation = 'source-in'
         g.fillStyle = COLOURS.unexplored
+        g.fillRect(0, 0, 256, 256)
+        // White under it, which multiply leaves as it is: the tile is whole, so laid over the next one (on a Mac, below)
+        // its shade does not darken where the two meet.
+        g.globalCompositeOperation = 'destination-over'
+        g.fillStyle = '#fff'
         g.fillRect(0, 0, 256, 256)
         done(undefined, canvas)
       })()
@@ -1740,47 +1775,55 @@
   // Who offers a service, and where ore and herbs grow. There are thousands on a continent: only
   // those in view are on the map, and each layer only from the zoom at which its pins stop lying
   // on each other.
-  const FIXED_ZOOM: Record<FixedLayer, number> = { flight: 3, inn: 3.5, bank: 4, auction: 4, stable: 4, repair: 4.5, trainers: 4.5, vendors: 4.5, ore: 5.5, herbs: 5.5 }
+  const FIXED_ZOOM: Record<FixedLayer, number> = { flight: 3, inn: 3.5, bank: 4, auction: 4, stable: 4, repair: 4.5, trainers: 4.5, vendors: 4.5, ore: 5.5, herbs: 5.5, fishing: 5.5 }
   /** The character's skill in the profession that gathers a layer: undefined while the sheet has no skills, 0 when it has not learned it. */
-  function skillOf(layer: 'ore' | 'herbs'): number | undefined {
+  function skillOf(layer: GatherLayer): number | undefined {
     if (!Array.isArray(skills)) return undefined
     const had = (skills as unknown[]).find((s) => Array.isArray(s) && s[0] === GATHER_SKILL[layer]) as unknown[] | undefined
     return Number(had?.[1]) || 0
   }
-  /** The kinds of ore and herbs the map has, from the lowest skill to the highest, each named as most of its pins are. */
+  /**
+   * The kinds of ore and herbs the map has, from the lowest skill to the highest, each named as most of its pins are; of
+   * fishing, the groups of pools, then the fish by name (need 0: no skill is asked).
+   */
   type Kind = { key: string; name: string; need: number; item: number }
   const kinds = $derived.by(() => {
-    const names = new Map<string, Map<string, number>>()
+    const names = new Map<string, Map<string, number>>(), fish = new Map<string, Kind>()
     for (const p of fixed) {
+      for (const [item, name] of p.caught ?? []) fish.set(fishKey(item), { key: fishKey(item), name, need: 0, item })
       if (!p.kind) continue
       const key = `${p.layers[0]}:${p.kind}`, count = names.get(key) ?? new Map<string, number>()
       names.set(key, count.set(p.name, (count.get(p.name) ?? 0) + 1))
     }
-    const out: Record<'ore' | 'herbs', Kind[]> = { ore: [], herbs: [] }
+    const out: Record<GatherLayer, Kind[]> = { ore: [], herbs: [], fishing: [] }
     for (const [key, count] of names) {
-      const layer = key.startsWith('ore:') ? 'ore' : 'herbs', kind = key.slice(layer.length + 1)
-      const [need, item] = layer === 'ore' ? ORES[kind as keyof typeof ORES] : HERBS[kind]!
+      const layer = key.slice(0, key.indexOf(':')) as GatherLayer, kind = key.slice(layer.length + 1)
+      const [need, item] = layer === 'ore' ? ORES[kind as keyof typeof ORES] : layer === 'herbs' ? HERBS[kind]! : [0, POOL_GROUPS[kind as PoolGroup].item]
       out[layer].push({ key, name: [...count].sort((a, b) => b[1] - a[1])[0]![0], need, item })
     }
     for (const list of Object.values(out)) list.sort((a, b) => a.need - b.need || a.name.localeCompare(b.name))
+    out.fishing.push(...[...fish.values()].sort((a, b) => a.name.localeCompare(b.name)))
     return out
   })
-  const kindsOf = (id: LayerId): Kind[] => (id === 'ore' || id === 'herbs' ? kinds[id] : [])
+  const kindsOf = (id: LayerId): Kind[] => (isGather(id) ? kinds[id] : [])
   /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
   function kindShownNow(): (p: FixedPin) => boolean {
     const off = new Set(kindsOff)
     const skill = { ore: hideGrey.includes('ore') ? skillOf('ore') : undefined, herbs: hideGrey.includes('herbs') ? skillOf('herbs') : undefined }
     return (p) => {
+      // A place of catches: while any of its fish is shown.
+      if (p.caught) return p.caught.some(([item]) => !off.has(fishKey(item)))
       if (!p.kind) return true
-      const layer = p.layers[0] === 'ore' ? 'ore' : 'herbs'
+      const layer = p.layers[0] as GatherLayer
       if (off.has(`${layer}:${p.kind}`)) return false
-      return !skill[layer] || p.need === undefined || gatherColour(p.need, skill[layer]) !== 'grey'
+      const had = layer === 'fishing' ? undefined : skill[layer]
+      return !had || p.need === undefined || gatherColour(p.need, had) !== 'grey'
     }
   }
-  /** Whether a layer is on: ore and herbs for the character shown, the others as the player left them. */
-  const layerOn = (id: LayerId): boolean => (id === 'ore' || id === 'herbs' ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
+  /** Whether a layer is on: ore, herbs and fishing for the character shown, the others as the player left them. */
+  const layerOn = (id: LayerId): boolean => (isGather(id) ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
   function setLayer(id: LayerId, on: boolean): void {
-    if (id === 'ore' || id === 'herbs') gather = gatherChosen(gather, who, id, skillOf(id), on)
+    if (isGather(id)) gather = gatherChosen(gather, who, id, skillOf(id), on)
     else layers[id] = on
   }
   /** Turns a whole group of layers on or off. */
@@ -1789,7 +1832,7 @@
   }
   // A choice the character's skills have come to agree with (a profession learned since) is forgotten.
   $effect(() => {
-    const settled = gatherSettled(gather, who, { ore: skillOf('ore'), herbs: skillOf('herbs') })
+    const settled = gatherSettled(gather, who, { ore: skillOf('ore'), herbs: skillOf('herbs'), fishing: skillOf('fishing') })
     if (settled !== gather) gather = settled
   })
   // They are painted on one canvas, not made one element each: three thousand elements over the map
@@ -1839,11 +1882,11 @@
   // read while Leaflet paints, inside whatever effect moved the map, a state would tie that effect to the 3D view.
   let hidden2d = false
   const FixedPinMark = L.CircleMarker.extend({
-    _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement } }) {
+    _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement; size?: number; count?: number } }) {
       if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
-  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
+  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number }) => L.CircleMarker
   const fixedGroup = L.layerGroup()
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
@@ -1874,7 +1917,7 @@
     const labelledAt = (where: L.LatLng): boolean => !!here && here.equals(where, 1e-6)
     const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layerOn(layer) && far >= FIXED_ZOOM[layer]))
     const shown = (layer: FixedLayer): boolean => showing.has(layer)
-    const kindShown = kindShownNow(), lists = new Set(marked)
+    const kindShown = kindShownNow(), lists = new Set(marked), fishOff = new Set(kindsOff)
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
       for (const { pin: p, at: where, zone } of laid) {
@@ -1885,23 +1928,26 @@
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
         // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
         const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
+        // A place of catches: the picture of its first fish shown, smaller than a pool's, with how many fish are shown there.
+        const fish = p.caught?.filter(([item]) => !fishOff.has(fishKey(item)))
+        const title = fish ? t('map.pins.catches') : p.name
+        const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', ')]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(iconOf(p, shown)), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}) })
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shown)), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(
             () => {
               const tip = document.createElement('span')
-              tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
-              if (p.sub) tip.append(document.createElement('br'), p.sub)
-              tip.append(document.createElement('br'), p.layers.map(layerName).join(', '))
+              tip.append(Object.assign(document.createElement('b'), { textContent: title }))
+              for (const line of lines) tip.append(document.createElement('br'), line)
               if (unlearned) tip.append(document.createElement('br'), t('map.pins.notLearned'))
               return tip
             },
             { direction: 'top', offset: [0, -9], className: 'tip' },
           )
           .on('click', () => {
-            labelPin({ x: where.lng, y: -where.lat }, p.name, [...(p.sub ? [p.sub] : []), p.layers.map(layerName).join(', ')], { zone, place: { x: p.x, y: p.y } })
+            labelPin({ x: where.lng, y: -where.lat }, title, lines, { zone, place: { x: p.x, y: p.y } })
             if (labelled && p.npc) labelled.npc = { ...p }
             if (labelled && p.npc) labelled.wowhead = { kind: 'npc', id: p.npc }
           })
@@ -2471,7 +2517,7 @@
 
 <svelte:window onkeydown={key} onhashchange={() => (counting = location.hash === '#fps')} />
 
-<div class="map" class:under={threeD} bind:this={holder}></div>
+<div class="map" class:under={threeD} class:mac={navigator.platform.startsWith('Mac')} bind:this={holder}></div>
 <div class="terrain" class:on={threeD} bind:this={terrainHost}><div class="map pins3d" bind:this={pinsHost}></div></div>
 {#if threeD && daylight && graphics.daynight && !inside}<DayRing {daylight} />{/if}
 {#if counting && threeD}<p class="fps">{t('map.fps', { fps })}</p>{/if}
@@ -2543,15 +2589,23 @@
       <div class="menu kindlist" id="kinds" role="group" aria-label={layerName(open)}>
         <div class="group">{layerName(open)}</div>
         <div class="scroll">
-          <label class="item kind" title={t('map.layers.hideGreyTip')}>
-            <input type="checkbox" class="check" disabled={!skill} checked={hideGrey.includes(open)} onchange={(e) => (hideGrey = toggled(hideGrey, open, e.currentTarget.checked))} />{t('map.layers.hideGrey')}
-            <span class="num">{skill === undefined ? t('map.layers.skillUnread') : skill ? t('map.layers.skill', { skill }) : t('map.layers.notLearned')}</span>
-          </label>
+          {#if open === 'fishing'}
+            <!-- Fishing asks no skill of a pool or a fish: one box for all of them instead, to keep a single fish. -->
+            {@const keys = kinds.fishing.map((k) => k.key)}
+            <label class="item kind">
+              <input type="checkbox" class="check" checked={keys.every((k) => !kindsOff.includes(k))} onchange={(e) => (kindsOff = e.currentTarget.checked ? kindsOff.filter((k) => !keys.includes(k)) : [...new Set([...kindsOff, ...keys])])} />{t('map.layers.allKinds')}
+            </label>
+          {:else}
+            <label class="item kind" title={t('map.layers.hideGreyTip')}>
+              <input type="checkbox" class="check" disabled={!skill} checked={hideGrey.includes(open)} onchange={(e) => (hideGrey = toggled(hideGrey, open, e.currentTarget.checked))} />{t('map.layers.hideGrey')}
+              <span class="num">{skill === undefined ? t('map.layers.skillUnread') : skill ? t('map.layers.skill', { skill }) : t('map.layers.notLearned')}</span>
+            </label>
+          {/if}
           {#each kinds[open] as k (k.key)}
             {@const colour = skill ? gatherColour(k.need, skill) : ''}
             <label class="item kind" class:faded={colour === 'grey' && hideGrey.includes(open)}>
               <input type="checkbox" class="check" checked={!kindsOff.includes(k.key)} onchange={(e) => (kindsOff = toggled(kindsOff, k.key, !e.currentTarget.checked))} />
-              <img src="{TILES}/items/{k.item}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{k.name}<span class="num {colour}">{k.need}</span>
+              <img src="{TILES}/items/{k.item}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{k.name}{#if k.need}<span class="num {colour}">{k.need}</span>{/if}
             </label>
           {/each}
         </div>
@@ -2580,7 +2634,7 @@
                     title={t('map.layers.kinds', { layer: layerName(layer.id) })}
                     onclick={(e) => {
                       e.preventDefault()
-                      kindsOpen = kindsOpen === layer.id ? null : (layer.id as 'ore' | 'herbs')
+                      kindsOpen = kindsOpen === layer.id ? null : (layer.id as GatherLayer)
                     }}
                   ></button>
                 {/if}
@@ -3163,6 +3217,18 @@
   }
   .map :global(.leaflet-container) {
     font: inherit;
+  }
+  /* On a Mac, where tiles meet between two pixels of the screen a light line shows (issue 479): at a half zoom, and at
+     every zoom when the window is zoomed (110% on a Retina screen is 2.2 pixels a point). Leaflet's own rule against
+     it (plus-lighter) leaves the line there; each tile half a pixel of its own larger, laid over the next one as it
+     is, closes it. A tile stretched past its zoom then also covers the edge of the next one, whose last pixel is
+     smoothed alone. The tiles are whole for this: the unexplored areas put white under their shade. Where a zone's tint
+     or a room fades out on the edge of a tile, the half pixel is laid twice and shows a little stronger: far less than
+     the line. Not on Windows, which shows no line. */
+  .map.mac :global(.leaflet-tile) {
+    mix-blend-mode: normal;
+    width: 256.5px !important;
+    height: 256.5px !important;
   }
   /* A dark light under a boss, and its name under the skull: light letters with a dark edge, like
      the names of the places. */

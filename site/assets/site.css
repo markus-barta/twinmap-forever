@@ -629,3 +629,97 @@ footer p + p {
     height: 20px;
   }
 }
+
+/* The live demo (M31): a plate over the first screen's map that opens it, the same play button on the picture of its
+   own section, and the line under the lead that leads there. */
+.try {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-decoration: none;
+  background: radial-gradient(closest-side, #0008, #0000);
+}
+.try-words {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 22px 12px 18px;
+  border-radius: 4px;
+  background: var(--float);
+  box-shadow:
+    inset 0 0 0 1px var(--bronze-600),
+    0 4px 16px #000c;
+}
+.try-words b {
+  font: 400 26px/1.2 Marcellus, Georgia, serif;
+  color: var(--gold);
+}
+.try-words small {
+  font-size: 16px;
+  color: var(--text-dim);
+}
+.play {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(#b3261a, #701008 55%, #520b06);
+  box-shadow:
+    inset 0 1px 0 #ffb09a66,
+    inset 0 0 0 2px var(--bronze-400),
+    0 0 0 3px #000,
+    0 4px 16px #000c;
+}
+.play::after {
+  content: '';
+  position: absolute;
+  left: 29px;
+  top: 22px;
+  border-left: 22px solid var(--gold);
+  border-top: 14px solid transparent;
+  border-bottom: 14px solid transparent;
+}
+.try:hover .play,
+.frame.still:hover .play {
+  filter: brightness(1.16);
+}
+.try:focus-visible {
+  outline: 2px solid var(--gold-pale);
+  outline-offset: -14px;
+}
+.try.still-play {
+  pointer-events: none;
+}
+.frame.still {
+  display: block;
+}
+.jump {
+  margin-top: 14px;
+  font-size: 19px;
+}
+.proof .words .btn {
+  margin-top: 22px;
+}
+@media (max-width: 560px) {
+  .play {
+    width: 56px;
+    height: 56px;
+  }
+  .play::after {
+    left: 22px;
+    top: 16px;
+    border-left-width: 18px;
+    border-top-width: 12px;
+    border-bottom-width: 12px;
+  }
+  .try-words b {
+    font-size: 21px;
+  }
+  .try-words small {
+    font-size: 14px;
+  }
+}
