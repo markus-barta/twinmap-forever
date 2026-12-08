@@ -27,6 +27,7 @@ Quests.lua
 Group.lua
 Bosses.lua
 Death.lua
+Battleground.lua
 Inbox.lua
 Log.lua
 FlightMasters.lua

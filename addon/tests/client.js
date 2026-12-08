@@ -256,6 +256,22 @@ const STUB = `
   -- on that map only. GAME.parents[map]: the map around a map, and GAME.continents[map] when that one is a continent.
   function UnitIsDeadOrGhost() return GAME.dead == true or GAME.ghost == true end
   function UnitIsGhost() return GAME.ghost == true end
+  -- A battleground: GAME.pois = { { id, name, x, y, texture } } the points of the map the character is on,
+  -- GAME.flags = { { x, y, picture } } its flags, x nil for one the game does not show.
+  C_AreaPoiInfo = {
+    GetAreaPOIForMap = function(map)
+      local ids = {}
+      for i, p in ipairs(map == GAME.map and GAME.pois or {}) do ids[i] = p[1] end
+      return ids
+    end,
+    GetAreaPOIInfo = function(_, id)
+      for _, p in ipairs(GAME.pois or {}) do
+        if p[1] == id then return { areaPoiID = id, name = p[2], position = CreateVector2D(p[3], p[4]), textureIndex = p[5] } end
+      end
+    end,
+  }
+  function GetNumBattlefieldFlagPositions() return GAME.flags and #GAME.flags or 0 end
+  C_PvP = { GetBattlefieldFlagPosition = function(i, map) local f = GAME.flags and GAME.flags[i] if f and map == GAME.map then return f[1], f[2], f[3] end end }
   C_DeathInfo = { GetCorpseMapPosition = function(map) local c = GAME.corpse return c and c.map == map and CreateVector2D(c.x, c.y) or nil end }
   function UnitLevel(unit) local c = CREATURE_OF(unit) if c then return c.level end return GAME.level end
   function UnitXP() return GAME.xp end

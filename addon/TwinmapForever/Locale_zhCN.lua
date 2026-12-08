@@ -48,8 +48,8 @@ ns.texts.zhCN = {
   ["alerts.undercutHour"] = "你的{item}（单价{limit}）被压价：拍卖行{price}（{hour}的价格）。",
 
   ["strip.reminder"] = "Twinmap：请勿遮挡微缩地图，\n不要旋转，缩到最小",
-  ["strip.tip"] = "在地下城中，Twinmap通过这个微缩地图找到你的位置。",
-  ["strip.tipHide"] = "右键点击以隐藏，直到下一个地下城。",
+  ["strip.tipInside"] = "在地下城和战场中，Twinmap通过这个微缩地图找到你的位置。",
+  ["strip.tipHideInside"] = "右键点击以隐藏，直到下一个地下城或战场。",
 
   ["options.flicker"] = "光敏性警告：Twinmap通过每秒多次改变游戏窗口边缘一条1像素宽的线的颜色，向应用传送数据。如果闪烁的光线会对你造成影响，请用下方的按钮暂停信号条，或随时输入/twinmap pause暂停。",
   ["options.row"] = "{label}：{value}",

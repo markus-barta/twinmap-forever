@@ -63,6 +63,9 @@ export default {
   },
 
   corner: {
+    pvp: 'JcJ',
+    pvpTip: 'Los mapas de los campos de batalla',
+    battlegrounds: 'Campos de batalla',
     // Place after a colon: "Volver a {place}" breaks on names with an article (al Baluarte).
     back: 'Volver: {place}',
     view3d: 'Vista 3D',
@@ -122,6 +125,10 @@ export default {
     zeppelinTo: 'Zepelín: {place}',
     entranceOf: 'Entrada: {name}',
     rareBoss: '{name} (raro)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Bandera de la Alianza',
+    flagHorde: 'Bandera de la Horda',
+    flag: 'Bandera',
     graveyard: 'Cementerio',
     corpse: 'Tu cadáver',
     notLearned: 'Ruta de vuelo aún no descubierta',

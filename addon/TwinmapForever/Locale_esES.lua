@@ -48,8 +48,8 @@ ns.texts.esES = {
   ["alerts.undercutHour"] = "Han superado tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas (precios de las {hour}).",
 
   ["strip.reminder"] = "Twinmap: minimapa despejado,\nsin rotar y con el zoom al mínimo",
-  ["strip.tip"] = "En las mazmorras, Twinmap te sitúa gracias a este minimapa.",
-  ["strip.tipHide"] = "Clic derecho para ocultarla hasta la próxima mazmorra.",
+  ["strip.tipInside"] = "En las mazmorras y los campos de batalla, Twinmap te sitúa gracias a este minimapa.",
+  ["strip.tipHideInside"] = "Clic derecho para ocultarla hasta la próxima mazmorra o el próximo campo de batalla.",
 
   ["options.flicker"] = "Aviso de fotosensibilidad: Twinmap envía datos a la aplicación cambiando muchas veces por segundo los colores de una línea de un píxel en el borde de la ventana del juego. Si las luces parpadeantes te afectan, pon la franja en pausa con el botón de abajo o en cualquier momento con /twinmap pause.",
   ["options.row"] = "{label}: {value}",

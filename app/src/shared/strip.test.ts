@@ -7,7 +7,7 @@ import { decodeRow, PROTOCOL, readStrip, stretchAfter, type Block } from './stri
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
 const strips = JSON.parse(readFileSync(join(__dirname, 'strips.fixture.json'), 'utf8')) as Record<
-  'session' | 'narrow' | 'newer' | 'older' | 'instance' | 'side',
+  'session' | 'narrow' | 'newer' | 'older' | 'instance' | 'side' | 'battle',
   string[]
 >
 
@@ -49,6 +49,19 @@ test('into a dungeon and out: the position says which instance, and where in it 
     { zone: 'The Deadmines', sub: '', facing: 90, inst: { id: 36, name: 'Deadmines', kind: 'party' } },
     { zone: 'Westfall', sub: 'Moonbrook', map: 1436, x: 42.3, y: 65.71, facing: 90 },
   ])
+})
+
+test('into a battleground and out: its bases come with their pictures, a change comes, and out of it nothing more', () => {
+  const game = createGame()
+  const seen = strips.battle.map((s) => {
+    game.feed(decodeRow(pixels(s)))
+    return game.state.sections.bg
+  })
+  expect(seen.filter((bg, i) => bg !== seen[i - 1])).toEqual([
+    { id: 529, map: 1461, p: [[59, 28.2, 16, 'Gold Mine'], [58.8, 58.4, 31, 'Farm']], f: [] },
+    { id: 529, map: 1461, p: [[59, 28.2, 16, 'Gold Mine'], [58.8, 58.4, 34, 'Farm']], f: [] },
+  ])
+  expect(game.state.sections.pos).toMatchObject({ zone: 'Arathi Highlands', map: 1417 })
 })
 
 test('a block read many times while it is up counts once', () => {

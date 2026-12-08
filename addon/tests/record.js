@@ -55,7 +55,17 @@ function record() {
   const side = enterWorld(null, 'local ns = ...; ns.db.position = "LEFT"');
   side.run(10);
 
-  return { session: session.strips(), narrow: narrow.plain(), newer: newer.strips(), older: older.strips(), instance: instance.strips(), side: side.strips() };
+  // Into Arathi Basin: the bases as they stand, the farm taken by the Horde, then out of it.
+  const battle = enterWorld();
+  battle.run(10);
+  battle.lua('GAME.instance = { name = "Arathi Basin", kind = "pvp", id = 529 }; GAME.zone, GAME.sub, GAME.map, GAME.x = "Arathi Basin", "", 1461, nil; GAME.pois = { { 1624, "Gold Mine", 0.590, 0.282, 16 }, { 1629, "Farm", 0.588, 0.584, 31 } }');
+  battle.run(3);
+  battle.lua('GAME.pois[2] = { 1633, "Farm", 0.588, 0.584, 34 }');
+  battle.run(3);
+  battle.lua('GAME.instance, GAME.pois = nil, nil; GAME.zone, GAME.sub, GAME.map, GAME.x = "Arathi Highlands", "Refuge Pointe", 1417, 0.45');
+  battle.run(3);
+
+  return { session: session.strips(), narrow: narrow.plain(), newer: newer.strips(), older: older.strips(), instance: instance.strips(), side: side.strips(), battle: battle.strips() };
 }
 
 module.exports = { record, FILE };

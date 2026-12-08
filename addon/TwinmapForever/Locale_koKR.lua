@@ -49,8 +49,8 @@ ns.texts.koKR = {
   ["alerts.undercutHour"] = "내 경매 언더컷: {item}, 개당 {limit}, 경매장 {price} ({hour} 기준 가격).",
 
   ["strip.reminder"] = "Twinmap: 미니맵을 가리지 말고,\n회전 없이 끝까지 축소하십시오",
-  ["strip.tip"] = "던전 안에서는 이 미니맵으로 위치를 찾습니다.",
-  ["strip.tipHide"] = "오른쪽 클릭: 다음 던전까지 숨기기.",
+  ["strip.tipInside"] = "던전과 전장 안에서는 이 미니맵으로 위치를 찾습니다.",
+  ["strip.tipHideInside"] = "오른쪽 클릭: 다음 던전이나 전장까지 숨기기.",
 
   ["options.flicker"] = "광과민성 경고: Twinmap은 게임 창 가장자리에 있는 1픽셀 두께의 선 색을 1초에 여러 번 바꿔 앱으로 정보를 보냅니다. 깜박이는 빛에 영향을 받는다면 아래 버튼으로 띠를 일시 정지하거나, /twinmap pause로 언제든 일시 정지하십시오.",
   ["options.row"] = "{label}: {value}",

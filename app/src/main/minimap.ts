@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import type { Far, Position } from '../shared/game'
 import { inPiece, MIDDLE_YARDS, ROOM_PIXELS_PER_YARD as PIXELS_PER_YARD, roomPixels, type Interiors, type Piece } from '../shared/inside'
-import { facingOf, levelsOf, LIT, locate, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
+import { facingOf, levelsOf, LIT, locate, READ_INSIDE, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
 import { ROOM_LEFT } from '../shared/room-left'
 import { ROOM_VIEWS } from '../shared/room-views'
 import { pictureOfBlock } from '../shared/pixels'
@@ -343,9 +343,9 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
   }
   const minimap = (pos: Position | undefined, cut: (x: number, y: number, size: number) => Box | null, now: number): Inside | null => {
     const mini = readsMinimap(pos)
-    // Inside a dungeon or a raid with no minimap to read: said, so that a missing arrow has its reason.
+    // Inside a dungeon, a raid or a battleground with no minimap to read: said, so that a missing arrow has its reason.
     const told = pos?.inst?.mini
-    if (!mini && pos?.inst && (pos.inst.kind === 'party' || pos.inst.kind === 'raid')) report = { dungeon: pos.inst.id, pictures: floors.length, why: !told ? 'no minimap told' : told.turns ? 'minimap turns' : 'zoom not known', zoom: told?.zoom, size: told?.size }
+    if (!mini && pos?.inst && READ_INSIDE.includes(pos.inst.kind ?? '')) report = { dungeon: pos.inst.id, pictures: floors.length, why: !told ? 'no minimap told' : told.turns ? 'minimap turns' : 'zoom not known', zoom: told?.zoom, size: told?.size }
     else if (!mini) report = null
     if (!mini || !pos?.inst) {
       // Outside: nothing is read, and the place known in the last dungeon is let go (its pictures stay, for going back in).

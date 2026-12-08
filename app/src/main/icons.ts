@@ -17,6 +17,9 @@ import { encodePng } from './png'
 // File numbers of build 1.60.1.70862, found by name in the community's list of files.
 /** Interface/Minimap/Tracking: drawn as they are. */
 const TRACKING = { flight: 136456, inn: 136458, bank: 136453, auction: 136452, stable: 136466, repair: 136465, class: 136455, profession: 136463, food: 136457, reagents: 136464, ammunition: 136451, poisons: 136462 }
+/** Interface/Minimap/POIIcons: the game's sheet of the icons of its maps' points, 14 cells of 18 pixels a row. The
+ * battlegrounds' bases, towers, graveyards and flags are drawn from it, the cell the game gives (shared/battleground.ts). */
+const POI_ICONS = 136441
 /** Interface/Cursor: the picture beside the pointer. `ore` is for a vein whose ore has no picture. */
 const CURSORS = { herbs: 131018, vendors: 131014, ore: 131025 }
 const ITEM_FILE = 841626, ITEM_ICON = 7 // the table of the items, and its column with the number of the picture
@@ -35,7 +38,7 @@ const SHEET_NAMES: Record<string, string> = {
 }
 /** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again,
  * and so is one made before a fish came into the table of fishing (its picture is new). */
-export const ICONS_MADE = `made-8-${Object.keys(FISH).length}`
+export const ICONS_MADE = `made-9-${Object.keys(FISH).length}`
 
 const SIZE = 32 // of an icon cut from an item's picture: the size of the others
 const FRAME = 5 // pixels of border an item's picture has on each side, of 64
@@ -135,6 +138,7 @@ export function writeIcons(files: ClientFiles, folder: string): void {
     }
   }
   for (const [name, id] of Object.entries(TRACKING)) write(name, id)
+  write('poiicons', POI_ICONS)
   for (const [name, id] of Object.entries(CURSORS)) write(name, id, withoutPointer)
   let items: ReturnType<typeof readTable> | null = null
   try {

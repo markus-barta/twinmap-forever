@@ -34,13 +34,17 @@ export const MAP_FILE = 1349477
 export const ROOM_PICTURES_FILE = 1323241
 export const ENCOUNTERS_FILE = 1347279
 export const INTERIORS_FILE = 'interiors.json'
-const FORMAT = 4 // 1 had no bosses, 2 no levels and no buildings, 3 no rooms
+const FORMAT = 5 // 1 had no bosses, 2 no levels and no buildings, 3 no rooms, 4 no battlegrounds
 
 // Which column is what, found by reading the real tables.
 const NAME = 1, KIND = 8, WORLD_FILE = 21
 const ROOM = 0, ACROSS = 1, UP = 2, PICTURE = 3
 const BOSS = 0, BOSS_MAP = 2, DIFFICULTY = 3, ORDER = 4
-const KINDS: Record<number, 'dungeon' | 'raid'> = { 1: 'dungeon', 2: 'raid' }
+// 3: the battlegrounds, drawn and followed as dungeons are (M34). Warsong Gulch (Winter), a map of Forever, is of kind 0,
+// a continent's, and is taken by its number.
+const KINDS: Record<number, 'dungeon' | 'raid'> = { 1: 'dungeon', 2: 'raid', 3: 'dungeon' }
+const BY_NUMBER: Record<number, 'dungeon'> = { 2996: 'dungeon' }
+const kindOf = (row: { id: number; int: (column: number) => number }): 'dungeon' | 'raid' | undefined => KINDS[row.int(KIND)] ?? BY_NUMBER[row.id]
 
 const PIECE_YARDS = 128 // what a piece of a large room covers
 
@@ -57,7 +61,7 @@ interface RoomPicture { room: number; across: number; up: number; file: number }
 export interface Placed { file: number; u: number; v: number; height: number; turn: number; scale: number }
 export interface Building { number: number; rooms: { min: number[]; max: number[] }[] }
 
-/** The continents, dungeons and raids of the game's table of maps, each with the bosses the table of encounters gives it. */
+/** The continents, dungeons, raids and battlegrounds of the game's table of maps, each with the bosses the table of encounters gives it. */
 export function mapEntries(maps: Table, encounters: Table): MapEntry[] {
   // A map may list its bosses again for other ways of playing it (leftovers of other versions of
   // the game among them): where the plain way has any, only those count.
@@ -69,7 +73,7 @@ export function mapEntries(maps: Table, encounters: Table): MapEntry[] {
   }
   const out: MapEntry[] = []
   for (const row of maps.rows) {
-    const world = WORLDS.some((w) => w.continent === row.id), kind = world ? 'world' : KINDS[row.int(KIND)]
+    const world = WORLDS.some((w) => w.continent === row.id), kind = world ? 'world' : kindOf(row)
     if (!kind) continue
     const all = world ? [] : (fights.get(row.id) ?? []), plain = all.filter((f) => f.plain)
     out.push({ id: row.id, name: row.text(NAME), kind, worldFile: row.int(WORLD_FILE), bosses: [...new Set((plain.length ? plain : all).map((f) => f.name))] })
@@ -80,7 +84,7 @@ export function mapEntries(maps: Table, encounters: Table): MapEntry[] {
 /** The world file of a dungeon or a raid, by the game's number of its map; null for any other map. */
 export function dungeonWorldFile(maps: Table, id: number): number | null {
   const row = maps.rows.find((r) => r.id === id)
-  return row && KINDS[row.int(KIND)] ? row.int(WORLD_FILE) : null
+  return row && kindOf(row) ? row.int(WORLD_FILE) : null
 }
 
 /** The pictures of the rooms of every building: building number -> its pictures. */

@@ -67,7 +67,7 @@ ns.Json = Json -- Sheet.lua tells a change by the text
 -- Sections: what gets sent. Each builder runs in a pcall.
 ---------------------------------------------------------------------------
 
--- Inside a dungeon or a raid the minimap is put at its widest once, on the way in: the app finds
+-- Inside a dungeon, a raid or a battleground the minimap is put at its widest once, on the way in: the app finds
 -- the place from its picture, and the more rooms it shows the surer the place. On the way out it
 -- goes back to what it was, unless the game or the player has changed it meanwhile. The zoom of
 -- before is kept in the saved choices, so reloading the interface inside does not lose it.
@@ -86,9 +86,9 @@ local function Widen(inside)
   end
 end
 
--- Inside a dungeon or a raid, a line in red under the minimap: the app finds the place from its picture there, so
+-- Inside a dungeon, a raid or a battleground, a line in red under the minimap: the app finds the place from its picture there, so
 -- it must be in view, with nothing over it, not turning and at its widest. It shows on the way in; a right click
--- hides it until the next dungeon; on the way out it goes.
+-- hides it until the next one; on the way out it goes.
 local reminder, reminded
 local function Remind(inside)
   if not Minimap or inside == reminded then return end
@@ -108,8 +108,8 @@ local function Remind(inside)
       if not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
       GameTooltip:SetText("Twinmap Forever")
-      GameTooltip:AddLine(ns.L["strip.tip"], 1, 1, 1, true)
-      GameTooltip:AddLine(ns.L["strip.tipHide"], 0, 1, 0)
+      GameTooltip:AddLine(ns.L["strip.tipInside"], 1, 1, 1, true)
+      GameTooltip:AddLine(ns.L["strip.tipHideInside"], 0, 1, 0)
       GameTooltip:Show()
     end)
     reminder:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -125,8 +125,8 @@ end
 -- Whether the mouse is over the minimap: the game then shows the names of the players nearby on it.
 -- Looked at every frame, and said with the position for a few seconds after, so that a moment
 -- between two positions is not missed: the app takes no picture of the minimap for the
--- participation programme then, and drops those just taken. Only inside a dungeon or a raid, the
--- only places the app takes pictures: one call a frame there, none elsewhere.
+-- participation programme then, and drops those just taken. Only inside a dungeon, a raid or a battleground, the
+-- only places the app reads the minimap: one call a frame there, none elsewhere.
 -- ponytail: the mouse only, as the user chose; a tooltip opened elsewhere that lies over the minimap is in the picture.
 local COVERED_FOR = 3
 local coveredAt, watching
@@ -159,7 +159,7 @@ local function BuildPos()
   -- Inside a dungeon, a raid or a battleground: which one. It travels with the position, so the
   -- app never holds the place of one moment with the instance of another.
   local name, kind, id = ns.Instance()
-  watching = kind == "party" or kind == "raid"
+  watching = kind == "party" or kind == "raid" or kind == "pvp"
   Widen(watching)
   Remind(watching)
   if Str(kind) and kind ~= "none" and Num(id) then
@@ -167,11 +167,11 @@ local function BuildPos()
     -- Where in it, if the game tells addons: yards of the world, north then west, to the yard.
     local north, west = Try(UnitPosition, "player")
     if Num(north) and Num(west) then inst.x, inst.y = Round(north, 1), Round(west, 1) end
-    -- In a dungeon or a raid the game tells addons no place: the app finds it from the picture of
+    -- In a dungeon, a raid or a battleground the game tells addons no place: the app finds it from the picture of
     -- the minimap on the screen. So here, and nowhere else, it is told where the minimap is: the
     -- pixels of its middle from the top left of the window, its width, its zoom, and whether it
     -- turns with the character.
-    if (kind == "party" or kind == "raid") and Minimap then
+    if watching and Minimap then
       local cx, cy = Try(Minimap.GetCenter, Minimap)
       local width, scale = Num(Try(Minimap.GetWidth, Minimap)), Num(Try(Minimap.GetEffectiveScale, Minimap))
       local _, physH = GetPhysicalScreenSize()

@@ -87,7 +87,7 @@ test('a value the game hides during a fight is never sent', () => {
   assert.deepEqual(positions(addon)[0].inst, { id: 36, kind: 'party' });
 });
 
-test('in a dungeon the position says where the minimap is on the window, and nowhere else', () => {
+test('in a dungeon or a battleground the position says where the minimap is on the window, and nowhere else', () => {
   // A minimap of 198 units at a scale of 0.64 on a window 1440 pixels high, as measured in the game.
   const MINIMAP = `
     GAME.width, GAME.height = 2560, 1440
@@ -130,10 +130,10 @@ test('in a dungeon the position says where the minimap is on the window, and now
   addon.run(4);
   assert.equal(positions(addon).at(-1).inst.mini.hid, undefined);
 
-  // A battleground is an instance too, but the game tells the place there: no minimap is asked for.
+  // A battleground: there too the game tells addons no place (M34-F1), and the minimap is said as in a dungeon.
   addon.lua('GAME.instance = { name = "Warsong Gulch", kind = "pvp", id = 489 }');
   addon.run(2);
-  assert.equal(positions(addon).at(-1).inst.mini, undefined);
+  assert.equal(positions(addon).at(-1).inst.mini.size, 238);
 
   // Out again: nothing of the minimap goes out.
   addon.lua('GAME.instance = nil; GAME.zone, GAME.sub, GAME.map, GAME.x = "Westfall", "Moonbrook", 1436, 0.42');

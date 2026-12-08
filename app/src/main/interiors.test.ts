@@ -153,8 +153,9 @@ test('the tables give the continents, dungeons and raids, and the pictures of ea
     { id: 4, cells: ['Onyxia', 4, 249, 9, 0] },
     { id: 5, cells: ['No Longer in Use', 5, 0, 0, 0] },
   ])
-  const maps = mapEntries(table([mapRow(0, 'Eastern Kingdoms', 0, 775971), mapRow(36, 'Deadmines', 1, 780605), mapRow(249, "Onyxia's Lair", 2, 789922), mapRow(30, 'Alterac Valley', 3, 790112), mapRow(25, 'Scott Test', 0, 863335)]), fights)
-  expect(maps.map((m) => [m.id, m.kind])).toEqual([[0, 'world'], [36, 'dungeon'], [249, 'raid']])
+  const maps = mapEntries(table([mapRow(0, 'Eastern Kingdoms', 0, 775971), mapRow(36, 'Deadmines', 1, 780605), mapRow(249, "Onyxia's Lair", 2, 789922), mapRow(30, 'Alterac Valley', 3, 790112), mapRow(25, 'Scott Test', 0, 863335), mapRow(2996, 'Warsong Gulch (Winter)', 0, 7000001)]), fights)
+  // A battleground is followed as a dungeon is; the winter Warsong Gulch of Forever, of a continent's kind, by its number.
+  expect(maps.map((m) => [m.id, m.kind])).toEqual([[0, 'world'], [36, 'dungeon'], [249, 'raid'], [30, 'dungeon'], [2996, 'dungeon']])
   // In the game's order, the plain way of playing only; a raid that has no plain way keeps what it has.
   expect(maps[1]).toEqual({ id: 36, name: 'Deadmines', kind: 'dungeon', worldFile: 780605, bosses: ["Rhahk'Zor", 'Sneed', 'Edwin VanCleef'] })
   expect([maps[0]!.bosses, maps[2]!.bosses]).toEqual([[], ['Onyxia']])
@@ -207,7 +208,7 @@ test('a dungeon is converted once: its pictures as the game has them, its ground
     reads = 0
     expect(finishedInteriors(folder)).toEqual(made)
     expect(reads).toBe(0)
-    expect(JSON.parse(readFileSync(join(folder, INTERIORS_FILE), 'utf8')).format).toBe(4)
+    expect(JSON.parse(readFileSync(join(folder, INTERIORS_FILE), 'utf8')).format).toBe(5)
     // A list made before Zephras Isle was drawn is made again.
     writeFileSync(join(folder, INTERIORS_FILE), JSON.stringify({ ...made, maps: made.maps.filter((m) => m.id !== 2991) }))
     expect(finishedInteriors(folder)).toBeNull()

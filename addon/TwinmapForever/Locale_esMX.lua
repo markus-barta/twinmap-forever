@@ -48,8 +48,8 @@ ns.texts.esMX = {
   ["alerts.undercutHour"] = "Superaron tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas (precios de las {hour}).",
 
   ["strip.reminder"] = "Twinmap: minimapa despejado,\nsin rotar y con el zoom al mínimo",
-  ["strip.tip"] = "En los calabozos, Twinmap te ubica con este minimapa.",
-  ["strip.tipHide"] = "Clic derecho para ocultarla hasta el siguiente calabozo.",
+  ["strip.tipInside"] = "En los calabozos y los campos de batalla, Twinmap te ubica con este minimapa.",
+  ["strip.tipHideInside"] = "Clic derecho para ocultarla hasta el siguiente calabozo o campo de batalla.",
 
   ["options.flicker"] = "Advertencia de fotosensibilidad: Twinmap envía datos a la aplicación cambiando muchas veces por segundo los colores de una línea de un píxel en el borde de la ventana del juego. Si las luces parpadeantes te afectan, pausa la franja con el botón de abajo o en cualquier momento con /twinmap pause.",
   ["options.row"] = "{label}: {value}",

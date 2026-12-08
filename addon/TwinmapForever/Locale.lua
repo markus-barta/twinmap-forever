@@ -67,10 +67,10 @@ ns.texts = {
     ["alerts.undercut"] = "Your {item} at {limit} each is undercut: {price} at the auction house.",
     ["alerts.undercutHour"] = "Your {item} at {limit} each is undercut: {price} at the auction house (prices of {hour}).",
 
-    -- The red line under the minimap inside a dungeon, on two lines, and its tooltip (Strip.lua).
+    -- The red line under the minimap inside a dungeon, a raid or a battleground, on two lines, and its tooltip (Strip.lua).
     ["strip.reminder"] = "Twinmap: keep the minimap clear,\nnot rotated, zoomed all the way out",
-    ["strip.tip"] = "Inside dungeons the app finds your place from this minimap.",
-    ["strip.tipHide"] = "Right-click to hide it until the next dungeon.",
+    ["strip.tipInside"] = "Inside dungeons and battlegrounds the app finds your place from this minimap.",
+    ["strip.tipHideInside"] = "Right-click to hide it until the next dungeon or battleground.",
 
     -- The addon's page in the game's settings (Options.lua). A button reads options.row: "Strip: On". Buttons are 180 wide.
     -- At the top of the strip's page; the button below is the Strip one (On, Paused).

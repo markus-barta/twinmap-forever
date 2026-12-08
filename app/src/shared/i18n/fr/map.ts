@@ -63,6 +63,9 @@ export default {
   },
 
   corner: {
+    pvp: 'JcJ',
+    pvpTip: 'Les cartes des champs de bataille',
+    battlegrounds: 'Champs de bataille',
     // Place after a colon: "Retour à {place}" breaks on names with an article (au Cap).
     back: 'Retour : {place}',
     view3d: 'Vue 3D',
@@ -123,6 +126,10 @@ export default {
     zeppelinTo: 'Zeppelin : {place}',
     entranceOf: 'Entrée : {name}',
     rareBoss: '{name} (rare)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: "Drapeau de l'Alliance",
+    flagHorde: 'Drapeau de la Horde',
+    flag: 'Drapeau',
     graveyard: 'Cimetière',
     corpse: 'Votre cadavre',
     notLearned: 'Trajet aérien pas encore découvert',

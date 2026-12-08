@@ -48,8 +48,8 @@ ns.texts.deDE = {
   ["alerts.undercutHour"] = "Deine Auktion von {item} für {limit} pro Stück wurde unterboten: {price} im Auktionshaus (Preise von {hour}).",
 
   ["strip.reminder"] = "Twinmap: Minikarte frei halten,\nnicht drehen, ganz herausgezoomt",
-  ["strip.tip"] = "In Dungeons findet Twinmap Euch über diese Minikarte.",
-  ["strip.tipHide"] = "Rechtsklick blendet sie bis zum nächsten Dungeon aus.",
+  ["strip.tipInside"] = "In Dungeons und auf Schlachtfeldern findet Twinmap Euch über diese Minikarte.",
+  ["strip.tipHideInside"] = "Rechtsklick blendet sie bis zum nächsten Dungeon oder Schlachtfeld aus.",
 
   ["options.flicker"] = "Warnung zur Lichtempfindlichkeit: Twinmap sendet Daten an die App, indem es viele Male pro Sekunde die Farben einer ein Pixel hohen Linie am Rand des Spielfensters ändert. Wenn Euch flackerndes Licht zu schaffen macht, pausiert den Streifen mit der Schaltfläche unten oder jederzeit mit /twinmap pause.",
   ["options.row"] = "{label}: {value}",

@@ -3,6 +3,7 @@
   // character as an arrow. It follows the character until the player drags the map away.
   // Inside a dungeon or a raid it shows that instead: its rooms, its bosses, its entrance.
   import { TILES } from './web'
+  import { battlePoints } from '../../shared/battleground'
   import { layout as sides, setMapRight } from './frame.svelte'
   import { arrow as arrowLook } from './arrow.svelte'
   import { graphics, setGraphics } from './graphics.svelte'
@@ -32,7 +33,7 @@
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
@@ -70,7 +71,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -117,6 +118,23 @@
   let layers = $state(layersFrom(localStorage.getItem('layers'), localStorage.getItem('routesOff') ? [] : ['routes']))
   localStorage.setItem('routesOff', '1')
   let layersOpen = $state(false)
+  // The battlegrounds the PvP button opens by hand, in its list's order (M34-F6): their maps as when one goes in, no arrow.
+  const BATTLEGROUNDS = [30, 489, 2996, 529, 2997]
+  // A map whose rooms reach far past where one plays, framed on the field: Darkspear Islands on its three islands,
+  // x -775..290, y 1560..2240 yards of the world, measured against its five points (design/battlegrounds.md), not its islets far off.
+  const FRAMES: Record<number, Box> = { 2997: [MIDDLE_YARDS - 2240, MIDDLE_YARDS - 290, MIDDLE_YARDS - 1560, MIDDLE_YARDS + 775] }
+  let pvpOpen = $state(false)
+  // The battlegrounds the app has the map of, with the game's names, read when the list opens.
+  let pvpList = $state<{ id: number; name: string }[]>([])
+  function togglePvp(): void {
+    pvpList = BATTLEGROUNDS.flatMap((id) => interiors?.maps.filter((d) => d.id === id && d.kind !== 'world').slice(0, 1) ?? [])
+    pvpOpen = !pvpOpen
+  }
+  // The list opens from the button's left edge; where that would take it past the map's right margin (a narrow window,
+  // a battleground open with its name and Back on the line), from the button's right edge instead.
+  function inMap(menu: HTMLElement): void {
+    if (menu.getBoundingClientRect().right > menu.closest('.corner')!.getBoundingClientRect().right) Object.assign(menu.style, { left: 'auto', right: '0' })
+  }
   // Of ore and herbs: the kinds turned off ("ore:copper", "herbs:Peacebloom") and the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.
   const savedList = (key: string): string[] => {
@@ -902,11 +920,13 @@
     const here = pos?.inst?.id === m.id ? yardsInside(pos.inst) : undefined, asked = parts.findIndex((p) => p.name === wing)
     partShown = asked >= 0 ? asked : here ? partAt(parts.map((p) => p.box), here) : 0
     const framed = dungeons.filter((d) => d.name === wing)
-    const box = parts.length
-      ? parts[partShown]!.box
-      : dungeons.length
-      ? (framed.length ? framed : dungeons).reduce<Box>((all, d) => [Math.min(all[0], d.bounds[0]), Math.min(all[1], d.bounds[1]), Math.max(all[2], d.bounds[2]), Math.max(all[3], d.bounds[3])], [Infinity, Infinity, -Infinity, -Infinity])
-      : boxOf(m.pieces)
+    const box =
+      FRAMES[m.id] ??
+      (parts.length
+        ? parts[partShown]!.box
+        : dungeons.length
+        ? (framed.length ? framed : dungeons).reduce<Box>((all, d) => [Math.min(all[0], d.bounds[0]), Math.min(all[1], d.bounds[1]), Math.max(all[2], d.bounds[2]), Math.max(all[3], d.bounds[3])], [Infinity, Infinity, -Infinity, -Infinity])
+        : boxOf(m.pieces))
     if (box) map.fitBounds(boundsOfBox(box), { animate: false }) // at once: the arrow is placed against this view
   }
 
@@ -2326,6 +2346,30 @@
       .addTo(hearthLayer)
     hearthLayer.addTo(map)
   })
+  // A battleground's bases, towers, graveyards, mines and flags as they stand (M34-F4, shared/battleground.ts): the game's
+  // own icons, the cell its map gives each, 26 pixels with the whole field in view and 34 from closer (chosen in M34-F2).
+  // Elements, so the 3D view shows them too (pins3d.ts). Only for the battleground the character is in.
+  const battleLayer = L.layerGroup()
+  const POI_SHEET = 'poiicons' // the game's sheet, 14 cells of 18 pixels a row (main/icons.ts)
+  const battleIn = $derived(pos?.inst?.id)
+  const battle = $derived(inside && battleIn === inside.id ? battlePoints(battleground, { id: battleIn }, maps) : [])
+  $effect(() => {
+    battleLayer.clearLayers()
+    const box = inside && battle.length ? boxOf(inside.pieces) : null
+    if (!map || !box) return void battleLayer.remove()
+    const size = zoom >= map.getBoundsZoom(boundsOfBox(box)) + 1 ? 34 : 26
+    for (const p of battle) {
+      const cell = document.createElement('div')
+      cell.className = 'sheet'
+      cell.style.backgroundImage = `url(${TILES}/icons/${POI_SHEET}.png)`
+      for (const [name, value] of [['--size', size], ['--column', p.cell % 14], ['--row', Math.floor(p.cell / 14)]] as const) cell.style.setProperty(name, String(value))
+      const marker = L.marker(atYards(p.at), { keyboard: false, zIndexOffset: 650, icon: L.divIcon({ className: 'door battle', iconSize: [size, size], html: cell }) })
+      const name = p.flag ? t(`map.pins.${p.flag === 'none' ? 'flag' : p.flag === 'alliance' ? 'flagAlliance' : 'flagHorde'}`) : p.name
+      if (name) marker.bindTooltip(name, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
+      marker.addTo(battleLayer)
+    }
+    battleLayer.addTo(map)
+  })
   $effect(() => {
     deathLayer.clearLayers()
     const { back: to, yard } = deathAt
@@ -2469,6 +2513,7 @@
     if (e.key === 'Escape') {
       if (labelled) labelled = null
       else if (kindsOpen) kindsOpen = null
+      else if (pvpOpen) pvpOpen = false
       else layersOpen = false
     } else if (e.key === 'l' || e.key === 'L') layersOpen = !layersOpen
     else if (e.key === 'f' || e.key === 'F') follow()
@@ -2515,7 +2560,7 @@
   })
 </script>
 
-<svelte:window onkeydown={key} onhashchange={() => (counting = location.hash === '#fps')} />
+<svelte:window onkeydown={key} onpointerdown={(e) => { if (pvpOpen && !(e.target as Element).closest?.('.pvp')) pvpOpen = false }} onhashchange={() => (counting = location.hash === '#fps')} />
 
 <div class="map" class:under={threeD} class:mac={navigator.platform.startsWith('Mac')} bind:this={holder}></div>
 <div class="terrain" class:on={threeD} bind:this={terrainHost}><div class="map pins3d" bind:this={pinsHost}></div></div>
@@ -2574,6 +2619,19 @@
         <button class="btn" aria-pressed={dungeonRoute} title={t(routesHere.some((r) => r.rough) ? 'map.corner.routeRoughTip' : 'map.corner.routeTip')} onclick={() => setDungeonRoute(!dungeonRoute)}>{t('map.corner.route')}</button>
       {/if}
     {/if}
+    <!-- PvP before the continents: its list opens to the right of it, where the row leaves room inside the map. -->
+    <span class="pvp">
+      <button class="btn" aria-pressed={!!inside && BATTLEGROUNDS.includes(inside.id)} aria-expanded={pvpOpen} aria-controls="pvp" title={t('map.corner.pvpTip')} onclick={togglePvp}>{t('map.corner.pvp')}</button>
+      {#if pvpOpen}
+        <!-- Under the button, the game's names of the battlegrounds; the one on show lit. -->
+        <div class="menu" id="pvp" use:inMap role="menu" aria-label={t('map.corner.battlegrounds')} in:fly={drop()} out:fade={gone}>
+          <div class="group">{t('map.corner.battlegrounds')}</div>
+          {#each pvpList as m (m.id)}
+            <button class="item" role="menuitemradio" aria-checked={inside?.id === m.id} onclick={() => ((pvpOpen = false), openDungeon(m.id))}>{m.name}</button>
+          {/each}
+        </div>
+      {/if}
+    </span>
     {#each [1, 0, 2991] as const as which (which)}
       <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
     {/each}
@@ -2871,6 +2929,22 @@
        hair of a gap: in a longer language the buttons go on two lines rather than over the name. */
     max-width: calc(100cqw - 48px - var(--readout, 0px));
   }
+  /* The list of the PvP button opens under it, from its left edge (or its right one: inMap), over the map, over Layers
+     and over the 2D/3D switch, whose labels stand at z-index 1. */
+  .pvp {
+    position: relative;
+  }
+  .pvp .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 2;
+    min-width: 0;
+    width: max-content;
+  }
+  .pvp .item[aria-checked='true'] {
+    background-color: var(--glint-1f);
+  }
   .tag {
     margin-right: 4px;
     color: var(--white);
@@ -3086,6 +3160,16 @@
       0 0 2px var(--map-edge),
       0 0 2px var(--map-edge),
       0 1px 2px var(--map-edge);
+  }
+  /* A point of a battleground: a cell of the game's sheet of icons, with a shadow to stand off the ground. */
+  .map :global(.battle) {
+    filter: drop-shadow(0 1px 2px #000c);
+  }
+  .map :global(.battle .sheet) {
+    width: calc(var(--size) * 1px);
+    height: calc(var(--size) * 1px);
+    background-position: calc(var(--column) * var(--size) * -1px) calc(var(--row) * var(--size) * -1px);
+    background-size: calc(var(--size) * 256px / 18) calc(var(--size) * 512px / 18);
   }
   .map :global(.me),
   .map :global(.door),

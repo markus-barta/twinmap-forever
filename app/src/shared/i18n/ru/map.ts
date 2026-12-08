@@ -64,6 +64,9 @@ export default {
   },
 
   corner: {
+    pvp: 'PvP',
+    pvpTip: 'Карты полей боя',
+    battlegrounds: 'Поля боя',
     // Place after a colon: "Назад в {place}" would need the case of each name.
     back: 'Назад: {place}',
     view3d: 'Вид 3D',
@@ -125,6 +128,10 @@ export default {
     entranceOf: 'Вход: {name}',
     // Rare as the game's map legend says it for creatures (glossary): neuter, so it does not agree with the boss's name.
     rareBoss: '{name} (редкое)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Флаг Альянса',
+    flagHorde: 'Флаг Орды',
+    flag: 'Флаг',
     graveyard: 'Кладбище',
     corpse: 'Ваше тело',
     notLearned: 'Маршрут полета еще не открыт',

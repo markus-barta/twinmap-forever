@@ -35,7 +35,7 @@ export function keptSections(before: LinkSnapshot | null, next: LinkSnapshot): L
 }
 
 /** The sections the window reads (App.svelte, and linkStatus): the only ones sent to it and to the phones. Main keeps the rest (sheet, questie, quests, objectives, model). */
-export const WINDOW_SECTIONS = ['char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time', 'waypoint']
+export const WINDOW_SECTIONS = ['bg', 'char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time', 'waypoint']
 
 /** The snapshot as the window and the phones get it: only the sections they read; when each section came stays whole, for linkStatus. */
 export function forWindow(link: LinkSnapshot): LinkSnapshot {

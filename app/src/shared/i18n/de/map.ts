@@ -64,6 +64,9 @@ export default {
   },
 
   corner: {
+    pvp: 'PvP',
+    pvpTip: 'Die Karten der Schlachtfelder',
+    battlegrounds: 'Schlachtfelder',
     // Place after a colon: "Zurück zu {place}" would need the case and article of each name (zum Schlingendorntal).
     back: 'Zurück: {place}',
     view3d: '3D-Ansicht',
@@ -124,6 +127,10 @@ export default {
     entranceOf: 'Eingang: {name}',
     // Rare as the game's map legend says it for creatures (glossary).
     rareBoss: '{name} (selten)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Flagge der Allianz',
+    flagHorde: 'Flagge der Horde',
+    flag: 'Flagge',
     graveyard: 'Friedhof',
     corpse: 'Euer Leichnam',
     notLearned: 'Flugroute noch nicht entdeckt',

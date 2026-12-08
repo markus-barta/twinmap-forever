@@ -311,13 +311,16 @@ export interface MinimapPlace {
   hid?: boolean
 }
 
+/** The kinds of instance the game tells addons no place in, where the minimap is read: dungeons, raids and battlegrounds. */
+export const READ_INSIDE: readonly string[] = ['party', 'raid', 'pvp']
+
 /**
- * Whether the minimap is to be read at all: only inside a dungeon or a raid, only when the addon
+ * Whether the minimap is to be read at all: only inside a dungeon, a raid or a battleground, only when the addon
  * says where it is, and not while it turns with the character. Everywhere else the screen is left alone.
  */
 export function readsMinimap(pos: { inst?: { kind?: string; mini?: MinimapPlace } } | undefined): MinimapPlace | null {
   const inst = pos?.inst, mini = inst?.mini
-  if (!inst || !mini || (inst.kind !== 'party' && inst.kind !== 'raid')) return null
+  if (!inst || !mini || !READ_INSIDE.includes(inst.kind ?? '')) return null
   if (mini.turns || !(mini.size >= 32 && mini.size <= 1024) || !Number.isFinite(mini.x) || !Number.isFinite(mini.y) || widthsOf(mini).length === 0) return null
   return mini
 }

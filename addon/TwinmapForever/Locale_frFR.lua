@@ -49,8 +49,8 @@ ns.texts.frFR = {
   ["alerts.undercutHour"] = "Votre enchère de {item} à {limit} l’unité est battue : {price} à l’Hôtel des ventes (prix de {hour}).",
 
   ["strip.reminder"] = "Twinmap\194\160: minicarte dégagée,\nsans rotation, zoom au plus loin",
-  ["strip.tip"] = "Dans les donjons, Twinmap vous situe grâce à cette minicarte.",
-  ["strip.tipHide"] = "Clic droit pour la cacher jusqu’au prochain donjon.",
+  ["strip.tipInside"] = "Dans les donjons et les champs de bataille, Twinmap vous situe grâce à cette minicarte.",
+  ["strip.tipHideInside"] = "Clic droit pour la cacher jusqu’au prochain donjon ou champ de bataille.",
 
   ["options.flicker"] = "Avertissement sur la photosensibilité\194\160: Twinmap envoie des données à l’application en changeant plusieurs fois par seconde les couleurs d’une ligne d’un pixel au bord de la fenêtre du jeu. Si la lumière clignotante vous gêne, mettez la bande en pause avec le bouton ci-dessous, ou à tout moment avec /twinmap pause.",
   ["options.row"] = "{label}\194\160: {value}",

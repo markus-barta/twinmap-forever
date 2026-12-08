@@ -85,15 +85,17 @@ test('the arrow in the middle of the minimap says which way the character faces'
   expect(facingOf({ size: 238, rgb: new Uint8Array(238 * 238 * 3).fill(90) })).toBeNull()
 })
 
-test('the minimap is read inside dungeons and raids only', () => {
+test('the minimap is read inside dungeons, raids and battlegrounds only', () => {
   const mini = { x: 2408, y: 187, size: 238, zoom: 0 }
   expect(readsMinimap({ inst: { kind: 'party', mini } })).toEqual(mini)
   expect(readsMinimap({ inst: { kind: 'raid', mini } })).toEqual(mini)
+  // A battleground: there too the game tells addons no place (M34-F1).
+  expect(readsMinimap({ inst: { kind: 'pvp', mini } })).toEqual(mini)
   // In the open world, in a city, under a roof: the addon names no instance, and nothing is read.
   expect(readsMinimap(undefined)).toBeNull()
   expect(readsMinimap({})).toBeNull()
-  // A battleground, where the game tells the place; an instance with no word of the minimap.
-  expect(readsMinimap({ inst: { kind: 'pvp', mini } })).toBeNull()
+  // An arena, and an instance with no word of the minimap.
+  expect(readsMinimap({ inst: { kind: 'arena', mini } })).toBeNull()
   expect(readsMinimap({ inst: { kind: 'party' } })).toBeNull()
   // A minimap that turns, a zoom not known, numbers that are not a place on a window.
   expect(readsMinimap({ inst: { kind: 'party', mini: { ...mini, turns: true } } })).toBeNull()
