@@ -62,6 +62,16 @@ test('standing still the place is found from the mark on the screen, sure, and g
   assert.equal(untouched(addon), 'true', 'out of the dungeon what the player tracked is back');
 });
 
+test('with nothing tracked on the way in, the place is found from the mark all the same', () => {
+  const addon = world();
+  addon.lua('QUEST = 0');
+  enter(addon);
+  addon.run(1);
+  const still = over(addon, 4);
+  assert.ok(still.every(Boolean), 'told all along');
+  assert.ok(worst(still) < 2, `within two yards: ${worst(still)}`);
+});
+
 test('without the noise of the mark the place is exact, walking and turning the camera too', () => {
   const addon = world();
   addon.lua('GAME.cam.jitter = 0');

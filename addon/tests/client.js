@@ -346,9 +346,10 @@ const STUB = `
   }
   C_Navigation = {
     GetDistance = function()
-      if GAME.secret then return SECRET end
+      -- Since build 71309 the distance is hidden inside instances; with nothing tracked there is no distance to hide.
+      if GAME.secret then return (PINNED or (QUEST or 0) ~= 0 or TRACKED) and SECRET or 0 end
       local pin = PINNED and now - (PINNED_AT or 0) < 0.05 and PINNED_BEFORE or PINNED
-      if not (GAME.far and pin) then return 0 end
+      if not (GAME.far and pin) then return (QUEST or 0) ~= 0 and 50 or 0 end -- a quest tracked: its distance
       for _, n in ipairs(FLIGHT_MASTERS or {}) do
         if n[1] == pin[2] then return math.sqrt((GAME.far.x - n[2]) ^ 2 + (GAME.far.y - n[3]) ^ 2 + (GAME.far.z - n[4]) ^ 2) end
       end

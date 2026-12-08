@@ -2,6 +2,12 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.7.2 - 2026-12-08
+
+### Fixed
+
+- **Your place in dungeons and raids.** When you track nothing as you go in, Twinmap now finds your place from where the game points on your screen, as it does when you track a quest. Until now it gave up for the rest of the session after a few seconds, and your arrow came from the minimap alone.
+
 ## 1.7.1 - 2026-12-08
 
 ### Fixed

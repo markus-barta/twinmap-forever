@@ -417,10 +417,11 @@ end
 local function Start(now)
   -- The game hides the distance inside instances since Forever's build 71309: asked once before anything
   -- is pinned, and then the mark on the screen is asked the same way, so that what the player tracks is
-  -- not touched for nothing.
+  -- not touched for nothing. Only a distance the game tells keeps the flight masters' way: with nothing
+  -- tracked there is none to hide, and the game answers a plain 0 or nothing.
   local ok, d = false, nil
   if C_Navigation.GetDistance then ok, d = pcall(C_Navigation.GetDistance) end
-  camera = not ok or (issecretvalue and issecretvalue(d)) or false
+  camera = not (ok and Num(d) and d > 0)
   if camera and not Locator.Ready() then
     broken = true
     return
