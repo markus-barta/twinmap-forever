@@ -586,17 +586,18 @@
             if (!seen.has(piece) && l < 256 && t < 256 && l + w * f > 0 && t + h * f > 0) wanted.push(maskOf(folder, `${zone}-${piece.replace(':', '-')}`).then((m) => [m, l, t, w * f, h * f]))
           }
         }
-        const g = canvas.getContext('2d')!
+        const g = canvas.getContext('2d')!, drawn = (await Promise.all(wanted)).filter(([image]) => image)
         g.globalCompositeOperation = 'lighter' // two pieces that overlap shade as much as one whole
-        for (const [image, l, t, w, h] of await Promise.all(wanted)) if (image) g.drawImage(image, l, t, w, h)
+        for (const [image, l, t, w, h] of drawn) g.drawImage(image!, l, t, w, h)
         g.globalCompositeOperation = 'source-in'
         g.fillStyle = COLOURS.unexplored
         g.fillRect(0, 0, 256, 256)
-        // White under it, which multiply leaves as it is: the tile is whole, so laid over the next one (on a Mac, below)
-        // its shade does not darken where the two meet.
+        // White under it, which multiply leaves as it is: the shade is whole, so laid over the next tile (on a Mac, below)
+        // it does not darken where the two meet. Only in the pieces' boxes, on the ground: past the ground nothing is
+        // under the tile and the white would show. Out to whole pixels, so none of the shade is left half clear.
         g.globalCompositeOperation = 'destination-over'
         g.fillStyle = '#fff'
-        g.fillRect(0, 0, 256, 256)
+        for (const [, l, t, w, h] of drawn) g.fillRect(Math.floor(l), Math.floor(t), Math.ceil(l + w) - Math.floor(l), Math.ceil(t + h) - Math.floor(t))
         done(undefined, canvas)
       })()
       return canvas

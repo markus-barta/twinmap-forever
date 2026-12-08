@@ -2,6 +2,12 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.7.1 - 2026-12-08
+
+### Fixed
+
+- **White bands beside the continents.** On the 2D map with Unexplored areas on, the space past the ground, left and right of a continent, is dark again as before 1.7.0, instead of white.
+
 ## 1.7.0 - 2026-12-08
 
 ### New
