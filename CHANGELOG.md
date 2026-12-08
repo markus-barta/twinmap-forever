@@ -2,6 +2,22 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.7.0 - 2026-12-08
+
+### New
+
+- **Battleground maps.** In Alterac Valley, Warsong Gulch, Warsong Gulch (Winter), Arathi Basin and the new Darkspear Islands, the map shows the battleground, its ground and its buildings, in 2D and in 3D, instead of "no map". The game tells addons nothing of your place there, so Twinmap finds your arrow from the minimap, as in dungeons and raids. Bases, towers, graveyards, mines and flags show as they stand, with the game's own icons. Leaving brings the map back to the continent.
+- **A PvP button.** At the top of the map, before the continents, PvP opens the list of the battlegrounds: pick one to look at its map from anywhere, then Back to where you were. Going into a battleground for real takes its place.
+
+### Changed
+
+- **Shortest Path is no longer recommended.** The first run and Settings no longer point to Shortest Path Forever: Twinmap plans the journey itself and walks on the grid it ships with. When Shortest Path is installed, Twinmap still uses its grid and shows its journey.
+
+### Fixed
+
+- **My pins with the game closed.** Now lists your pins in the order you saved them, instead of saying there are none; a click still takes the map to the pin.
+- **The 2D map on a Mac.** No more thin light lines where the tiles of the map meet when the window is zoomed, at any zoom of the map.
+
 ## 1.6.0 - 2026-12-06
 
 ### New

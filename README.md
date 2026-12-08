@@ -98,6 +98,8 @@ The 3D view draws the game's own buildings, trees and objects, from your game fi
 
 In dungeons and raids the arrow moves through the rooms, with the bosses marked and your companions beside you, each in the colour of their class. Open a dungeon's map from its door, before you go in. A Route button draws the usual way through each dungeon and raid, the bosses in order; in 3D, as an experimental option, its rooms open from above.
 
+Battlegrounds too: Alterac Valley, Warsong Gulch, Arathi Basin and Darkspear Islands have their map, with your arrow and the bases, towers, graveyards, mines and flags as they stand, with the game's icons. The PvP button at the top of the map opens any of them from anywhere.
+
 ![The arrow and four companions run through The Temple of Atal'Hakkar, the bosses killed behind them](https://twinmap.app/media/dungeon.gif)
 
 ### Search an item, find who sells it
@@ -146,19 +148,18 @@ Twinmap never touches the game's memory and never plays for you.
 
 - **From the game to the app.** The addon draws a line one pixel tall at the edge of the game window and writes your position, your zone, your quests and what your character carries, wears and knows in the colors of its pixels. The app reads that line from the screen.
 - **The map.** The app builds the map from the files of your own game, so it always matches your version of the game. No map is downloaded.
-- **Inside dungeons.** The game does not tell addons where you are in a dungeon. Twinmap finds your place from where the game points on your screen, or takes it from MapUtils or Dungeon Maps Navigation, and reads the game's minimap on the screen too. Keep the minimap visible, not rotating and zoomed all the way out.
+- **Inside dungeons.** The game does not tell addons where you are in a dungeon. Twinmap finds your place from where the game points on your screen, or takes it from MapUtils or Dungeon Maps Navigation, and reads the game's minimap on the screen too. Keep the minimap visible, not rotating and zoomed all the way out. In battlegrounds the app finds your place from the minimap alone.
 - **The picture of your character.** When you open the character window, the app reads the picture of your character from the screen, as it does the minimap.
 - **From the app to the game.** Points and routes go back through a few small files next to the addon, which the game reads by itself.
 - **Your group.** The game tells the addon where your companions are. From far away it tells it only every few seconds, so in a group each Twinmap addon also tells the others where its own character is, through the game. Inside a dungeon the game tells nothing at all: there each Twinmap tells the group the place it reads from its own minimap.
 </details>
 
 <details>
-<summary><b>Optional addons: Questie, Shortest Path Forever, guides and TomTom</b></summary>
+<summary><b>Optional addons: Questie, guides and TomTom</b></summary>
 
 None of these is needed. When one is installed, Twinmap shows more.
 
 - [Questie](https://www.curseforge.com/wow/addons/questie): the map shows the same quests Questie shows in the game, with the ones you can take. Without it, the map shows the quests of your log.
-- [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever): the journey on the map is the one it plans and guides in the game, on the floor the game guides you on. Without it, Twinmap plans the same journeys by itself, on the walking grid Shortest Path made.
 - Guide addons (Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro, Forever Pathfinder): the Guide panel shows the guide you have open in one of them, and the map its steps. Without one, there is no Guide panel. Guidelime shows its whole guide only after `/lime debug true` in the game.
 - TomTom: the map shows where its arrow points, also when no guide is open.
 - MapUtils or Dungeon Maps Navigation: inside dungeons and raids Twinmap takes your place from them. Without either, it finds it itself.
