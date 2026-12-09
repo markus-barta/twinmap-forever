@@ -33,7 +33,7 @@
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
@@ -882,9 +882,10 @@
     insideNpc = null
     showCities()
     showCaves()
-    levels = Math.max(0, ...m.pieces.map((p) => p.level))
+    const rooms = m.pieces.filter((p) => ofDungeon(m.id, p))
+    levels = Math.max(0, ...rooms.map((p) => p.level))
     upTo = levels
-    showRooms(m.pieces)
+    showRooms(rooms)
     // The dungeons of this map: one, or its wings.
     const dungeons = [...DUNGEON_PINS, ...NEW_DUNGEON_PINS].filter((d) => d.map === m.id)
     const bossMarks: typeof bosses = []
@@ -954,7 +955,7 @@
   function showUpTo(level: number): void {
     if (!inside) return
     upTo = level
-    showRooms(inside.pieces.filter((p) => p.level <= level))
+    showRooms(inside.pieces.filter((p) => p.level <= level && ofDungeon(inside!.id, p)))
   }
 
   /**

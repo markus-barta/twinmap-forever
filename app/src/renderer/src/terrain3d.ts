@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import type { Compass } from './compass'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { pinOn, standsOn, type Floors } from '../../shared/floors'
-import { solidAt, type Piece } from '../../shared/inside'
+import { cellarOf, solidAt, type Piece } from '../../shared/inside'
 import { BLOCK_ZOOM, HOLE, unpackLevels, type Levels } from '../../shared/levels'
 import { pictureOfBlock } from '../../shared/pixels'
 import { STANDS_FILE, type Stands } from '../../shared/stands'
@@ -586,10 +586,12 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
       if (state !== 'ready' && state !== 'empty') return null
     }
     if (this.buildings.floorsAt(0, 0) === null) return null
+    // not the floors of a city buried under where the dungeon is walked (Undercity under the Ruins of Lordaeron); its folder is i<map>
+    const cellar = cellarOf(Number(this.folder.slice(1)))
     return {
       triangles: this.none,
       cells: this.noCells,
-      also: (x, z) => this.buildings.floorsAt(x, z)!,
+      also: (x, z) => this.buildings.floorsAt(x, z)!.filter((h) => h >= cellar),
       ground: (x, z) => {
         const ground = this.groundAt(x, z)
         return Number.isFinite(ground) ? ground : null

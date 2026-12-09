@@ -25,7 +25,7 @@ import { dungeonFolder, type Placed } from '../shared/buildings'
 import { groundTextures } from '../shared/ground'
 import { blockHeights } from '../shared/heights'
 import { DUNGEON_PINS } from '../shared/dungeon-pins'
-import { inRock, lidOver, NOT_IN_ROCK, piecesIn, rockCut, roofOf, type Box, type Piece, type UnderRoom } from '../shared/inside'
+import { inRock, lidOver, NOT_IN_ROCK, piecesIn, rockCut, roofOf, ofDungeon, type Box, type Piece, type UnderRoom } from '../shared/inside'
 import { MORE_BOSS_PINS } from '../shared/more-boss-pins'
 import { NEW_DUNGEON_PINS } from '../shared/new-dungeon-pins'
 import { PIN_HEIGHTS } from '../shared/pin-heights'
@@ -40,8 +40,8 @@ import { dungeonWorldFile, finishedInteriors, MAP_FILE, placedIn } from './inter
 import { makeProps, PROPS_FILE } from './props'
 
 export const UNDER_FILE = 'under.json'
-/** Which rule told the rooms in rock (shared/inside.ts, inRock): a dungeon made with another is made again. 2: M23-F30 with ROCK_UNDER; 3: NOT_IN_ROCK. */
-const ROCK_RULE = 3
+/** Which rule told the rooms in rock (shared/inside.ts, inRock): a dungeon made with another is made again. 2: M23-F30 with ROCK_UNDER; 3: NOT_IN_ROCK; 4: the cities buried under a dungeon left out (ofDungeon). */
+const ROCK_RULE = 4
 
 /**
  * The dungeon a path asks something made here of, by the game's number of its map; null for any other path. Its list
@@ -148,7 +148,8 @@ export function dungeonMaker(files: () => ClientFiles, folder: string, table: (b
         const rock = named?.bosses.length && !NOT_IN_ROCK.has(map) ? inRock(pieces, groundAt, bossesOf(map)) : new Set<number>(), cutRound: { piece: Piece; floor: number }[] = []
         // ponytail: a room's floor is taken as the bottom of its box, which a pit under it lowers: the ground then opens a little wider than the room asks
         const under = pieces.flatMap((p, index): UnderRoom[] => {
-          const roof = roofOf(p, p.bottom, groundAt)
+          // a city buried under where the dungeon is walked: the ground stays shut over it
+          const roof = ofDungeon(map, p) ? roofOf(p, p.bottom, groundAt) : null
           if (roof === null) return []
           if (!rock.has(p.building)) return [[index, p.bottom, Math.round(roof), 0]]
           cutRound.push({ piece: p, floor: p.bottom })

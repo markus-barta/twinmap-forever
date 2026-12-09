@@ -226,6 +226,20 @@ export const ROCK_UNDER = 0.8
  * a ground laid for the dungeon but not whether one walks it. Measures in design/dungeons3d (rock.ts, same.ts).
  */
 export const NOT_IN_ROCK: ReadonlySet<number> = new Set([2784])
+
+/**
+ * Dungeons walked on the ground over a city the game buried under them in the same building: the pieces whose floor lies
+ * under this height are that city, not the dungeon, and are neither drawn nor opened. Ruins of Lordaeron: its bosses
+ * stand on the ruins at about 61 yards (pin-heights.ts), the rooms of the ruins have their floors from 52 up, those of
+ * Undercity from -85 to 23 (the game's minimap shows them there, and finds the character by them: minimap.ts keeps them).
+ */
+const CELLARS: ReadonlyMap<number, number> = new Map([[2999, 40]])
+
+/** The height under which a dungeon's map has a buried city and no floor of its own (CELLARS); -Infinity for most. */
+export const cellarOf = (map: number): number => CELLARS.get(map) ?? -Infinity
+
+/** Whether a piece of a dungeon's map is of the dungeon, and not of a city buried under where it is walked (CELLARS). */
+export const ofDungeon = (map: number, p: Piece): boolean => p.bottom >= cellarOf(map)
 /** Yards a boss stands under the ground over it, at least, to be in the rock and not on the ground. */
 const UNDER_GROUND = 20
 /** The ground round a room in rock is cut this many yards over its floor, as a dungeon's buildings are round the character (buildings3d.ts, DUNGEON_CUT). */
