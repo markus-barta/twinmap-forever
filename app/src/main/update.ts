@@ -4,8 +4,10 @@
 // come, the app opens as it is.
 //
 // While it stays open (for days, on a second screen) it looks again every few hours. A newer version
-// found then comes down quietly and is put in place when the app closes (electron-updater installs
-// it on quit, without starting it): the next time the player opens Twinmap, it is the new one.
+// found then comes down quietly and is put in place the next time the player opens Twinmap, behind the
+// small window, from the copy already down (electron-updater keeps it). Not when the app closes, as it
+// was from 1.1.0 to 1.7.2: the installer then ran unseen, took the old version away before putting the
+// new one there, and a Windows shutting down cut it in between, leaving the folder of the app empty.
 //
 // This app has to close for the new one to be put in its place, and its small window with it. So
 // the window says what comes next before it goes, the installer shows its own while it works, and
@@ -38,6 +40,7 @@ export type Updating = { version: string; percent: number; installing?: boolean 
  */
 export function updateFirst(open: () => void, say: (line: string) => void): void {
   const updates = updatesItself() && app.isPackaged
+  autoUpdater.autoInstallOnAppQuit = false
   // Its own words go to the record, not to a console: an app started by a launcher that has gone writes to a closed
   // pipe, and that write fails as an error nobody catches (write EPIPE, 16 reports of the 1.4.1). Its news of every look stays out.
   autoUpdater.logger = {
@@ -119,7 +122,7 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
   }
 }
 
-/** Every few hours, a newer version brought down to be put in place when the app closes; one at most. */
+/** Every few hours, a newer version brought down to be put in place the next time the app opens; one at most. */
 function lookWhileOpen(say: (line: string) => void): void {
   autoUpdater.autoDownload = false
   // An error with no one to hear it would stop the app: the look at the start has its own, or this one is the only one.
@@ -134,7 +137,7 @@ function lookWhileOpen(say: (line: string) => void): void {
         fetched = true
         say(`found ${found.updateInfo.version} while open`)
         return autoUpdater.downloadUpdate().then(
-          () => say(`${found.updateInfo.version} downloaded, put in place when the app closes`),
+          () => say(`${found.updateInfo.version} downloaded, put in place at the next start`),
           () => (fetched = false), // tried again at the next look
         )
       })

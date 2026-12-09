@@ -168,7 +168,7 @@ export default {
   },
 
   version: {
-    updatesWhileOpen: 'Se met à jour toute seule. Une nouvelle version trouvée pendant que Twinmap est ouverte s’installe à sa fermeture. L’addon se met à jour via CurseForge.',
+    updatesNextStart: 'Se met à jour toute seule. Une nouvelle version trouvée pendant que Twinmap est ouverte s’installe à sa prochaine ouverture. L’addon se met à jour via CurseForge.',
     report: 'Signaler un bug ou une idée',
     firstRun: 'Refaire les premiers pas',
   },
