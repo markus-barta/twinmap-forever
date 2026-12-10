@@ -8,7 +8,7 @@ import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
-import { POOL_GROUPS, POOLS } from '../shared/fishing'
+import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
 import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
@@ -188,6 +188,20 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
   ])
 })
 
+test('one the players saw selling is a vendor with what they saw, whatever flags QuestieDB gives it', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    // 4224: an inn and an auction house, as QuestieDB has Captain Dirgehammer.
+    `## X-Npc-107-S: ${b64({ [NPC.name]: 'Captain Vane', [NPC.friendly]: 'A', [NPC.flags]: 4224 })}`,
+    `## X-Npc-107-${NPC.spawns}: ${b64({ 40: [[5, 5]] })}`,
+    `## X-Item-60-S: ${b64({ [ITEM.name]: 'Copper Shortsword' })}`,
+    `## X-Item-60-${ITEM.vendors}: ${b64([107])}`,
+  ]))!
+  const vane = (seen: Record<number, number[]>): unknown => fixedPins(db, seen).find((p) => p.name === 'Captain Vane')
+  expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', npc: 107, sells: [60, 61] })
+  expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', sells: [60] })
+})
+
 test('fishing pools and catches are pinned from GatherLite, named by QuestieDB where it has them', () => {
   const db = openQuestie(game([
     ...LINES,
@@ -200,7 +214,7 @@ test('fishing pools and catches are pinned from GatherLite, named by QuestieDB w
   // QuestieDB without the object: the English name.
   expect(pools.find((p) => p.kind === 'wreckage')!.name).toBe('Floating Wreckage')
   // Every catch is on a pin, its fish named as QuestieDB has it, else in English.
-  expect(catches.reduce((n, p) => n + p.caught!.reduce((m, [, , count]) => m + count, 0), 0)).toBe(8324)
+  expect(catches.reduce((n, p) => n + p.caught!.reduce((m, [, , count]) => m + count, 0), 0)).toBe(CATCHES.reduce((n, c) => n + c.slice(3).reduce((m, v, i) => m + (i % 2 ? v : 0), 0), 0))
   const oily = catches.find((p) => p.caught!.some(([item]) => item === 6358))!
   expect(oily.caught!.find(([item]) => item === 6358)![1]).toBe('Bouche-noire huileux')
   expect(catches.flatMap((p) => p.caught!).find(([item]) => item === 6291)![1]).toBe('Raw Brilliant Smallfish')
@@ -360,7 +374,9 @@ test('a place in zone 1 is read in zone 1, though QuestieDB writes its zones as 
 test('who sells an item, turned round: what each NPC sells', () => {
   const sells = (id: number, name: string, npcs: number[]): string[] => [`## X-Item-${id}-S: ${b64({ [ITEM.name]: name })}`, `## X-Item-${id}-${ITEM.vendors}: ${b64(npcs)}`]
   const db = openQuestie(game([...LINES, ...sells(56, 'Fresh Bread', [101, 103]), ...sells(57, 'Mild Spices', [101]), `## X-Item-58-S: ${b64({ [ITEM.name]: 'Rat Tail' })}`]))!
-  expect(shops(db)).toEqual(new Map([[101, [56, 57]], [103, [56]]]))
+  expect(shops(db, {})).toEqual(new Map([[101, [56, 57]], [103, [56]]]))
+  // What the players saw a vendor sell is added: once, to one QuestieDB knows as a vendor or not.
+  expect(shops(db, { 101: [57, 58], 104: [58] })).toEqual(new Map([[101, [56, 57, 58]], [103, [56]], [104, [58]]]))
 })
 
 test('without QuestieDB there is nothing to read, and that is not a fault', () => {

@@ -21,4 +21,6 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [329, 'Black Guard Swordsmith', 20752.1, 13243.8], // 3 kills
   [329, 'Timmy the Cruel', 20253.2, 13407.5], // 21 kills, in the square: the script summons him at its south gate
   [289, 'Kormok', 16928.0, 17083.3], // 3 kills
+  [229, 'Lord Valthalak', 17602.4, 17023.4], // 13 kills, in the room of The Beast
+  [429, "Lord Hel'nurath", 16239.1, 17113.1], // 5 kills, in the circle by Immol'thar
 ]

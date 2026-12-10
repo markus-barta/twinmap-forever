@@ -120,6 +120,7 @@ test('a dungeon with more than one door has them all, the one of the table first
     { id: 429, cols: { 1: 'La Masacre', 6: [-3908.0, 1130.0, 0], 8: 1, 17: 1 } }, // in the game's language
     { id: 329, cols: { 1: 'Stratholme', 6: [3352.9, -3379.0, 0], 8: 1, 17: 0 } },
     { id: 349, cols: { 1: 'Maraudon', 6: [-1432.7, 2924.6, 0], 8: 1, 17: 1 } },
+    { id: 189, cols: { 1: 'Scarlet Monastery', 6: [2892.2, -811.3, 0], 8: 1, 17: 0 } },
   ])
   const doors = travel(maps, table([]), table([])).doors
   expect(doors.filter((d) => d.maps?.includes(70))).toEqual([
@@ -141,6 +142,9 @@ test('a dungeon with more than one door has them all, the one of the table first
   expect(found.filter((d) => d.id === 429).map((d) => d.name)).toEqual(['La Masacre', 'Dire Maul: East', 'Dire Maul: North', 'Dire Maul: West'])
   expect(found.find((d) => d.name === 'Dire Maul: North')!.at).toEqual(unitsOfWorld(-3520.24, 1078.4))
   expect(found.find((d) => d.name === 'Dire Maul: East')!.at).toEqual(unitsOfWorld(-3738.62, 934.522))
+  // Scarlet Monastery: the table's, in the middle of the courtyard, then the door of each wing round it, found at its own.
+  expect(doors.filter((d) => d.maps?.includes(189)).map((d) => `${d.entrance ?? ''} ${d.wing ?? ''}`)).toEqual([' ', 'graveyard Scarlet Monastery: Graveyard', 'library Scarlet Monastery: Library', 'armory Scarlet Monastery: Armory', 'cathedral Scarlet Monastery: Cathedral'])
+  expect(found.find((d) => d.name === 'Scarlet Monastery: Library')!.at).toEqual(unitsOfWorld(2869.32, -820.818))
   // A dungeon the table gives no door for gets none of these.
   expect(travel(table([]), table([]), table([])).doors).toEqual([])
 })

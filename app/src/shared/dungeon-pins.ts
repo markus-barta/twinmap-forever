@@ -5,11 +5,12 @@
 // Map 0.30.2 by Tarolg, MIT License, Copyright (c) 2026 Tarolg.
 // The names of the dungeons, their split in wings (part) and what to show (bounds) are One for All's.
 // Both notices are in THIRD-PARTY-LICENSES.
-// Fifteen bosses do not stand where One for All has them, but in the middle of the places where the players who
+// Eighteen bosses do not stand where One for All has them, but in the middle of the places where the players who
 // share data killed them (MOVED in design/interiors/ofa-pins.js): Roogug, Ramstein the Gorger, Stonespine,
 // Pusillin, with the east side of his wing's bounds, Magmatus, Ironaya, Grubbis, with the east side of
 // Gnomeregan's bounds, Viscous Fallout, Tuten'kash, Hydromancer Velratha, Antu'sul, Quartermaster Zigris,
-// Hurley Blackbreath, Princess Theradras and Arcane Anomaly.
+// Hurley Blackbreath, Princess Theradras, Arcane Anomaly, Chief Ukorz Sandscalp, Doom'rel (for The Seven) and Lord
+// Alexei Barov.
 //
 // The places are in the map's own yards, as the rooms in interiors.json: u east and v south from
 // the top left of the square of 64 x 64 blocks.
@@ -238,7 +239,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Witch Doctor Zum\'rah', 16050.6, 15154.5],
       ['Nekrum Gutchewer', 15865.2, 15184.3],
       ['Shadowpriest Sezz\'ziz', 15865, 15182.7],
-      ['Chief Ukorz Sandscalp', 16048.4, 15339.9],
+      ['Chief Ukorz Sandscalp', 16027.7, 15325],
     ],
   },
   {
@@ -288,7 +289,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Phalanx', 17296.7, 16218.8],
       ['Plugger Spazzring', 17244.6, 16178.2],
       ['Ambassador Flamelash', 17305.7, 16056.9],
-      ['Doom\'rel', 17348.8, 15785.5],
+      ['Doom\'rel', 17324.3, 15799.2],
       ['Magmus', 17726, 15685.9],
       ['Princess Moira Bronzebeard', 17898.2, 15682],
       ['Emperor Dagran Thaurissan', 17898.3, 15686.5],
@@ -317,7 +318,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Doctor Theolen Krastinov', 17162.1, 16884.4],
       ['Lorekeeper Polkelt', 17065.3, 16791.8],
       ['The Ravenian', 17068.3, 16963.4],
-      ['Lord Alexei Barov', 17157.7, 16887.9],
+      ['Lord Alexei Barov', 17130.4, 16889.7],
       ['Lady Illucia Barov', 17065.8, 16800.7],
     ],
   },

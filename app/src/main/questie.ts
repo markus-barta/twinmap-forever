@@ -14,6 +14,7 @@ import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
 import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
 import { NPC_PLACES } from '../shared/npc-places'
+import { NPC_SELLS } from '../shared/npc-sells'
 import { professionWords } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
@@ -237,16 +238,19 @@ export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PL
   return { version: /^## Version: *(.+)$/m.exec(text)?.[1]?.trim() ?? 'unknown', ids, get, places, zoneIndex, xp }
 }
 
-/** What each vendor sells, by the NPC's number: QuestieDB lists the sellers of each item, turned round here. Prices and names are the game's (shopRows in shared/items.ts). */
-export function shops(db: Questie): Map<number, number[]> {
+/**
+ * What each vendor sells, by the NPC's number: QuestieDB lists the sellers of each item, turned round here, with what the
+ * players saw some vendors sell that QuestieDB lists for none (npc-sells.ts). Prices and names are the game's (shopRows in shared/items.ts).
+ */
+export function shops(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Map<number, number[]> {
   const out = new Map<number, number[]>()
-  for (const item of db.ids.Item)
-    for (const npc of list(db.get('Item', item, ITEM.vendors))) {
-      if (typeof npc !== 'number') continue
-      const sold = out.get(npc)
-      if (sold) sold.push(item)
-      else out.set(npc, [item])
-    }
+  const add = (npc: number, item: number): void => {
+    const sold = out.get(npc)
+    if (!sold) out.set(npc, [item])
+    else if (!sold.includes(item)) sold.push(item)
+  }
+  for (const item of db.ids.Item) for (const npc of list(db.get('Item', item, ITEM.vendors))) if (typeof npc === 'number') add(npc, item)
+  for (const [npc, items] of Object.entries(seen)) for (const item of items) add(+npc, item)
   return out
 }
 
@@ -282,7 +286,7 @@ export function doerIndex(db: Questie): Doer[] {
   const doers: Doer[] = []
   for (const id of db.ids.Npc) {
     const name = db.get('Npc', id, NPC.name), sub = db.get('Npc', id, NPC.sub), flags = db.get('Npc', id, NPC.flags), side = db.get('Npc', id, NPC.friendly)
-    const layers = typeof flags === 'number' ? servicesOf(flags) : []
+    const layers = servicesOfNpc(id, flags)
     const told = typeof sub === 'string' ? sub : ''
     // Someone friendly to no side serves no player; someone with no title and no service does nothing to look for.
     if (typeof name !== 'string' || !name || typeof side !== 'string' || !side || (!told && !layers.length)) continue
@@ -373,20 +377,26 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
   return found
 }
 
+/** The services of an NPC by QuestieDB's flags; one the players saw selling (npc-sells.ts) is a vendor, as QuestieDB gives Captain Dirgehammer and Captain O'Neal 4224, an inn and an auction house. */
+function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_SELLS): ServiceLayer[] {
+  const listed = typeof flags === 'number' ? servicesOf(flags) : []
+  return seen[id] && !listed.includes('vendors') ? ['vendors'] : listed
+}
+
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
  * place it stands, every vein of ore and every herb, and where fish are caught and pools may appear (fishing.ts),
  * named in the game's language by QuestieDB.
  */
-export function fixedPins(db: Questie): FixedPin[] {
+export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): FixedPin[] {
   const pins: FixedPin[] = []
   const add = (kind: 'Npc' | 'Object', id: number, pin: Omit<FixedPin, 'area' | 'x' | 'y'>): void => {
     for (const [area, spots] of Object.entries(db.places(kind, id))) for (const [x, y] of spots) pins.push({ area: +area, x, y, ...pin })
   }
-  const sold = shops(db)
+  const sold = shops(db, seen)
   for (const id of db.ids.Npc) {
     const flags = db.get('Npc', id, NPC.flags), side = db.get('Npc', id, NPC.friendly), name = db.get('Npc', id, NPC.name), sub = db.get('Npc', id, NPC.sub)
-    const layers = typeof flags === 'number' ? servicesOf(flags) : []
+    const layers = servicesOfNpc(id, flags, seen)
     // Someone friendly to no side serves no player.
     if (!layers.length || typeof side !== 'string' || !side || typeof name !== 'string') continue
     const panel = layers.includes('vendors') || layers.includes('trainers'), inside = DUNGEON_TRAINERS[id]

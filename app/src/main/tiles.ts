@@ -126,7 +126,13 @@ export function keep(file: string, bytes: () => Buffer): void {
   if (existsSync(file)) return
   mkdirSync(dirname(file), { recursive: true })
   // Under another name first: a file is either whole or not there.
-  writeAtomic(file, bytes())
+  try {
+    writeAtomic(file, bytes())
+  } catch (e) {
+    // Another writer put it there meanwhile (a second Twinmap on the same folder), and Windows refuses to rename over
+    // a file that is open (EPERM): it is there, whole, and the map goes on.
+    if (!existsSync(file)) throw e
+  }
 }
 
 /**

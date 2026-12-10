@@ -9,8 +9,8 @@
 // pictures: the same pictures the app has, so a stop is brought to the yards of the app's map with
 // no error of its own. The stops themselves are approximate, taken from video guides: a boss may
 // stand some tens of yards from its skull. The entrance is where the addon's route starts.
-// Slavecrusher Grox does not stand where the addon has him, but in the middle of the places where the
-// players who share data killed him (MOVED in design/interiors/fdr-pins.ts).
+// Slavecrusher Grox, Katerina the Cleaner, Bolt and Overseer Mugg do not stand where the addon has them, but in
+// the middle of the places where the players who share data killed them (MOVED in design/interiors/fdr-pins.ts).
 
 import type { DungeonPins } from './dungeon-pins'
 
@@ -53,7 +53,7 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
       ['Tidemistress Ca\'zass', 14102.8, 25861.4],
       ['Overseer Wrex', 14179.3, 25954.2],
       ['The Questioner', 14219.3, 25828.7],
-      ['Katerina the Cleaner', 14136, 25873.1],
+      ['Katerina the Cleaner', 14105.3, 25876.9],
       ['Blazeroar', 14099.4, 25959.5],
     ],
   },
@@ -69,7 +69,7 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
       ['Direhorn Matriarch', 18793.7, 22914.2],
       ['Thunderhoof', 18535.6, 23016],
       ['Venomridge', 18260.9, 22962.6],
-      ['Bolt', 18285.4, 22944.4],
+      ['Bolt', 18270.3, 22969],
       ['Snowtalon', 17874, 22535.5],
       ['Vitrix', 18387.5, 22656.1],
       ['Nanaya', 18659.6, 22892],
@@ -86,7 +86,7 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
       ['Twilight Commander Zarmok', 21156.2, 24558.2],
       ['Handler Ashka', 21539.4, 24363.8],
       ['Nar\'gurk', 21089.2, 24385],
-      ['Overseer Mugg', 21641, 23880.8],
+      ['Overseer Mugg', 21644.3, 23912.3],
     ],
   },
 ]

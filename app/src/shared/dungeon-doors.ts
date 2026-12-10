@@ -18,21 +18,24 @@ interface DungeonDoor {
 }
 
 export const DUNGEON_DOORS: DungeonDoor[] = [
-  { map: 2959, name: 'City of Dalaran', zone: 1416, x: 0.08509, y: 0.59261 },
+  // Where the players walk in (291 times in 158 sessions, 21 November to 9 December 2026, within 5 yards): MapUtils 1.7.5 has
+  // 8.5 59.3, 29 yards off. The same for Alcaz Prison (312 times in 122 sessions, 75 14.7, 26 yards off) and The Shaper's Terrace
+  // (91 times in 66 sessions, 48.1 6.1, 19 yards off).
+  { map: 2959, name: 'City of Dalaran', zone: 1416, x: 0.093, y: 0.6023 },
   { map: 2970, name: 'The Drowned City', zone: 1434, x: 0.21317, y: 0.27817 },
   // Where the players walk in (31 times in 26 sessions, 23-29 November 2026, all within a yard): MapUtils 1.9.7 has 38.6 33.2.
   { map: 2974, name: 'Blackmaw Hold', zone: 1447, x: 0.35, y: 0.234 },
-  { map: 2994, name: 'Alcaz Prison', zone: 1445, x: 0.75, y: 0.147 },
+  { map: 2994, name: 'Alcaz Prison', zone: 1445, x: 0.7529, y: 0.141 },
   { map: 2998, name: 'Excavation Site: Wetlands', zone: 1437, x: 0.47705, y: 0.56244 },
   { map: 2999, name: 'Ruins of Lordaeron', zone: 1420, x: 0.6336, y: 0.6738 },
-  { map: 3001, name: "The Shaper's Terrace", zone: 1449, x: 0.481, y: 0.061 },
+  { map: 3001, name: "The Shaper's Terrace", zone: 1449, x: 0.4821, y: 0.0535 },
   // Where the game has it (seen there, and so in MapUtils 1.9.3): 1.7.5 put it at 48.5 26.1.
   { map: 3039, name: "Krol'dok Stronghold", zone: 2548, x: 0.375, y: 0.375 },
   { map: 3065, name: 'The Hall of Thanes', zone: 1455, x: 0.27864, y: 0.47695 },
 ]
 
 /** Which door of a dungeon with several it is, as its label names it (map.pins.doors in the files of the languages). */
-export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'westSide' | 'east' | 'eastSide' | 'eastBack'
+export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'westSide' | 'east' | 'eastSide' | 'eastBack' | 'graveyard' | 'library' | 'armory' | 'cathedral'
 
 /** The name of the door the game's table gives, where the dungeon has others and it is not the plain entrance. */
 export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front', 90: 'front', 329: 'front' }
@@ -81,4 +84,11 @@ export const MORE_DOORS: MoreDoor[] = [
   // Exit 3195, east of the gate of Dire Maul. Its way in is trigger 3184, named only "Dire Maul": it puts one nearer to
   // the way in of East than of any other wing, so East is told from that, not from a name.
   { map: 429, continent: 1, x: -3981.04, y: 777.815, entrance: 'eastSide', wing: 'Dire Maul: East' },
+  // The four wings of Scarlet Monastery, round its courtyard: exits 602, 608, 606 and 604. The table's door is in the middle
+  // of the courtyard, 20 to 35 yards from each. The players who share data walk in within 10 yards of these, 1,082 times in
+  // four groups of 136 to 171 sessions (21 November to 9 December 2026).
+  { map: 189, continent: 0, x: 2915.34, y: -801.58, entrance: 'graveyard', wing: 'Scarlet Monastery: Graveyard' },
+  { map: 189, continent: 0, x: 2869.32, y: -820.818, entrance: 'library', wing: 'Scarlet Monastery: Library' },
+  { map: 189, continent: 0, x: 2885.96, y: -835.802, entrance: 'armory', wing: 'Scarlet Monastery: Armory' },
+  { map: 189, continent: 0, x: 2915.13, y: -823.637, entrance: 'cathedral', wing: 'Scarlet Monastery: Cathedral' },
 ]

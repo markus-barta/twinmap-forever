@@ -151,6 +151,10 @@ test('why the arrow is not there is told: no minimap, a zoom not known, nothing 
   const mini = { x: 2408, y: 187, size: 238, zoom: 0 }
   inside.look({ inst: { id: 36, kind: 'party' } }, () => null, 3000)
   expect(inside.report()!.report).toMatchObject({ dungeon: 36, why: 'no minimap told' })
+  // Told again at every read of the strip, it is the same report: a new one is a new look at the minimap (link.ts, health.ts).
+  const first = inside.report()!.report
+  inside.look({ inst: { id: 36, kind: 'party' } }, () => null, 3015)
+  expect(inside.report()!.report).toBe(first)
   inside.look({ inst: { id: 36, kind: 'party', mini: { ...mini, turns: true } } }, () => null, 4000)
   expect(inside.report()!.report.why).toBe('minimap turns')
   inside.look({ inst: { id: 36, kind: 'party', mini: { ...mini, zoom: 7 } } }, () => null, 5000)

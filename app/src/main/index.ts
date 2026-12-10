@@ -30,7 +30,7 @@ import { homeAddress, LAN_PORT, startLan, type Lan, type Served } from './lan'
 import { startLink } from './link'
 import { startBosses } from './bosses'
 import { sendLog, startGameLog, type Ask } from './gamelog'
-import { describe, fault, startHealth } from './health'
+import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
 import type { Answer, Asked, Placed, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
@@ -415,7 +415,7 @@ function createWindow(): void {
   win.webContents.on('unresponsive', () => fault('window: page not answering'))
   // An error the page did not catch, as its console tells it; not the pictures it could not find, which are many and expected.
   win.webContents.on('console-message', (e) => {
-    if (e.level === 'error' && e.message.startsWith('Uncaught')) fault(`page: ${e.message.split('\n')[0]}`)
+    if (e.level === 'error' && e.message.startsWith('Uncaught')) fault(pageError(e.message, e.sourceId, e.lineNumber))
   })
   win.webContents.on('responsive', () => record.say('window: page answering again'))
 

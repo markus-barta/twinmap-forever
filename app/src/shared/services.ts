@@ -119,8 +119,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. 10: the back doors of Gnomeregan and Stratholme, the side doors of Dire Maul, Maraudon's where players walk in. */
-export const TRAVEL_FORMAT = 10
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. 10: the back doors of Gnomeregan and Stratholme, the side doors of Dire Maul, Maraudon's where players walk in. 11: the doors of the wings of Scarlet Monastery; Dalaran's, Alcaz Prison's and The Shaper's Terrace's where players walk in. */
+export const TRAVEL_FORMAT = 11
 export interface Travel {
   format?: number
   /**

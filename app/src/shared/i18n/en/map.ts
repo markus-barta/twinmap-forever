@@ -173,6 +173,7 @@ export default {
     // title above. front, back: Uldaman's two. purple, orange: Maraudon's two sides, as players call them. north, west, east:
     // the doors of the wings of Dire Maul; westSide, eastSide: a second door of its west and of its east wing, beside the
     // first; eastBack: the back door of its east wing, far from the others. Gnomeregan and Stratholme have front and back too.
+    // graveyard, library, armory, cathedral: the doors of the four wings of Scarlet Monastery, each by its wing's name (as game-names.ts).
     doors: {
       front: 'Front entrance',
       back: 'Back entrance',
@@ -184,6 +185,10 @@ export default {
       east: 'East entrance',
       eastSide: 'East side entrance',
       eastBack: 'East back entrance',
+      graveyard: 'Graveyard',
+      library: 'Library',
+      armory: 'Armory',
+      cathedral: 'Cathedral',
     },
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.
     shipTo: 'Ship to {place}',

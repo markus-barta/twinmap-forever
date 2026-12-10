@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
@@ -6,7 +6,7 @@ import { expect, test } from 'vitest'
 import { decodeBlp } from '../shared/blp'
 import { tileOfBlock } from '../shared/pixels'
 import { minimapTiles } from '../shared/world'
-import { blockFile, convertWorld, dropOtherBuilds, servedFile, tileFile, tilesFolder } from './tiles'
+import { blockFile, convertWorld, dropOtherBuilds, keep, servedFile, tileFile, tilesFolder } from './tiles'
 
 type Color = [number, number, number]
 
@@ -195,4 +195,23 @@ test('once the map of a build is whole, the folders of the builds before it are 
   expect(dropOtherBuilds(base, now)).toBe(0)
   expect(dropOtherBuilds(join(base, 'nowhere'), now)).toBe(0)
   rmSync(base, { recursive: true, force: true })
+})
+
+test('a piece another writer put there meanwhile, and holds open, does not stop the map', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-keep-')), file = join(folder, '5', '18', '10.png')
+  let open = -1
+  // While this one makes its bytes, a second Twinmap on the same folder writes the piece and is still reading it: on
+  // Windows the rename over it is refused (EPERM, 1.6.0 and 1.7.2), and that stopped the whole conversion.
+  keep(file, () => {
+    mkdirSync(join(folder, '5', '18'), { recursive: true })
+    writeFileSync(file, 'the other one')
+    open = openSync(file, 'r')
+    return Buffer.from('this one')
+  })
+  closeSync(open)
+  expect(['the other one', 'this one']).toContain(readFileSync(file, 'utf8'))
+  expect(readdirSync(join(folder, '5', '18'))).toEqual(['10.png'])
+  // Not there, and not written: that still stops it.
+  expect(() => keep(join(folder, 'x', 'y.png'), () => { throw new Error('no picture') })).toThrow('no picture')
+  rmSync(folder, { recursive: true, force: true })
 })

@@ -41,6 +41,15 @@ export function describe(e: unknown): string {
   return [head, ...stack.filter((l) => l.startsWith('at ')).slice(0, 3), stack.find((l) => l.startsWith('Emitted '))].filter(Boolean).join(' ')
 }
 
+/**
+ * An error the page did not catch, as its console tells it: the first line of the message, and the file of the page and
+ * the line in it where it was thrown. The page's code is not minified, so the line says the function.
+ */
+export function pageError(message: string, source: string, line: number): string {
+  const file = source.split(/[\\/]/).at(-1)?.split(/[?#]/)[0]
+  return `page: ${message.split('\n')[0]}${file ? ` (${file}:${line})` : ''}`
+}
+
 /** A look at the minimap inside a dungeon that came to something new: how long it took, and whether it found the place. */
 export function look(ms: number, found: boolean): void {
   if (!on()) return

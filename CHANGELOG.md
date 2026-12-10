@@ -2,6 +2,26 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.8.0 - 2026-12-10
+
+### New
+
+- **The wings of Scarlet Monastery.** On the map each of its four wings has its own door, named Graveyard, Library, Armory and Cathedral, and searching a wing takes you to its door, as for Dire Maul.
+- **What the PvP quartermasters sell.** The quartermasters in Stormwind and Orgrimmar list the Premier gear players saw them sell, and searching an item finds the quartermaster who sells it.
+
+### Changed
+
+- **Updates at the next start.** A new version found while Twinmap is open still comes down in the background, but is now installed the next time you open Twinmap instead of when you close it. Windows shutting down or restarting with Twinmap open can no longer leave it half installed.
+- **More catches on the Fishing layer.** 990 more catches from the players who share data: 20 new places, 65 places with more catches or more kinds of fish, and the first catches in Riverglades, Zephras Isle and Mount Hyjal.
+- **NPCs, doors and bosses where players find them.** From what the players who share data saw: three NPCs placed where they are met and two back where Questie has them, the doors of City of Dalaran, Alcaz Prison and The Shaper's Terrace where players walk in, six boss pins where players kill them, and a pin for two bosses that had none.
+- **More trainers.** The trainer panel has the spells and costs of eight more trainers, and new lines for eleven others.
+
+### Fixed
+
+- **Ruins of Lordaeron.** Inside, the map shows the ruins instead of the Undercity the game keeps under them, and in 3D the arrow and the route stay on the ruins.
+- **The map stopping with two Twinmaps.** When two Twinmaps prepared the same piece of the map at the same moment, the map could stop as failed until you tried again. It now goes on.
+- **Two quartermasters drawn as buildings.** Two PvP quartermasters showed as an inn and an auction house: they are vendors again, with their panel.
+
 ## 1.7.2 - 2026-12-08
 
 ### Fixed

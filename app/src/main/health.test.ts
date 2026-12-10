@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { errorsFor } from '../../../server/src/index'
-import { clean, describe, fault, look, report, startHealth } from './health'
+import { clean, describe, fault, look, pageError, report, startHealth } from './health'
 
 const GAME = 'C:\\Users\\sebas\\Games\\World of Warcraft'
 const PLACES: [string, string][] = [[GAME, '<game>'], ['C:\\Users\\sebas', '<home>']]
@@ -50,4 +50,13 @@ test('a report holds what was kept while the choice was on, and the server takes
   expect('error' in errorsFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }), JSON.stringify(kept))).toBe(false)
   expect(report(PLACES, NAMES), 'taken away').toBeNull()
   stop()
+})
+
+test('an error of the page says the file and the line it came from, and nothing of the folders', () => {
+  const thrown = "Uncaught TypeError: Cannot read properties of undefined (reading 'clearRect')\n    at NewClass._clear (index.js:1:1)"
+  const line = pageError(thrown, 'file:///C:/Users/sebas/AppData/Local/Programs/twinmap/resources/app.asar/out/renderer/assets/index-ZTryeXik.js', 41027)
+  expect(line).toBe("page: Uncaught TypeError: Cannot read properties of undefined (reading 'clearRect') (index-ZTryeXik.js:41027)")
+  expect(clean(line, PLACES, NAMES)).toBe(line)
+  expect(pageError('Uncaught Error: x', 'http://localhost:5173/src/Map.svelte?t=1', 12)).toBe('page: Uncaught Error: x (Map.svelte:12)')
+  expect(pageError('Uncaught Error: x', '', 0)).toBe('page: Uncaught Error: x')
 })

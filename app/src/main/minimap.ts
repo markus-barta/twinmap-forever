@@ -345,8 +345,11 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     const mini = readsMinimap(pos)
     // Inside a dungeon, a raid or a battleground with no minimap to read: said, so that a missing arrow has its reason.
     const told = pos?.inst?.mini
-    if (!mini && pos?.inst && READ_INSIDE.includes(pos.inst.kind ?? '')) report = { dungeon: pos.inst.id, pictures: floors.length, why: !told ? 'no minimap told' : told.turns ? 'minimap turns' : 'zoom not known', zoom: told?.zoom, size: told?.size }
-    else if (!mini) report = null
+    if (!mini && pos?.inst && READ_INSIDE.includes(pos.inst.kind ?? '')) {
+      const none: InsideReport = { dungeon: pos.inst.id, pictures: floors.length, why: !told ? 'no minimap told' : told.turns ? 'minimap turns' : 'zoom not known', zoom: told?.zoom, size: told?.size }
+      // The same report while it says the same: a new one is a new look (link.ts), and this one is made at every read of the strip.
+      if (!report || (['dungeon', 'pictures', 'why', 'zoom', 'size'] as const).some((k) => report![k] !== none[k])) report = none
+    } else if (!mini) report = null
     if (!mini || !pos?.inst) {
       // Outside: nothing is read, and the place known in the last dungeon is let go (its pictures stay, for going back in).
       dungeon = 0
