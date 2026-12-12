@@ -55,6 +55,16 @@ test('a game that never sent anything: connecting at first, then a lost link', (
   expect(linkStatus(link('open', {}, 60), NOW).kind).toBe('lost')
 })
 
+test('a strip that is seen and does not read says so: a filter on the picture, or a window over it', () => {
+  const garbled = (ago: number, state: Partial<GameState> = {}): LinkSnapshot => link('open', { ...state, corrupt: 40, corruptAt: NOW - ago })
+  expect(linkStatus(garbled(1000), NOW)).toEqual({ kind: 'unreadable', word: 'Link lost', tone: 'objective', line: t('app.link.unreadable') })
+  expect(linkStatus(garbled(1000, heard(LOST_AFTER + 1)), NOW).kind).toBe('unreadable')
+  // Read well meanwhile, or nothing seen for a while: as before.
+  expect(linkStatus(garbled(1000, heard(3000)), NOW).kind).toBe('connected')
+  expect(linkStatus(garbled(LOST_AFTER + 1), NOW).kind).toBe('lost')
+  expect(linkStatus(link('open', { corrupt: 3, corruptAt: NOW - 1000 }, 5), NOW).kind).toBe('waiting')
+})
+
 test('a different protocol says which of the two to update, whatever else is true', () => {
   expect(linkStatus(link('open', { ...heard(1000), protocol: protocolMismatch(3) }), NOW)).toMatchObject({ kind: 'update-app', word: 'Update the app', tone: 'objective' })
   const older = linkStatus(link('open', { protocol: protocolMismatch(0) }, 5), NOW)

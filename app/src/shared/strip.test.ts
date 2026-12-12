@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { createGame } from './game'
-import { decodeRow, PROTOCOL, readStrip, stretchAfter, type Block } from './strip'
+import { decodeRow, PROTOCOL, readStrip, rowLooks, stretchAfter, type Block } from './strip'
 
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
@@ -77,6 +77,39 @@ test('colors that are not pure still read: a cell is on above the middle of the 
   // A strip drawn dark and at low contrast, as in the camouflage trials.
   expect(decodeRow(pixels(strips.session[0]!, 30, 10))).toEqual(usual)
   expect(decodeRow(pixels(strips.session[1]!, 11, 10))).toEqual(decodeRow(pixels(strips.session[1]!)))
+})
+
+// A strip as the addon draws it (each channel at 0 or 50, the rest of the edge grey) through a filter of the graphics card,
+// as NVIDIA's game filters change the picture after the game drew it. below: the brightness of the game's picture under the
+// strip, which sharpening mixes in.
+function filtered(cells: string, filter: (value: number, channel: number, x: number) => number, sharpen = 0, below = 0): Uint8Array {
+  const end = Math.ceil(((7 + 2 + ((decodeRow(pixels(cells)) as Block).text.length + 40)) * 8) / 3) // past the block, give or take: grey from there
+  const drawn = Array.from(cells, (v, x) => [4, 2, 1].map((bit) => (x > end ? 25 : Number(v) & bit ? 50 : 0)))
+  const row = new Uint8Array(cells.length * 4)
+  drawn.forEach((rgb, x) => rgb.forEach((value, c) => {
+    // Unsharp mask over the 3 by 3 pixels around: the strip is the top row, the row above it is itself, the one below the game's.
+    let around = 0
+    for (const dx of [-1, 0, 1]) around += 2 * drawn[Math.min(drawn.length - 1, Math.max(0, x + dx))]![c]! + below
+    const sharp = value + sharpen * (value - around / 9)
+    row[x * 4 + 2 - c] = Math.max(0, Math.min(255, Math.round(filter(sharp, c, x))))
+  }))
+  return row
+}
+
+test('a strip through the game filters of the graphics card still reads: tinted, vignetted, sharpened over a bright picture', () => {
+  for (const s of [...strips.session, ...strips.instance]) {
+    const usual = decodeRow(pixels(s))
+    const warm = (v: number, c: number): number => v * [1.15, 1, 0.6][c]! + [8, 2, 0][c]!
+    const cold = (v: number, c: number): number => v * [0.55, 0.9, 1.2][c]! + [0, 6, 18][c]!
+    const vignette = (v: number, _c: number, x: number): number => v * (0.35 + 0.65 * Math.sin((Math.PI * (x + 0.5)) / s.length))
+    const same = (v: number): number => v
+    for (const row of [filtered(s, warm), filtered(s, cold), filtered(s, vignette), filtered(s, same, 0.5, 110), filtered(s, same, 0.5, 220), filtered(s, warm, 0.5, 110)])
+      expect(decodeRow(row)).toEqual(usual)
+  }
+  // A filter that takes the colours away leaves nothing to read: never a block that was not drawn.
+  const grey = filtered(strips.session[0]!, (v) => v * 0.6 + 10)
+  for (let x = 0; x < grey.length; x += 4) grey.fill(Math.round(0.11 * grey[x]! + 0.59 * grey[x + 1]! + 0.3 * grey[x + 2]!), x, x + 3)
+  expect(['none', 'corrupt']).toContain(decodeRow(grey).kind)
 })
 
 test('an even row, or one with no strip, is no strip', () => {
@@ -285,4 +318,14 @@ test("another character: what the one before had and the new one does not send i
   id = 0
   send('char', { level: 13, name: 'Pollux Twinmap' }, 9000)
   expect(game.state.sections.guide).toEqual({ src: 'Polestar', id: 'dunmorogh' })
+})
+
+test('the log says what an edge shows when no strip reads there', () => {
+  const strip = strips.session[0]!
+  expect(rowLooks(pixels(strip))).toBe('a strip that reads')
+  expect(rowLooks(pixels(flip(strip, 40)))).toBe('a strip that does not read')
+  expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12))).toBe('one colour 12,12,12')
+  expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12).map((v, i) => (i % 4 === 3 ? 0 : v + (i % 3))))).toBe('one colour 14,14,14') // noise stays one colour
+  const picture = Uint8Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 0 : (i * 37) % 256))
+  expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+$/)
 })

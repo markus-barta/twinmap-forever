@@ -1198,6 +1198,10 @@ function createWindow(): void {
     zoomTo(by === 0 ? 1 : zoomStep(settings.zoom ?? 1, by))
     event.preventDefault()
   })
+  // The link lost with the game's window open: what is at the edges of the window goes in the record (link.ts), so that a report
+  // tells why no strip reads. Once a minute at most: a link that comes and goes would fill the record.
+  let heardBefore = '', stripLookedAt = -Infinity
+  const STRIP_LOOK_EVERY = 60_000
   const look = setInterval(() => {
     if (!gameFolder && (gameFolder = findGameFolder(settings.gameFolder))) readGame() // the game may be started after the app
     if (gameFolder && tiles.status().state === 'no-game') tiles = startTiles(gameFolder)
@@ -1208,7 +1212,12 @@ function createWindow(): void {
     record.note('addon', setup.addon ?? 'not installed')
     record.note('optional addons', `Questie ${setup.questie ? 'yes' : 'no'}, Shortest Path ${setup.shortestPath ? 'yes' : 'no'}`)
     record.note('map', made.state === 'converting' ? 'being built' : tilesLine(made))
-    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' ? `${heard.word}: ${heard.line}` : heard.word)
+    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' ? `${heard.word}: ${heard.line}` : heard.word)
+    if ((heard.kind === 'lost' || heard.kind === 'unreadable') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
+      const strip = link.strip()
+      if (strip) (stripLookedAt = Date.now()), record.say(`strip: ${strip}`)
+    }
+    heardBefore = heard.kind
     // The game changed under an open app: the server sent it a key (it reaches the game's cache when the game closes), or
     // it was brought to another build. What reads the game's files starts again, the map is made again where it has to be,
     // and the window loads it anew when it is ready. Another build only once the game is heard again: until then its

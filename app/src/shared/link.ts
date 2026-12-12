@@ -54,7 +54,7 @@ export function linkKey(link: LinkSnapshot): string {
 
 /** How the link is, for the top row: a word, its colour, and a sentence for the map when the player has something to do. */
 export interface LinkStatus {
-  kind: 'paused' | 'connected' | 'combat' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'update-app' | 'update-addon'
+  kind: 'paused' | 'connected' | 'combat' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'unreadable' | 'update-app' | 'update-addon'
   word: string
   /** Green: all well. Gold: in a fight. Red: no position is coming. Dim: not known yet. */
   tone: 'done' | 'gold' | 'objective' | 'dim'
@@ -80,8 +80,12 @@ export function linkStatus(link: LinkSnapshot, now: number): LinkStatus {
   if (!heard && link.seconds * 1000 < LOST_AFTER) return { kind: 'waiting', word: t('app.link.connecting'), tone: 'dim' }
   // Back from a pause, the addon reads the news within seconds and draws again: until then the link is not lost.
   if (link.resumedAt !== undefined && heard < link.resumedAt && now - link.resumedAt < LOST_AFTER) return { kind: 'waiting', word: t('app.link.connecting'), tone: 'dim' }
-  if (now - heard > LOST_AFTER)
+  if (now - heard > LOST_AFTER) {
+    // Strips seen of late that did not read: the addon draws, and something changes the colours of its strip or covers part of it.
+    if (state.corruptAt !== undefined && now - state.corruptAt < LOST_AFTER)
+      return { kind: 'unreadable', word: t('app.link.lost'), tone: 'objective', line: t('app.link.unreadable') }
     return { kind: 'lost', word: t('app.link.lost'), tone: 'objective', line: t('app.link.lostLine') }
+  }
   // The arrow standing on the place from the flight masters (its height told): nothing to say of the minimap.
   const line = state.sections.pos?.inst?.z === undefined ? insideLine(link.inside) : undefined
   if (state.sections.pos?.combat) return { kind: 'combat', word: t('app.link.combat'), tone: 'gold', ...(line && { line }) }

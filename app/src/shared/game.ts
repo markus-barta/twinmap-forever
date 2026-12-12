@@ -99,6 +99,8 @@ export interface GameState {
   blocks: number
   lost: number
   corrupt: number
+  /** When a strip was last seen that did not read: there, but changed on the way (a filter of the graphics card) or covered. */
+  corruptAt?: number
 }
 
 // A protocol is told only by a strip whose sum holds (strip.ts), and still believed only when
@@ -130,6 +132,7 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
     if (reading.kind === 'none') return
     if (reading.kind === 'corrupt') {
       state.corrupt++
+      state.corruptAt = now
       return
     }
     if (reading.kind === 'protocol') {

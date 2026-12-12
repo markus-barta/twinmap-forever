@@ -16,6 +16,9 @@ interface Capture {
   readRow(window: WindowHandle, edge?: Edge): Buffer | null
   readRowLater?(window: WindowHandle, edge?: Edge): Promise<Buffer | null>
   captureAllowed?(): boolean
+  clientSize?(window: WindowHandle): { width: number; height: number } | null
+  overEdges?(window: WindowHandle): { program: string; edges: Edge[] }[]
+  screensInHdr?(): { screens: number; hdr: number } | null
   requestCapture?(): boolean
   stopCapture?(): void
   /** Hands the reader's problems to the listener as well as to stderr, those said before included. */
@@ -49,3 +52,7 @@ export const requestCapture = (): boolean => capture?.requestCapture?.() ?? true
 export const stopCapture = (): void => capture?.stopCapture?.()
 /** Where the reader's problems go besides stderr: only the Linux reader tells them so far. Call after loadCapture. */
 export const onCaptureProblem = (listener: (message: string) => void): void => capture?.onProblem?.(listener)
+// For the line the app's log gets when the link is lost (link.ts): only the Windows reader tells these so far.
+export const clientSize = (window: WindowHandle): { width: number; height: number } | null => capture?.clientSize?.(window) ?? null
+export const overEdges = (window: WindowHandle): { program: string; edges: Edge[] }[] | null => capture?.overEdges?.(window) ?? null
+export const screensInHdr = (): { screens: number; hdr: number } | null => capture?.screensInHdr?.() ?? null

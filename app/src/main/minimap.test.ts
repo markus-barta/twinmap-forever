@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
-import { locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
+import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
 
 test('outside dungeons and raids the screen is never read', () => {
   const inside = startInside(() => 'C:\nowhere')
@@ -31,6 +31,13 @@ test('the rooms of a dungeon are laid on one picture, each where its piece says'
   expect(at(505, 300)).toBe(0) // past its wall
   expect(at(500, 303)).toBe(0)
   expect(mosaicOfPieces([], () => dxt)).toBeNull()
+})
+
+test('rooms spread over a land make no picture (Hyjal Summit, 21,600 by 21,900 yards)', () => {
+  const dxt = new Uint8Array((16 / 4) * (8 / 4) * 8)
+  const room = (u: number, v: number): Piece => ({ file: 1, u, v, width: 8, height: 4, angle: 0, bottom: 0, top: 5, building: 0, room: 0, level: 0 })
+  expect(mosaicOfPieces([room(500, 300), room(9000, 8000)], () => dxt)).not.toBeNull()
+  expect(mosaicOfPieces([room(500, 300), room(21000, 21000)], () => dxt)).toBeNull()
 })
 
 test('a place is let go when a room the game always draws from there is not on the minimap', () => {
@@ -224,6 +231,15 @@ test('the open ground of a dungeon is laid on one picture, each block where the 
   expect(at(16100, 16700)).toBe(40)
   expect(at(16700, 16700)).toBe(200)
   expect(mosaicOfGround([], () => null)).toBeNull()
+})
+
+test('open ground is kept by lots that touch, so a block far off leaves the rest a picture', () => {
+  const blocks: [number, number][] = [[30, 31], [31, 32], [32, 32], [0, 61], [61, 19]]
+  expect(groundsOf(blocks).map((g) => g.length)).toEqual([3, 1, 1])
+  expect(groundsOf([])).toEqual([])
+  // Together over the most kept, apart each a picture.
+  expect(mosaicOfGround(blocks, () => null)).toBeNull()
+  for (const group of groundsOf(blocks)) expect(mosaicOfGround(group, () => null)).not.toBeNull()
 })
 
 // The minimap with things over it: a part of its pixels is something else.

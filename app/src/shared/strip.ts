@@ -36,6 +36,14 @@ const HEADER = 7 // bytes before the payload
 const US = '\x1f'
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
+// Where a channel is taken to be on, between its darkest and its brightest value on the row, in the order tried. The middle
+// first, which reads a strip as the addon draws it. A filter of the graphics card (NVIDIA's game filters) changes the
+// two levels: a tint moves one channel and not the others, so each channel has its own; sharpening and a vignette push some
+// cells that are on down towards the ones that are off, which stay at the bottom, so lower lines are tried after it. Only
+// a block whose sum holds is taken from any of them: a line that reads wrong gives a corrupt strip, never another block.
+const LINES = [0.5, 0.3, 0.15]
+const RANK = { none: 0, corrupt: 1, protocol: 2, block: 3 } as const
+
 /**
  * Decodes one row of pixels, 4 bytes per pixel in the order blue, green, red, unused, as
  * readRow gives it. What lies past the end of the block is never read.
@@ -45,25 +53,34 @@ export function decodeRow(row: Uint8Array): Reading {
   const capacity = Math.floor((cells * 3) / 8)
   if (capacity < HEADER + 2) return { kind: 'none' }
 
-  // A strip fills its row with two levels only, so a channel is on above the middle of the darkest
-  // and the brightest value there. On a row with no strip this is noise, and the magic bytes say so.
-  let lo = 255, hi = 0
+  // A strip fills its row with two levels only in each channel. On a row with no strip the lines fall in noise, and the
+  // magic bytes say so.
+  const lo = [255, 255, 255], hi = [0, 0, 0]
   for (let p = 0; p < row.length; p += 4) {
     for (let c = 0; c < 3; c++) {
       const value = row[p + c]!
-      if (value < lo) lo = value
-      if (value > hi) hi = value
+      if (value < lo[c]!) lo[c] = value
+      if (value > hi[c]!) hi[c] = value
     }
   }
-  const middle = (lo + hi) / 2
+  let best: Reading = { kind: 'none' }
+  for (const line of LINES) {
+    const reading = decodeAt(row, capacity, [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line))
+    if (reading.kind === 'block') return reading
+    if (RANK[reading.kind] > RANK[best.kind]) best = reading
+  }
+  return best
+}
 
+/** decodeRow with a channel on above its line: blue, green, red. */
+function decodeAt(row: Uint8Array, capacity: number, line: number[]): Reading {
   // The bytes of the row, from the first up to (not including) end, read as drawn or in negative.
   const read = (end: number, negative: boolean): number[] => {
     const bytes: number[] = []
     let acc = 0, nbits = 0
     for (let i = 0; bytes.length < end; i++) {
       const p = i * 4
-      let v = (row[p + 2]! > middle ? 4 : 0) | (row[p + 1]! > middle ? 2 : 0) | (row[p]! > middle ? 1 : 0)
+      let v = (row[p + 2]! > line[2]! ? 4 : 0) | (row[p + 1]! > line[1]! ? 2 : 0) | (row[p]! > line[0]! ? 1 : 0)
       if (negative) v = 7 - v
       acc = (acc << 3) | v
       nbits += 3
@@ -194,3 +211,24 @@ export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; d
  * the minimap from the middle of the screen.
  */
 export const stretchAfter = (stretch: number, row: Uint8Array, drew?: number): number => (drew ? (row.length >> 2) / drew : stretch)
+
+/**
+ * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
+ * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges
+ * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range.
+ */
+export function rowLooks(row: Uint8Array): string {
+  const kind = readStrip(row).reading.kind
+  if (kind === 'block' || kind === 'protocol') return 'a strip that reads'
+  if (kind === 'corrupt') return 'a strip that does not read'
+  const lo = [255, 255, 255], hi = [0, 0, 0], colours = new Set<number>()
+  for (let p = 0; p + 3 < row.length; p += 4) {
+    for (let c = 0; c < 3; c++) {
+      lo[c] = Math.min(lo[c]!, row[p + c]!)
+      hi[c] = Math.max(hi[c]!, row[p + c]!)
+    }
+    colours.add(((row[p + 2]! >> 4) << 8) | ((row[p + 1]! >> 4) << 4) | (row[p]! >> 4)) // 16 levels a channel: noise is one colour
+  }
+  if (colours.size <= 1) return `one colour ${hi[2]},${hi[1]},${hi[0]}`
+  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}`
+}

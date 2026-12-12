@@ -6,6 +6,7 @@ import koffi from 'koffi'
 const user32 = koffi.load('user32.dll')
 const gdi32 = koffi.load('gdi32.dll')
 const kernel32 = koffi.load('kernel32.dll')
+const dwmapi = koffi.load('dwmapi.dll')
 
 koffi.struct('POINT', { x: 'long', y: 'long' })
 koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' })
@@ -25,6 +26,13 @@ const IsIconic = user32.func('int __stdcall IsIconic(void *hwnd)')
 const GetClientRect = user32.func('int __stdcall GetClientRect(void *hwnd, _Out_ RECT *rect)')
 const ClientToScreen = user32.func('int __stdcall ClientToScreen(void *hwnd, _Inout_ POINT *point)')
 const WindowFromPoint = user32.func('void * __stdcall WindowFromPoint(POINT point)')
+const GetWindow = user32.func('void * __stdcall GetWindow(void *hwnd, uint32_t cmd)')
+const GetWindowRect = user32.func('int __stdcall GetWindowRect(void *hwnd, _Out_ RECT *rect)')
+const GetWindowLongW = user32.func('long __stdcall GetWindowLongW(void *hwnd, int index)')
+const DwmGetWindowAttribute = dwmapi.func('long __stdcall DwmGetWindowAttribute(void *hwnd, uint32_t attribute, _Out_ uint32_t *value, uint32_t size)')
+const GetDisplayConfigBufferSizes = user32.func('long __stdcall GetDisplayConfigBufferSizes(uint32_t flags, _Out_ uint32_t *paths, _Out_ uint32_t *modes)')
+const QueryDisplayConfig = user32.func('long __stdcall QueryDisplayConfig(uint32_t flags, _Inout_ uint32_t *paths, void *pathArray, _Inout_ uint32_t *modes, void *modeArray, void *topology)')
+const DisplayConfigGetDeviceInfo = user32.func('long __stdcall DisplayConfigGetDeviceInfo(void *packet)')
 const GetDC = user32.func('void * __stdcall GetDC(void *hwnd)')
 const CreateCompatibleDC = gdi32.func('void * __stdcall CreateCompatibleDC(void *dc)')
 const CreateCompatibleBitmap = gdi32.func('void * __stdcall CreateCompatibleBitmap(void *dc, int width, int height)')
@@ -230,4 +238,55 @@ function rowAt(hwnd: WindowHandle, edge: Edge): { width: number; height: number;
     info.writeInt32LE(-height, 8) // top row first: a column comes from the top down
   }
   return { width, height, origin }
+}
+
+/** The size of the window's client area in pixels, or null when it has none. */
+export function clientSize(hwnd: WindowHandle): { width: number; height: number } | null {
+  const rect = { left: 0, top: 0, right: 0, bottom: 0 }
+  return IsIconic(hwnd) || !GetClientRect(hwnd, rect) || rect.right <= 0 || rect.bottom <= 0 ? null : { width: rect.right, height: rect.bottom }
+}
+
+/**
+ * The programs of the windows over the game's window that lie across an edge of its client area, with
+ * those edges: whatever covers the strip there. Windows that let the mouse through count too (an overlay
+ * drawn over the game is one, and is told as layered: see-through where it draws nothing), hidden ones (cloaked by Windows) do not. Only the name of the program.
+ */
+export function overEdges(hwnd: WindowHandle): { program: string; edges: Edge[] }[] {
+  const rect = { left: 0, top: 0, right: 0, bottom: 0 }, origin = { x: 0, y: 0 }
+  if (IsIconic(hwnd) || !GetClientRect(hwnd, rect) || !ClientToScreen(hwnd, origin)) return []
+  const l = origin.x, t = origin.y, r = l + rect.right - 1, b = t + rect.bottom - 1
+  // Each edge as the line of pixels it is on screen: left, top, right, bottom, all inclusive.
+  const lines: [Edge, number, number, number, number][] = [['top', l, t, r, t], ['bottom', l, b, r, b], ['left', l, t, l, b], ['right', r, t, r, b]]
+  const game = processOf(hwnd), found = new Map<string, Set<Edge>>()
+  const cloaked = [0]
+  for (let above = GetWindow(hwnd, 3) as WindowHandle | null; above; above = GetWindow(above, 3) as WindowHandle | null) { // 3: the one before in the order on screen
+    if (!IsWindowVisible(above) || processOf(above) === game) continue
+    if (DwmGetWindowAttribute(above, 14, cloaked, 4) === 0 && cloaked[0]) continue // 14: cloaked
+    const box = { left: 0, top: 0, right: 0, bottom: 0 }
+    if (!GetWindowRect(above, box) || box.right <= box.left || box.bottom <= box.top) continue
+    const crossed = lines.filter(([, x0, y0, x1, y1]) => box.left <= x1 && x0 < box.right && box.top <= y1 && y0 < box.bottom).map(([edge]) => edge)
+    if (!crossed.length) continue
+    const program = (programOf(above) ?? 'unknown').replace(/^.*\\/, '') + (GetWindowLongW(above, -20) & 0x80000 ? ' layered' : '') // -20: the extended style; 0x80000: layered, may be see-through where it draws nothing
+    const edges = found.get(program) ?? new Set<Edge>()
+    crossed.forEach((edge) => edges.add(edge))
+    found.set(program, edges)
+  }
+  return [...found].map(([program, edges]) => ({ program, edges: [...edges] }))
+}
+
+/** Of the screens in use, how many there are and how many show HDR; null when Windows will not say. */
+export function screensInHdr(): { screens: number; hdr: number } | null {
+  const paths = [0], modes = [0]
+  if (GetDisplayConfigBufferSizes(2, paths, modes)) return null // 2: the paths in use only
+  const pathArray = Buffer.alloc(72 * paths[0]!), modeArray = Buffer.alloc(64 * modes[0]!)
+  if (QueryDisplayConfig(2, paths, pathArray, modes, modeArray, null)) return null
+  let hdr = 0
+  for (let i = 0; i < paths[0]!; i++) {
+    const color = Buffer.alloc(32) // DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+    color.writeUInt32LE(9, 0)
+    color.writeUInt32LE(32, 4)
+    pathArray.copy(color, 8, i * 72 + 20, i * 72 + 32) // the adapter and the id of the target
+    if (!DisplayConfigGetDeviceInfo(color) && color.readUInt32LE(20) & 2) hdr++ // the second bit: advanced colour on
+  }
+  return { screens: paths[0]!, hdr }
 }

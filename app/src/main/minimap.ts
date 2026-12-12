@@ -16,6 +16,8 @@ import { INTERIORS_FILE } from './interiors'
 
 const AROUND = 160 // yards of nothing kept around the rooms: the minimap sees that far past the last wall
 const MOST_GROUND = 36e6 // square yards of open ground kept as a picture: more is a whole land, not a dungeon
+// Rooms spread farther than this (Hyjal Summit's, over 21,600 by 21,900 yards) make no picture: 2 GB, a minute a look.
+const MOST_ROOMS = 150e6 // square yards; the largest dungeon after it, Nightmare Grove, takes 92 million
 
 /**
  * The rooms of a dungeon laid on one grey picture, a pixel a yard, each turned as its building stands.
@@ -26,6 +28,7 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
   const reach = (p: Piece): number => Math.hypot(p.width, p.height) / 2
   const u0 = Math.floor(Math.min(...pieces.map((p) => p.u - reach(p)))) - AROUND, v0 = Math.floor(Math.min(...pieces.map((p) => p.v - reach(p)))) - AROUND
   const width = Math.ceil(Math.max(...pieces.map((p) => p.u + reach(p)))) + AROUND - u0, height = Math.ceil(Math.max(...pieces.map((p) => p.v + reach(p)))) + AROUND - v0
+  if (width * height > MOST_ROOMS) return null
   const grey = new Uint8Array(width * height) // a byte a yard: a big dungeon has several of these pictures
   // ponytail: two bytes a yard more, for the one picture with every room. A dungeon with over 65,534 rooms would need more.
   const owner = owners ? new Uint16Array(width * height) : undefined, rooms: string[] = [], roomOf = new Map<string, number>()
@@ -86,11 +89,29 @@ export function mosaicOfGround(blocks: [number, number][], pictureOf: (column: n
 }
 
 /**
+ * The blocks of a map in groups that touch, corners too: each lot of open ground is a picture of its
+ * own, so a block far off does not make the whole too large to keep (Hyjal Summit's five lots).
+ */
+export function groundsOf(blocks: [number, number][]): [number, number][][] {
+  const left = new Set(blocks.map((b) => `${b}`)), groups: [number, number][][] = []
+  for (const b of blocks) {
+    if (!left.delete(`${b}`)) continue
+    const group = [b]
+    for (let i = 0; i < group.length; i++) {
+      const [c, r] = group[i]!
+      for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (left.delete(`${c + dc},${r + dr}`)) group.push([c + dc, r + dr])
+    }
+    groups.push(group)
+  }
+  return groups
+}
+
+/**
  * The pictures of a dungeon by its number, from the folder of the build. One for each of its
  * levels, the rooms up to that level laid on it (a room is a level up when it lies over another):
  * under a roof the minimap shows the rooms of the level the character is on, on black, so the
- * picture it is most like tells the level. And one of its open ground, when it has any: in the
- * open the minimap shows that, and no rooms. None when the converter kept nothing of the dungeon.
+ * picture it is most like tells the level. And one of each lot of its open ground, when it has any:
+ * in the open the minimap shows that, and no rooms. None when the converter kept nothing of the dungeon.
  */
 export function mosaicsOf(folder: string, id: number): Mosaic[] {
   const file = join(folder, INTERIORS_FILE)
@@ -120,14 +141,16 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
     try {
       const at = join(folder, map.ground, 'blocks'), blocks: [number, number][] = []
       for (const column of readdirSync(at)) for (const row of readdirSync(join(at, column))) if (row.endsWith('.dxt')) blocks.push([Number(column), Number(row.slice(0, -4))])
-      const ground = mosaicOfGround(blocks, (column, row) => {
-        try {
-          return pictureOfBlock(inflateSync(readFileSync(join(at, String(column), `${row}.dxt`))))
-        } catch {
-          return null
-        }
-      })
-      if (ground) out.push({ ...ground, open: true })
+      for (const group of groundsOf(blocks)) {
+        const ground = mosaicOfGround(group, (column, row) => {
+          try {
+            return pictureOfBlock(inflateSync(readFileSync(join(at, String(column), `${row}.dxt`))))
+          } catch {
+            return null
+          }
+        })
+        if (ground) out.push({ ...ground, open: true })
+      }
     } catch {
       // no folder of blocks: the dungeon is followed under its roofs only
     }

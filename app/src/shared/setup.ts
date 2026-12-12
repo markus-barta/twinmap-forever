@@ -155,7 +155,7 @@ export function setupPages(setup: SetupStatus, tiles: TilesStatus | null, link: 
       ? { state: 'done', lines: [t('app.firstRun.play.connected')] }
       : setup.screenRecording === false
         ? { state: 'problem', lines: [t('app.link.screenRecording'), t('app.firstRun.play.tick')] }
-        : link?.kind === 'update-app' || link?.kind === 'update-addon'
+        : link?.kind === 'update-app' || link?.kind === 'update-addon' || link?.kind === 'unreadable'
           ? { state: 'problem', lines: [link.line ?? link.word] }
           : {
               state: 'todo',

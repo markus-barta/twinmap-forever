@@ -61,6 +61,7 @@ export default {
     lost: '连接中断',
     // "its strip is not paused" said as "sending is not paused": the strip has no name the player knows.
     lostLine: '没有收到游戏的信号。请登录游戏，并确认Twinmap Forever插件已启用、发送没有暂停。',
+    unreadable: 'Twinmap看到了游戏窗口边缘的插件信号，但无法读取：有东西改变了它的颜色或挡住了它。请关闭作用于游戏画面的滤镜（NVIDIA游戏滤镜、ReShade），并让其他窗口远离该边缘。',
     screenRecording: 'Twinmap暂时无法读取游戏窗口。请在“系统设置 > 隐私与安全 > 录屏与系统录音”中打开Twinmap（如果列表中没有，请用+按钮添加），然后重新打开Twinmap。',
     combat: '战斗中，仅显示位置',
     connected: '已连接',

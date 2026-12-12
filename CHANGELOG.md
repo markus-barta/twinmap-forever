@@ -2,6 +2,27 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.9.0 - 2026-12-12
+
+### New
+
+- **Objective pins where Questie has none.** For some quest objectives Questie knows no place, and the map showed nothing. Where the players who share data do such a step, the map, the Now column and the phone now show the objective dot, named after the quest, until the game tells the step done: 75 steps in about 50 quests, 30 of them on Mount Hyjal.
+- **The doors of Hyjal Summit and The Barrow Deeps.** The two raids opened on 10 December have their door on the map, in Mount Hyjal and in Winterspring, and searching either takes you to it. Thanks to Stalioot.
+- **A switch for updates.** Settings, Privacy has Look for new versions, on to begin with. Turned off, Twinmap never asks GitHub for a newer version and no longer updates itself: you download new versions from twinmap.app.
+
+### Changed
+
+- **Your place in Hyjal Summit.** Inside Hyjal Summit Twinmap now finds your place from the minimap, which it never managed before, and a look with no place known takes a few seconds at most instead of about a minute.
+- **The link through game filters.** Filters that change the game's picture, such as NVIDIA game filters and ReShade, no longer cut the link with a colour tint or sharpening. When the strip is seen but still cannot be read, the line at the foot of the map says so, and what to turn off, instead of "No signal from the game". Thanks to Stalioot.
+- **Uninstalling takes the map away.** Removing Twinmap from Windows also removes the map it built from the game, close to a gigabyte. Your settings and characters stay, for when you install it again, and an update leaves the map in place.
+- **More catches on the Fishing layer.** 1,406 more catches from the players who share data: 21 new places, among them the first in Ironforge, more catches at 81 places, and at 24 of them the fish shown first is now the one players catch most there.
+- **NPCs where players find them.** Two NPCs placed where players meet them, and two back where Questie has them.
+- **More trainers.** The trainer panel has the spells and costs of four more trainers, and new lines for nine others.
+
+### Fixed
+
+- **One panel stopping the whole page.** An error inside one panel, as some players met on 9 and 10 December, could stop the whole page from updating. Now that panel alone says it stopped working, with Try again, and the rest of Twinmap keeps working.
+
 ## 1.8.0 - 2026-12-10
 
 ### New

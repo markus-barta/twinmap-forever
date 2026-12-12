@@ -117,6 +117,8 @@ test('what went wrong is said on its page: a map not built, an addon to tick, on
   expect(setupPages(installed, READY, CLOSED).filter((p) => p.warning?.startsWith('Photosensitivity warning')).map((p) => p.id)).toEqual(['addon', 'play'])
   const old = setupPages(installed, READY, { kind: 'update-addon', word: 'Update the addon', tone: 'objective', line: 'Update the addon from CurseForge.' })[4]!
   expect(old).toMatchObject({ state: 'problem', lines: ['Update the addon from CurseForge.'] })
+  const unreadable = setupPages(installed, READY, { kind: 'unreadable', word: 'Link lost', tone: 'objective', line: t('app.link.unreadable') })[4]!
+  expect(unreadable).toMatchObject({ state: 'problem', lines: [t('app.link.unreadable')] })
 })
 
 test('missing Screen Recording permission is first on the macOS play page until the link is live', () => {

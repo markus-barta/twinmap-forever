@@ -62,6 +62,7 @@ export default {
     connecting: 'Conectando',
     lost: 'Conexión perdida',
     lostLine: 'No llega ninguna señal del juego. Inicia sesión y verifica que el addon Twinmap Forever esté activado y que su franja no esté en pausa.',
+    unreadable: 'Twinmap ve la franja del addon en el borde de la ventana del juego, pero no puede leerla: algo cambia sus colores o la cubre. Desactiva los filtros de la imagen del juego (filtros de juego de NVIDIA, ReShade) y quita otras ventanas de ese borde.',
     screenRecording: 'Twinmap aún no puede leer la ventana del juego. Activa Twinmap en "Configuración del Sistema > Privacidad y seguridad > Grabación de audio del sistema y pantalla" (agrégalo con + si no aparece en la lista), y luego vuelve a abrir Twinmap.',
     combat: 'En combate, solo posición',
     connected: 'Conectado',

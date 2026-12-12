@@ -62,6 +62,7 @@ export default {
     // "Disconnected": short, the line under it says why.
     lost: 'Getrennt',
     lostLine: 'Kein Signal vom Spiel. Loggt Euch ein und prüft, ob das Twinmap-Forever-Addon aktiv ist und sein Streifen nicht pausiert ist.',
+    unreadable: 'Twinmap sieht den Streifen des Addons am Rand des Spielfensters, kann ihn aber nicht lesen: Etwas verändert seine Farben oder verdeckt ihn. Schaltet Filter für das Spielbild aus (NVIDIA-Spielfilter, ReShade) und haltet andere Fenster von diesem Rand fern.',
     screenRecording: 'Twinmap kann das Spielfenster noch nicht lesen. Schaltet Twinmap unter "Systemeinstellungen > Datenschutz & Sicherheit > Aufnahme von Bildschirm & Systemaudio" ein (fügt es mit + hinzu, falls es nicht aufgelistet ist) und öffnet Twinmap dann erneut.',
     combat: 'Im Kampf, nur Position',
     connected: 'Verbunden',

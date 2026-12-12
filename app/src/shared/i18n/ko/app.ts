@@ -63,6 +63,8 @@ export default {
     lost: '연결 끊김',
     // "the strip is not paused" said as "sending is not paused": the strip has no name the player knows.
     lostLine: '게임에서 신호가 없습니다. 게임에 접속한 다음, Twinmap Forever 애드온이 켜져 있고 전송이 일시 정지되지 않았는지 확인하십시오.',
+    // The strip said as the addon's signal, as lostLine says sending: the strip has no name the player knows. "게임 필터" is NVIDIA's own name.
+    unreadable: 'Twinmap이 게임 창 가장자리에서 애드온의 신호를 보지만 읽을 수 없습니다. 무언가가 색을 바꾸거나 가리고 있습니다. 게임 화면에 적용된 필터(NVIDIA 게임 필터, ReShade)를 끄고, 그 가장자리에 다른 창이 겹치지 않게 하십시오.',
     screenRecording: 'Twinmap이 아직 게임 창을 읽을 수 없습니다. "시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음"에서 Twinmap을 켜십시오(목록에 없으면 + 버튼으로 추가하십시오). 그런 다음 Twinmap을 다시 여십시오.',
     combat: '전투 중, 위치만',
     connected: '연결됨',

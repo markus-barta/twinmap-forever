@@ -15,6 +15,7 @@ import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
 import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
 import { NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
+import { QUEST_STEPS } from '../shared/quest-steps'
 import { professionWords } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
@@ -492,6 +493,25 @@ export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
     active.push({ id: quest.id, done: quest.done, targets: [...new Set(targets.map(([kind, id]) => `${kind === 'Npc' ? 'm' : 'o'}_${id}`))] })
   }
   return { icons, active }
+}
+
+/**
+ * What Questie shows, with an objective icon on each place of QUEST_STEPS (M15-F30) of a quest of the log Questie shows
+ * no objective icon for: where the players of the participation programme do what QuestieDB has with no place. One the
+ * game tells done is left out; its kind is not known, so it is the plain dot.
+ */
+// ponytail: an objective is told done by its place in the game's words (progress), which leave out one with no words; read
+// the log's own flags (GameQuest.objectives) if a step ever shows for an objective already done.
+export function withSteps(shown: QuestieShown, progress: Record<number, QuestObjective[]> = {}, steps: Record<string, [number, number, number]> = QUEST_STEPS): QuestieShown {
+  const shownFor = new Set(shown.icons.objective.map((i) => i.quest)), more: QuestIcon[] = []
+  for (const q of shown.active) {
+    if (q.done || shownFor.has(q.id)) continue
+    for (const [key, [area, x, y]] of Object.entries(steps)) {
+      const [quest, nth] = key.split('.').map(Number)
+      if (quest === q.id && !progress[q.id]?.[nth! - 1]?.done) more.push({ quest, area, x, y })
+    }
+  }
+  return more.length ? { ...shown, icons: { ...shown.icons, objective: [...shown.icons.objective, ...more] } } : shown
 }
 
 /**

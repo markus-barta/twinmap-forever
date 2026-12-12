@@ -9,7 +9,7 @@ import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-f
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withSteps } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -526,4 +526,17 @@ test('an NPC met where QuestieDB has it is not sent, one met elsewhere or that Q
   expect([met(103, -10900, -1680), met(103, -10900, -1600)]).toEqual([true, false])
   // QuestieDB lacks it: sent. No maps, or a place they cannot put in the world: not sent.
   expect([met(104, -9305, 150), metWhereQuestieSays(db, 101, [1429, 0.5, 0.5, 0, -9000, 0], null), metWhereQuestieSays(db, 101, [9999, 0.5, 0.5], maps)]).toEqual([false, true, true])
+})
+
+test('the steps the players placed: an objective icon for a quest of the log Questie shows none for, until the game tells it done', () => {
+  const steps: Record<string, [number, number, number]> = { '20.1': [616, 60.61, 61.18], '20.2': [616, 60.57, 61.37], '30.1': [616, 10, 10], '40.1': [616, 50, 50] }
+  const active = [20, 30, 40].map((id) => ({ id, done: id === 40, targets: [] }))
+  const own = { quest: 30, area: 616, x: 12, y: 12 }
+  const shown = { icons: { available: [], turnin: [], objective: [own] }, active }
+  // 20 has none of Questie's: both its steps, the first done already left out; 30 has Questie's own; 40 is ready to hand in.
+  expect(withSteps(shown, { 20: [{ text: 'Siege Tank: 1/1', done: true }, { text: 'Bombs: 0/3', done: false }] }, steps).icons.objective).toEqual([own, { quest: 20, area: 616, x: 60.57, y: 61.37 }])
+  expect(withSteps(shown, {}, steps).icons.objective).toEqual([own, { quest: 20, area: 616, x: 60.61, y: 61.18 }, { quest: 20, area: 616, x: 60.57, y: 61.37 }])
+  // Nothing to add: the same, untouched.
+  const none = { ...shown, active: active.slice(1) }
+  expect(withSteps(none, {}, steps)).toBe(none)
 })

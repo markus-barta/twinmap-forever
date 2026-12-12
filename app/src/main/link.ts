@@ -2,11 +2,12 @@
 // keeps the character's state up to date.
 import { createGame, type GameState } from '../shared/game'
 import type { LinkSnapshot } from '../shared/link'
-import { decodeRow, readStrip, stretchAfter } from '../shared/strip'
-import { readFileSync } from 'node:fs'
+import { decodeRow, readStrip, rowLooks, stretchAfter } from '../shared/strip'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
-import { captureAllowed, findGameWindow, findWindow, readBox, readRect, readRowLater, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
+import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
 import { look } from './health'
 import { startInside, type Inside, type InsideReport } from './minimap'
 
@@ -23,6 +24,8 @@ const REPLAY_EVERY = Number(process.env.TWINMAP_REPLAY_EVERY) || 5000 // ms betw
 // every 10 s, so one row now and then would miss it; a whole second catches what a login sends.
 const PAUSED_EVERY = 5000
 const PAUSED_FOR = 1000
+// Files beside Wow.exe that a program changing the game's picture puts there (ReShade and its kind load as one of these).
+const BESIDE = ['dxgi.dll', 'd3d11.dll', 'd3d12.dll', 'opengl32.dll', 'ReShade.ini', 'reshade-shaders']
 
 // For trials without the game: TWINMAP_REPLAY names a file of recorded strips (a list of strings of
 // cells, one digit 0 to 7 a pixel, as addon/tests/record.js writes them). They go through the same
@@ -64,7 +67,7 @@ export function startLink(
   automaticUpdates = process.platform === 'win32',
   // Whether the player lets the arrow take the place the addon finds from the flight masters (minimap.ts).
   far: () => boolean = () => true,
-): { snapshot: () => LinkSnapshot; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
+): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
   const inside = startInside(tilesFolder, undefined, undefined, far)
@@ -208,6 +211,30 @@ export function startLink(
       if (on) pausedAt = 0
       else resumedAt = Date.now()
       if (timer !== undefined) again(0) // read at once, not at the end of the paused wait
+    },
+    // What is at the edges of the game's window, for the app's log when the link is lost: what each edge shows, what lies
+    // over them, the screens in HDR, files beside the game that change its picture. Null when there is no window to look at.
+    strip() {
+      const window = hwnd, size = window === null || replay ? null : clientSize(window)
+      if (window === null || !size) return null
+      const { width, height } = size
+      const edges = EDGES.map((at) => {
+        const side = at === 'left' || at === 'right'
+        const read = readRect(window, at === 'right' ? width - 1 : 0, at === 'bottom' ? height - 1 : 0, side ? 1 : width, side ? height : 1)
+        if (!read) return `${at}: not read`
+        const row = new Uint8Array(read.rgb.length / 3 * 4)
+        for (let i = 0; i < row.length / 4; i++) row.set([read.rgb[i * 3 + 2]!, read.rgb[i * 3 + 1]!, read.rgb[i * 3]!, 0], i * 4) // blue, green, red, unused
+        return `${at}: ${rowLooks(row)}`
+      })
+      const over = overEdges(window), screens = screensInHdr(), exe = programOf(window)
+      const beside = exe ? BESIDE.filter((name) => existsSync(join(dirname(exe), name))) : []
+      return [
+        `window ${width}x${height}`,
+        ...edges,
+        ...(over ? [`over the edges: ${over.map((w) => `${w.program} (${w.edges.join(', ')})`).join('; ') || 'nothing'}`] : []),
+        ...(screens ? [`HDR on ${screens.hdr} of ${screens.screens} screens`] : []),
+        ...(beside.length ? [`beside the game: ${beside.join(', ')}`] : []),
+      ].join('; ')
     },
     inside: () => inside.report(),
     // A rectangle of the game's window, told in pixels of the game: only what the game itself shows there, never a window over it.
