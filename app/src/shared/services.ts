@@ -119,8 +119,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. 10: the back doors of Gnomeregan and Stratholme, the side doors of Dire Maul, Maraudon's where players walk in. 11: the doors of the wings of Scarlet Monastery; Dalaran's, Alcaz Prison's and The Shaper's Terrace's where players walk in. */
-export const TRAVEL_FORMAT = 11
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. 8: the way of each flight, and of which way each ship is. 9: Zephras Isle's flight nodes, and the zeppelins' way and stop there. 10: the back doors of Gnomeregan and Stratholme, the side doors of Dire Maul, Maraudon's where players walk in. 11: the doors of the wings of Scarlet Monastery; Dalaran's, Alcaz Prison's and The Shaper's Terrace's where players walk in. 12: the doors of Hyjal Summit and The Barrow Deeps, raids among the doors Forever added. */
+export const TRAVEL_FORMAT = 12
 export interface Travel {
   format?: number
   /**
@@ -176,9 +176,9 @@ export function travel(maps: Table, taxiNodes: Table, taxiPaths: Table, zones: G
   for (const door of DUNGEON_DOORS) {
     const zone = zones.find((z) => z.id === door.zone)
     if (given.has(door.map) || !zone?.rect || zone.continent === null) continue
-    // The name as the game writes it, when the row of the map is one this PC can read.
-    const name = maps.rows.find((row) => row.id === door.map)?.text(MAP_NAME) || door.name
-    doors.push({ continent: zone.continent, ...unitsOfPlace(zone.rect, door.x * 100, door.y * 100), names: [name], maps: [door.map], at: [0, 0], raid: false })
+    // The name as the game writes it, and whether it is a raid, when the row of the map is one this PC can read.
+    const row = maps.rows.find((r) => r.id === door.map)
+    doors.push({ continent: zone.continent, ...unitsOfPlace(zone.rect, door.x * 100, door.y * 100), names: [row?.text(MAP_NAME) || door.name], maps: [door.map], at: [0, 0], raid: row?.int(MAP_KIND) === 2 })
   }
   for (const { map, continent, x, y, entrance, wing } of MORE_DOORS) {
     const first = doors.find((d) => d.maps.includes(map))

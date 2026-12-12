@@ -99,9 +99,10 @@ test('doors and flights come from the tables of the maps and of the flight paths
   // With the game's maps given, the dungeons Forever added get the door the table has none for: on the map of
   // their zone, by the game's name when the row can be read. One whose zone is not there gets none.
   const zone = (id: number, continent: 0 | 1 | null): GameMap => ({ id, name: '', parent: 0, level: 'zone', continent, rect: { minX: -1000, minY: -2000, maxX: 1000, maxY: 2000 }, area: 0 })
-  const added = travel(table([{ id: 3065, cols: { 1: 'The Hall of Thanes (as the game names it)', 8: 1, 17: -1 } }]), nodes, paths, [zone(1455, 0), zone(1434, 0), zone(1445, null)])
+  const added = travel(table([{ id: 3065, cols: { 1: 'The Hall of Thanes (as the game names it)', 8: 1, 17: -1 } }, { id: 2981, cols: { 1: 'Hyjal Summit', 8: 2, 17: -1 } }]), nodes, paths, [zone(1455, 0), zone(1434, 0), zone(1445, null), zone(2482, 1)])
   expect(added.doors).toEqual([
     { continent: 0, ...unitsOfPlace(zone(1434, 0).rect!, 21.317, 27.817), names: ['The Drowned City'], maps: [2970] },
+    { continent: 1, ...unitsOfPlace(zone(2482, 1).rect!, 85.47, 33.03), names: ['Hyjal Summit'], maps: [2981], raid: true }, // a raid, as its row tells
     { continent: 0, ...unitsOfPlace(zone(1455, 0).rect!, 27.864, 47.695), names: ['The Hall of Thanes (as the game names it)'], maps: [3065] },
   ])
   expect(added.format).toBe(TRAVEL_FORMAT)
