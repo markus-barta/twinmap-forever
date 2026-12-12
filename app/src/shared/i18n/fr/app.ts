@@ -93,6 +93,12 @@ export default {
     retry: 'Réessayer',
   },
 
+  stopped: {
+    title: '{panel} ne fonctionne plus',
+    line: 'Un problème est survenu dans ce panneau. Le reste de Twinmap fonctionne toujours.',
+    again: 'Réessayer',
+  },
+
   elsewhere: {
     title: 'Terminez la configuration sur l’ordinateur',
     text: 'Twinmap est encore en cours de configuration sur l’ordinateur, qui indique ce qu’il reste à faire. La carte s’ouvre ici d’elle-même une fois que c’est fait.',

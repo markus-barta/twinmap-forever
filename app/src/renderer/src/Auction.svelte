@@ -18,6 +18,7 @@
   import { columns } from './columns'
   import { untrack } from 'svelte'
   import Glyph from './Glyph.svelte'
+  import Stops from './Stops.svelte'
   import { openWowhead } from './wowhead.svelte'
   import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
@@ -1224,9 +1225,9 @@
         </div>
       {/if}
     {/if}
-    <div class="home" class:on={ready && shown === 'item'}><div class="ahpart" use:section={'item'}>{@render itemPart()}{#if page}{@render source('item')}{/if}</div></div>
-    <div class="home" class:on={ready && shown === 'mine'}><div class="ahpart" use:section={'mine'}>{@render minePart()}{@render source('mine')}</div></div>
-    <div class="home" class:on={ready && shown === 'alerts'}><div class="ahpart" use:section={'alerts'}>{@render alertsPart()}{@render source('alerts')}</div></div>
+    <div class="home" class:on={ready && shown === 'item'}><div class="ahpart" use:section={'item'}><Stops id="item">{@render itemPart()}</Stops>{#if page}{@render source('item')}{/if}</div></div>
+    <div class="home" class:on={ready && shown === 'mine'}><div class="ahpart" use:section={'mine'}><Stops id="mine">{@render minePart()}</Stops>{@render source('mine')}</div></div>
+    <div class="home" class:on={ready && shown === 'alerts'}><div class="ahpart" use:section={'alerts'}><Stops id="alerts">{@render alertsPart()}</Stops>{@render source('alerts')}</div></div>
   </div>
   {#if !sourceShut}
     <div class="foot">

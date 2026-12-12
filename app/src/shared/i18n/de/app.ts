@@ -94,6 +94,12 @@ export default {
     retry: 'Erneut versuchen',
   },
 
+  stopped: {
+    title: '{panel} funktioniert nicht mehr',
+    line: 'In diesem Panel ist etwas schiefgelaufen. Der Rest von Twinmap funktioniert weiter.',
+    again: 'Erneut versuchen',
+  },
+
   elsewhere: {
     title: 'Schließt die Einrichtung am Computer ab',
     text: 'Twinmap wird auf dem Computer noch eingerichtet: Dort steht, was noch zu tun ist. Die Karte öffnet sich hier von selbst, sobald alles fertig ist.',

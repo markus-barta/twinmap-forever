@@ -144,6 +144,14 @@ export default {
     retry: 'Try again',
   },
 
+  // A panel that met an error and stopped, in place of what it shows, while the rest of the app goes on (Stops.svelte).
+  // {panel}: the panel's name, as Talents or Auction search. again: a button, short.
+  stopped: {
+    title: '{panel} stopped working',
+    line: 'Something went wrong in this panel. The rest of Twinmap still works.',
+    again: 'Try again',
+  },
+
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).
   elsewhere: {
     title: 'Finish the setup on your computer',

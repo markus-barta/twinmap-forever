@@ -18,6 +18,7 @@
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
+  import Stops from './Stops.svelte'
   import GuidePanel from './Guide.svelte'
   import { guideFrom, guideMarks, waypointFrom } from '../../shared/guide'
   import Search from './Search.svelte'
@@ -569,7 +570,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} />
+      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -626,13 +627,15 @@
       </p>
     {/if}
     {#if npc}
-      {#key npc}<NpcPanel pin={npc} {sheets} {shown} {now} {listing} onclose={() => (npc = null)} onadd={addToList} />{/key}
+      {#key npc}<Stops id="now"><NpcPanel pin={npc} {sheets} {shown} {now} {listing} onclose={() => (npc = null)} onadd={addToList} /></Stops>{/key}
     {/if}
     <!-- The shopping list (M10-F4), above Now: a block taken out into a panel of its own as the others are. -->
     <div class="block-home"><div class="block surface" use:section={'shopping'}>
       {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('shopping')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'shopping')} onclick={() => addPanel('shopping')}><Glyph name="layout" size={14} /></button>{/if}
+      <Stops id="shopping">
       <ShoppingList lists={keptShopping.value} onchange={(to) => (keptShopping.value = to)} {sheets} {shown} side={char?.side} {pos} {now} onvendors={showVendors} onroute={(stops) => setRoute(stops.reduce(addStop, route))} />
       {#if !keptShopping.value[shown?.key ?? '']?.length}<p class="block-empty"><b>{t('items.shopping.title')}</b> {t('items.shopping.empty')}</p>{/if}
+      </Stops>
     </div></div>
     <Now
       {pos}
@@ -663,12 +666,13 @@
     {#if guideOffered}
       <div class="block-home guide-home"><div class="block surface" use:section={'guide'}>
         {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('guide')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'guide')} onclick={() => addPanel('guide')}><Glyph name="layout" size={14} /></button>{/if}
-        <GuidePanel {guide} />
+        <Stops id="guide"><GuidePanel {guide} /></Stops>
       </div></div>
     {/if}
     <!-- Experience, a block of Now that is taken out into a panel of its own as the others are (Now.svelte). -->
     <div class="block-home"><div class="block surface" use:section={'experience'}>
       {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('experience')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'experience')} onclick={() => addPanel('experience')}><Glyph name="layout" size={14} /></button>{/if}
+      <Stops id="experience">
       {#if char}
         <footer>
           <p>
@@ -682,16 +686,17 @@
       {:else}
         <p class="block-empty"><b>{t('app.panel.experience')}</b> {t('app.panel.emptyExperience')}</p>
       {/if}
+      </Stops>
     </div></div>
   </aside>
   {#each CHARACTER as part (part)}
-    <div class="sec" use:section={part}><Items {part} {sheets} {portraits} {shown} known={characters} {now} {listing} onpick={(key) => (picked = key)} /></div>
+    <div class="sec" use:section={part}><Stops id={part}><Items {part} {sheets} {portraits} {shown} known={characters} {now} {listing} onpick={(key) => (picked = key)} /></Stops></div>
   {/each}
-  <div class="sec" use:section={'professions'}><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></div>
-  <div class="sec" use:section={'spellbook'}><Spellbook {sheets} {shown} ready={mapReady} /></div>
-  <div class="sec" use:section={'web'}><Web kept={setup?.web} ready={!!setup} /></div>
-  <div class="sec" use:section={'talents'}><Talents {sheets} {shown} ready={mapReady} /></div>
-  <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></div>
+  <div class="sec" use:section={'professions'}><Stops id="professions"><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></Stops></div>
+  <div class="sec" use:section={'spellbook'}><Stops id="spellbook"><Spellbook {sheets} {shown} ready={mapReady} /></Stops></div>
+  <div class="sec" use:section={'web'}><Stops id="web"><Web kept={setup?.web} ready={!!setup} /></Stops></div>
+  <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
+  <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>
 {/if}
 

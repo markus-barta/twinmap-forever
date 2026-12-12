@@ -13,6 +13,7 @@
   import { sendState, type Inbox } from '../../shared/send'
   import type { FixedPin } from '../../shared/services'
   import Glyph from './Glyph.svelte'
+  import Stops from './Stops.svelte'
   import NextStop from './NextStop.svelte'
   import { span, startedBy, type Journey } from '../../shared/journey'
   import { nearestOnFoot } from '../../shared/walk'
@@ -248,6 +249,7 @@
 <div class="now" data-took={walked.took.toFixed(1)}>
   <div class="block-home"><div class="block surface" use:section={'attention'}>
   {@render handle('attention')}
+  <Stops id="attention">
   {#if (attention.length && me) || met.length}
     {@render title('attention', t('app.now.attention'))}
     {#if !folded.attention}<div class="rows attention">
@@ -271,9 +273,11 @@
   {:else}
     <p class="block-empty"><b>{t('app.now.attention')}</b> {t('app.now.emptyAttention')}</p>
   {/if}
+  </Stops>
   </div></div>
   <div class="block-home"><div class="block surface" use:section={'next'}>
   {@render handle('next')}
+  <Stops id="next">
   {#if !route.stops.length}<p class="block-empty"><b>{t('map.nextStop.title')}</b> {t('map.nextStop.none')}</p>{/if}
   <NextStop {route} band={bandOf(route, me, live, stop && toStop.yards(stop.at), pos)} sending={sendState(live, inbox, news !== null, 'stop')} {inGame} onsend={sendRoute} {onskip} {onarrive} {onclear} {onend} {onremove} {onmove} onpick={onstop} />
   {#if journey}
@@ -294,18 +298,22 @@
       {/if}
     </div>{/if}
   {/if}
+  </Stops>
   </div></div>
   <div class="block-home"><div class="block surface" use:section={'pins'}>
   {@render handle('pins')}
+  <Stops id="pins">
   {#if myPins.length}
     {@render title('pins', t('app.now.pins'), myPins.length)}
     {#if !folded.pins}{@render rows(myPins)}{/if}
   {:else}
     <p class="block-empty"><b>{t('app.now.pins')}</b> {t('app.now.emptyPins')}</p>
   {/if}
+  </Stops>
   </div></div>
   <div class="block-home"><div class="block surface" use:section={'quests'}>
   {@render handle('quests')}
+  <Stops id="quests">
   {#if lists.here.length + lists.placeless.length + lists.takes.length}
     {@render title('quests', t('app.now.quests'), lists.here.length + lists.placeless.length)}
     {#if !folded.quests}
@@ -333,15 +341,18 @@
   {:else}
     <p class="block-empty"><b>{t('app.now.quests')}</b> {t('app.now.emptyQuests')}</p>
   {/if}
+  </Stops>
   </div></div>
   <div class="block-home"><div class="block surface" use:section={'nearby'}>
   {@render handle('nearby')}
+  <Stops id="nearby">
   {#if lists.near.length}
     {@render title('near', t('app.now.nearby'))}
     {#if !folded.near}{@render rows(lists.near)}{/if}
   {:else}
     <p class="block-empty"><b>{t('app.now.nearby')}</b> {t('app.now.emptyNearby')}</p>
   {/if}
+  </Stops>
   </div></div>
   <p class="allout">{t('app.now.allOut')}</p>
 </div>

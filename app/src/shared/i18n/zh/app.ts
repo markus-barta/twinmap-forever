@@ -96,6 +96,12 @@ export default {
     retry: '重试',
   },
 
+  stopped: {
+    title: '{panel}已停止工作',
+    line: '此面板出了问题。Twinmap的其他部分仍可正常使用。',
+    again: '重试',
+  },
+
   elsewhere: {
     title: '请在电脑上完成设置',
     text: '电脑上的Twinmap仍在设置中，剩余的步骤显示在电脑上。设置完成后，地图会自动在这里打开。',

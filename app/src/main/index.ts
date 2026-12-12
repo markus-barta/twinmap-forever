@@ -438,6 +438,9 @@ function createWindow(): void {
   // The participation programme: with the choice on, the samples of a run in a dungeon are sent when the
   // character leaves it. With it off nothing is kept and nothing is sent. TWINMAP_SAMPLES, for trials, names another address.
   const participates = (): boolean => settings.participate === true
+  // A Twinmap run from its sources (a trial, a .cmd launcher: version 0.0.0) sends nothing to the real server: it reads the
+  // real game with a log-sent.json of its own and would send again what the installed app sent. A trial's TWINMAP_SAMPLES still gets it.
+  const sends = (): boolean => participates() && (app.isPackaged || process.env.TWINMAP_SAMPLES !== undefined)
   const flightMasters = (): true | 0 => farPart(settings) // the place in dungeons from the flight masters, as the addon is told it
   const samples = startSamples(participates)
   const bosses = startBosses(participates, app.getVersion()) // where the bosses die, sent at the same moment (bosses.ts)
@@ -448,12 +451,12 @@ function createWindow(): void {
     },
     (report, seen, own, now) => {
       const run = samples.take(report, seen, own, now), killed = bosses.take(report, now)
-      if (!(run || killed) || !gameFolder) return
+      if (!(run || killed) || !gameFolder || !sends()) return
       const build = installedBuild(gameFolder)?.version, locale = gameLocale(gameFolder)
       if (!build || !locale) return record.say('samples: not sent, the build or the language of the game is not known')
       const said = { app: app.getVersion(), build, locale }
-      if (run) void sendSamples(run, said, participates, process.env.TWINMAP_SAMPLES).then((sent) => record.say(`samples: ${sent} of ${run.samples.length} sent`))
-      if (killed) void sendLog([killed], said, participates, process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'log')).then((sent) => record.say(`bosses: ${sent.length ? 'sent' : 'not sent'}`))
+      if (run) void sendSamples(run, said, sends, process.env.TWINMAP_SAMPLES).then((sent) => record.say(`samples: ${sent} of ${run.samples.length} sent`))
+      if (killed) void sendLog([killed], said, sends, process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'log')).then((sent) => record.say(`bosses: ${sent.length ? 'sent' : 'not sent'}`))
     },
     // The addon draws again while paused (a /reload, a login): asked once more, but not before it had time to read the last ask.
     () => {
@@ -492,7 +495,7 @@ function createWindow(): void {
       const build = gameFolder && installedBuild(gameFolder)?.version, locale = gameFolder && gameLocale(gameFolder)
       return build && locale ? { app: app.getVersion(), build, locale } : null
     },
-    participates,
+    sends,
     record.say,
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'log'),
     // What QuestieDB has with a place is not sent; an NPC talked to, unless QuestieDB has it elsewhere.
@@ -503,7 +506,7 @@ function createWindow(): void {
   )
   // The app's health, for the same programme: its errors and the times of its looks at the minimap (health.ts).
   const health = startHealth(
-    participates,
+    sends,
     () => {
       const build = gameFolder && installedBuild(gameFolder)?.version, locale = gameFolder && gameLocale(gameFolder)
       return build && locale ? { app: app.getVersion(), build, locale } : null

@@ -98,6 +98,12 @@ export default {
     retry: '다시 시도',
   },
 
+  stopped: {
+    title: '{panel} 패널이 멈췄습니다',
+    line: '이 패널에 문제가 생겼습니다. Twinmap의 나머지 기능은 계속 작동합니다.',
+    again: '다시 시도',
+  },
+
   elsewhere: {
     title: '컴퓨터에서 설정 완료',
     text: '컴퓨터의 Twinmap은 아직 설정 중입니다. 남은 단계는 컴퓨터에 표시됩니다. 설정이 끝나면 지도가 이곳에 자동으로 열립니다.',

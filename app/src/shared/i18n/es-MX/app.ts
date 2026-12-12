@@ -95,6 +95,12 @@ export default {
     retry: 'Reintentar',
   },
 
+  stopped: {
+    title: '{panel} dejó de funcionar',
+    line: 'Algo falló en este panel. El resto de Twinmap sigue funcionando.',
+    again: 'Reintentar',
+  },
+
   elsewhere: {
     title: 'Termina la configuración en la computadora',
     text: 'Twinmap todavía se está configurando en la computadora, que muestra lo que falta por hacer. El mapa se abrirá aquí automáticamente cuando esté listo.',
