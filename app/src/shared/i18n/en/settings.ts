@@ -15,7 +15,7 @@ export default {
     graphics: 'Graphics',
     // The game folder and what Twinmap found of the game and its addons.
     game: 'Game and addons',
-    // Help improve Twinmap.
+    // Updates and Help improve Twinmap.
     privacy: 'Privacy',
     // The version, What's new, Feedback, the first steps and the licences.
     about: 'About Twinmap',
@@ -206,6 +206,13 @@ export default {
     share: 'Share anonymous data about the world of Forever',
     // Under the switch, followed on the same line by the link participate.full.
     what: "Off unless you turn it on. Twinmap sends what helps it find you better inside dungeons and fill in what the map lacks: the minimap inside dungeons, where bosses and rares die, the doors of dungeons, what trainers teach, the creatures, objects and quests that Questie does not know, and Twinmap's own errors. Never a name, a character, an account, the chat, or the rest of your screen. Turn it off and nothing more is sent.",
+  },
+  // In Privacy, over Help improve Twinmap (M11-F1): the look for a newer version of the app (update.ts). A checkbox, on to begin with.
+  updates: {
+    title: 'Updates',
+    on: 'Look for new versions',
+    // Under the checkbox.
+    what: "On unless you turn it off. When it starts, and every few hours while it stays open, Twinmap asks GitHub whether there is a newer version of itself, and tells it nothing about you. Off: Twinmap no longer updates itself, and you download new versions from twinmap.app.",
   },
 
   // In Game and addons, under the game folder: each line a name on the left and, on the right, what was found or a button.

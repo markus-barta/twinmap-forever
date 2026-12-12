@@ -144,6 +144,11 @@ export default {
     // Worded as participate.what in ko/index.ts. Chat is "대화", as the game (GS CHAT).
     what: '직접 켜지 않으면 꺼져 있습니다. Twinmap은 던전 안에서 위치를 더 정확하게 찾고 지도에 없는 정보를 채우는 데 도움이 되는 정보를 보냅니다. 던전 안의 미니맵, 우두머리와 희귀 몬스터가 처치되는 위치, 던전 입구, 상급자가 가르치는 기술, Questie에 없는 생물, 물체, 퀘스트, 그리고 Twinmap 자체의 오류입니다. 이름, 캐릭터, 계정, 대화, 화면의 나머지 부분은 절대 보내지 않습니다. 끄면 더 이상 아무것도 보내지 않습니다.',
   },
+  updates: {
+    title: '업데이트',
+    on: '새 버전 확인',
+    what: '직접 끄지 않으면 켜져 있습니다. Twinmap은 시작할 때와 켜져 있는 동안 몇 시간마다 GitHub에 새 버전이 있는지 묻고, 사용자에 대한 정보는 전혀 보내지 않습니다. 끄면 Twinmap이 더 이상 스스로 업데이트하지 않으며, 새 버전은 twinmap.app에서 내려받아야 합니다.',
+  },
 
   found: {
     inFolder: '폴더에서 찾은 항목',

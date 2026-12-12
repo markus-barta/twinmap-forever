@@ -61,6 +61,7 @@ declare global {
       setLan: (on: boolean) => Promise<void>
       setParticipate: (on: boolean) => Promise<void>
       setFar: (on: boolean) => Promise<void>
+      setUpdates: (on: boolean) => Promise<void>
       setPause: (on: boolean) => Promise<void>
       search: (typed: string) => Promise<Found[]>
       walk: (ask: import('../../shared/walk').WalkAsk) => Promise<import('../../shared/walk').WalkPath>

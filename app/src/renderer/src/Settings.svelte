@@ -321,6 +321,11 @@
         {/if}
       </div>
     {:else if cat === 'privacy'}
+      <div class="setting">
+        <h3 class="sub">{t('settings.updates.title')}</h3>
+        <label class="choice"><input type="checkbox" class="check" checked={setup.updates !== false} onchange={(e) => window.twinmap.setUpdates(e.currentTarget.checked)} />{t('settings.updates.on')}</label>
+        <p class="hint">{t('settings.updates.what')}</p>
+      </div>
       <!-- The participation programme: the words approved with its notice (site/privacy.html, "participation"). -->
       <div class="setting">
         <h3 class="sub">{t('participate.title')}</h3>

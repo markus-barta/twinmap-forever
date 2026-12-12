@@ -145,6 +145,11 @@ export default {
     // Worded as participate.what in zh/index.ts. Chat is 聊天, as the game (GS CHAT).
     what: '除非你手动开启，否则保持关闭。Twinmap会发送有助于在地下城中更准确地找到你、并补全地图所缺内容的数据：地下城内的微缩地图、首领和稀有怪物死亡的位置、地下城的入口、训练师教授的内容、Questie没有收录的生物、物体和任务，以及Twinmap自身的错误。绝不发送名字、角色、账号、聊天内容或屏幕上的其他内容。关闭后便不再发送任何内容。',
   },
+  updates: {
+    title: '更新',
+    on: '检查新版本',
+    what: '除非你手动关闭，否则保持开启。Twinmap会在启动时以及运行期间每隔几小时向GitHub询问是否有更新的版本，不会透露任何关于你的信息。关闭后，Twinmap将不再自动更新，新版本需要从twinmap.app下载。',
+  },
 
   found: {
     inFolder: '文件夹中找到的内容',

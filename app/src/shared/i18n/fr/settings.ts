@@ -143,6 +143,11 @@ export default {
     // "the doors of dungeons" are the entrances on the map: "entrées", as French players name them. Chat is "Discussion", as in the game.
     what: 'Désactivé tant que vous ne l’activez pas. Twinmap envoie ce qui l’aide à mieux vous situer dans les donjons et à compléter ce qui manque à la carte : la minicarte dans les donjons, l’endroit où meurent les boss et les rares, les entrées des donjons, ce qu’enseignent les maîtres, les créatures, objets et quêtes que Questie ne connaît pas, et ses propres erreurs. Jamais un nom, un personnage, un compte, la discussion ou le reste de votre écran. Désactivez-le et plus rien n’est envoyé.',
   },
+  updates: {
+    title: 'Mises à jour',
+    on: 'Rechercher les nouvelles versions',
+    what: 'Activé tant que vous ne le désactivez pas. Au démarrage, puis toutes les quelques heures tant qu’il reste ouvert, Twinmap demande à GitHub s’il existe une version plus récente, sans rien lui dire de vous. Désactivé : Twinmap ne se met plus à jour seul, et vous téléchargez les nouvelles versions sur twinmap.app.',
+  },
 
   found: {
     inFolder: 'Trouvé dans ce dossier',

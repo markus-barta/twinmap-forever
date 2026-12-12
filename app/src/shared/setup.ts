@@ -31,6 +31,8 @@ export interface SetupStatus {
   participate: boolean | null
   /** False when the player turned off the place in dungeons and raids from the flight masters; missing while it is on. */
   far?: boolean
+  /** False when the player turned off the look for a newer version; missing while it is on. */
+  updates?: boolean
   /** The size of the whole app window the player picked, 1 being as made. A phone's browser has its own. */
   zoom?: number
   /** Hardware acceleration: as the player chose it, and as this run of the app has it (the choice counts from the next start). */

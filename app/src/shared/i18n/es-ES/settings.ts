@@ -143,6 +143,11 @@ export default {
     // Rares are "Poco común" on the game's map legend. Chat is "Chat", as in the game.
     what: 'Desactivado mientras no lo actives. Twinmap envía lo que le ayuda a situarte mejor dentro de las mazmorras y a completar lo que le falta al mapa: el minimapa dentro de las mazmorras, dónde mueren los jefes y los enemigos poco comunes, las entradas de las mazmorras, lo que enseñan los instructores, las criaturas, objetos y misiones que Questie no conoce, y los propios errores de Twinmap. Nunca un nombre, un personaje, una cuenta, el chat ni el resto de tu pantalla. Si lo desactivas, no se envía nada más.',
   },
+  updates: {
+    title: 'Actualizaciones',
+    on: 'Buscar nuevas versiones',
+    what: 'Activado mientras no lo desactives. Al iniciarse, y cada pocas horas mientras sigue abierto, Twinmap pregunta a GitHub si hay una versión más reciente, sin decirle nada de ti. Desactivado: Twinmap deja de actualizarse solo, y las nuevas versiones las descargas de twinmap.app.',
+  },
 
   found: {
     inFolder: 'Encontrado en la carpeta',

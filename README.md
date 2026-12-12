@@ -84,6 +84,14 @@ Twinmap runs on Linux (x86-64), beside WoW: Forever under Wine or Proton, throug
 
 The AppImage updates itself in place, so your shortcuts to it keep working. Not on Linux yet: games running natively on Wayland, ARM computers and HDR.
 
+## Uninstall
+
+**Windows.** Open **Settings > Apps > Installed apps**, find **Twinmap** and choose **Uninstall**. The map Twinmap built from your game goes with it. Your settings and the characters it saved stay in `%APPDATA%\Twinmap`, for when you install it again: delete that folder to remove everything.
+
+**Mac.** Quit Twinmap and drag it from Applications to the Trash. Its settings, characters and map are in `~/Library/Application Support/Twinmap`.
+
+**The addon.** Remove **Twinmap Forever** with your addon manager, or delete the `TwinmapForever` folder in `Interface\AddOns` of your game. Delete `TwinmapForever_Signal` there too: it holds the files the app uses to send points and routes to the game.
+
 ## What it does
 
 ### 2D or 3D, one switch
@@ -171,7 +179,7 @@ None of these is needed. When one is installed, Twinmap shows more.
 <summary><b>Privacy</b></summary>
 
 - The app sends nothing by itself unless you turn on Help improve Twinmap, in Settings: it is off until you do. There is no account and no tracking.
-- It connects to the internet to look for a newer version of itself, on GitHub; to fetch the prices of your auction house from prices.twinmap.app, about once an hour, asking for that house and nothing about you; when you press Send in the Feedback window; to show the pages you open in the Web panel, Wowhead included, as a browser does; and, if you turn on Help improve Twinmap, to send anonymous data about the world of Forever. What is sent and where it goes: [twinmap.app/privacy.html](https://twinmap.app/privacy.html).
+- It connects to the internet to look for a newer version of itself, on GitHub (you can turn this off in Settings, Privacy); to fetch the prices of your auction house from prices.twinmap.app, about once an hour, asking for that house and nothing about you; when you press Send in the Feedback window; to show the pages you open in the Web panel, Wowhead included, as a browser does; and, if you turn on Help improve Twinmap, to send anonymous data about the world of Forever. What is sent and where it goes: [twinmap.app/privacy.html](https://twinmap.app/privacy.html).
 - The map on your home network is off until you turn it on.
 - What the app keeps of your characters, their picture included, stays on your computer.
 </details>
@@ -193,6 +201,17 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 </details>
 
 > **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **Committers and reviewers:** [catubba](https://github.com/catubba), [Stalioot](https://github.com/Stalioot). Every change from anyone else comes as a pull request and is reviewed by one of them.
+- **Approvers:** [catubba](https://github.com/catubba). Each release is built by GitHub Actions from a tag on `main`, and its signing is approved by hand.
+
+Only Twinmap's own installer is signed with this certificate. The addon is a folder of text files and is not signed.
+
+**Privacy.** Twinmap connects to other systems only as listed under Privacy above: to look for a newer version of itself on GitHub, which you can turn off in Settings; to fetch the prices of your auction house from prices.twinmap.app when you open it; when you press Send in the Feedback window; and, only if you turn it on, Help improve Twinmap.
 
 ## Feedback
 

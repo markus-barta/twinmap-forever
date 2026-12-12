@@ -24,7 +24,7 @@ test('left open, the app looks every two hours, and brings down one newer versio
     const { updateFirst } = await import('./update')
     updater.checkForUpdates.mockResolvedValue({ isUpdateAvailable: false })
     const said: string[] = [], open = vi.fn()
-    updateFirst(open, (line) => said.push(line))
+    updateFirst(open, (line) => said.push(line), () => true)
     expect(open).toHaveBeenCalledOnce()
     expect(updater.autoInstallOnAppQuit).toBe(false)
     expect(updater.checkForUpdates).not.toHaveBeenCalled()
@@ -45,6 +45,23 @@ test('left open, the app looks every two hours, and brings down one newer versio
     expect(updater.listenerCount('error')).toBe(1)
   } finally {
     process.argv.pop()
+    Object.defineProperty(process, 'platform', platform)
+  }
+})
+
+test('with the look turned off in Settings, the app opens at once and never asks GitHub, at the start or while open', async () => {
+  vi.useFakeTimers()
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  updater.checkForUpdates.mockClear()
+  try {
+    const { updateFirst } = await import('./update')
+    const open = vi.fn()
+    updateFirst(open, () => {}, () => false)
+    expect(open).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(12 * 60 * 60 * 1000)
+    expect(updater.checkForUpdates).not.toHaveBeenCalled()
+  } finally {
     Object.defineProperty(process, 'platform', platform)
   }
 })

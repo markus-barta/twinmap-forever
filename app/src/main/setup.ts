@@ -33,6 +33,8 @@ export interface Settings {
   participate?: boolean
   /** The place in dungeons and raids from the flight masters turned off: kept only when off, as it is on to begin with. */
   noFar?: boolean
+  /** The look for a newer version on GitHub turned off (update.ts): kept only when off, as it is on to begin with. */
+  noUpdates?: boolean
   /** The size of the whole window, one of ZOOMS; missing is 1. */
   zoom?: number
   /** Hardware acceleration turned off. Read as the app starts: a change counts from the next run. */
@@ -60,7 +62,7 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, noFar, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density } = read as Record<string, unknown>
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density } = read as Record<string, unknown>
     const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
@@ -69,6 +71,7 @@ export function readSettings(file: string): Settings {
       ...(lan === true ? { lan } : {}),
       ...(noGpu === true ? { noGpu } : {}),
       ...(noFar === true ? { noFar } : {}),
+      ...(noUpdates === true ? { noUpdates } : {}),
       ...(langAsked === true ? { langAsked } : {}),
       ...(typeof participate === 'boolean' ? { participate } : {}),
       ...(ZOOMS.some((z) => z === zoom) ? { zoom: zoom as number } : {}),
@@ -157,6 +160,7 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     onTop: settings.onTop === true,
     participate: settings.participate ?? null,
     ...(settings.noFar === true ? { far: false } : {}),
+    ...(settings.noUpdates === true ? { updates: false } : {}),
     theme: settings.theme ?? DEFAULT_THEME,
     accent: settings.accent ?? 'theme',
     density: settings.density ?? 'normal',

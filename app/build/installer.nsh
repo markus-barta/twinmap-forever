@@ -12,3 +12,12 @@ Var pid
   StrCpy $IsPowerShellAvailable 1
   !insertmacro _CHECK_APP_RUNNING
 !macroend
+
+; Taken away by the player (Settings > Apps, not an update, which uninstalls the old version too), Twinmap takes with it
+; the map it built from the game (main/index.ts, %LOCALAPPDATA%\Twinmap): near a gigabyte, built again at the next
+; install. The settings and the characters in %APPDATA%\Twinmap stay, for whoever installs it again (README, Uninstall).
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    RMDir /r "$LOCALAPPDATA\Twinmap"
+  ${endIf}
+!macroend

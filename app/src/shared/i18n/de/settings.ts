@@ -147,6 +147,11 @@ export default {
     // Worded as participate.what in de/index.ts. Account as the game says it (GS MANAGE_ACCOUNT "Mein Account").
     what: 'Aus, solange Ihr es nicht einschaltet. Twinmap sendet, was ihm hilft, Euch in Dungeons besser zu finden und zu ergänzen, was der Karte fehlt: die Minikarte in Dungeons, wo Bosse und seltene Gegner sterben, die Eingänge der Dungeons, was Lehrer beibringen, die Kreaturen, Objekte und Quests, die Questie nicht kennt, und die Fehler von Twinmap selbst. Nie einen Namen, einen Charakter, einen Account, den Chat oder den Rest Eures Bildschirms. Schaltet Ihr es aus, wird nichts mehr gesendet.',
   },
+  updates: {
+    title: 'Aktualisierungen',
+    on: 'Nach neuen Versionen suchen',
+    what: 'An, solange Ihr es nicht ausschaltet. Beim Start und alle paar Stunden, solange es offen bleibt, fragt Twinmap bei GitHub, ob es eine neuere Version gibt, und verrät dabei nichts über Euch. Aus: Twinmap aktualisiert sich nicht mehr selbst, und neue Versionen ladet Ihr von twinmap.app herunter.',
+  },
 
   found: {
     inFolder: 'Darin gefunden',

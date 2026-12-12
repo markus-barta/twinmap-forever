@@ -459,7 +459,7 @@ function createWindow(): void {
     () => {
       if (paused && Date.now() - pauseToldAt > PAUSE_AGAIN) tellPause()
     },
-    updatesItself(),
+    updatesItself() && settings.noUpdates !== true,
     () => flightMasters() === true,
   )
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
@@ -752,6 +752,12 @@ function createWindow(): void {
     } catch {
       // the way to the game is not there: it is told at the next start
     }
+  })
+  // The look for a newer version (update.ts reads the file at each look): off from the next look, on from the next start.
+  ipcMain.handle('set-updates', (_event, on: unknown) => {
+    settings.noUpdates = on !== true
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
   })
   ipcMain.handle('set-participate', (_event, on: unknown) => {
     settings.participate = on === true
@@ -1419,6 +1425,7 @@ function createWindow(): void {
     ipcMain.removeHandler('set-lan')
     ipcMain.removeHandler('set-participate')
     ipcMain.removeHandler('set-far')
+    ipcMain.removeHandler('set-updates')
     ipcMain.removeHandler('save-portrait')
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
@@ -1460,7 +1467,7 @@ void Promise.all([captureReady, app.whenReady()]).then(([captureError]) => {
     requestCapture()
     record.say('Twinmap cannot read the game window yet. Under System Settings > Privacy & Security > Screen & System Audio Recording, turn on Twinmap (add it with + if it is not listed), then reopen Twinmap.')
   }
-  updateFirst(createWindow, (line) => record.say(`update: ${line}`))
+  updateFirst(createWindow, (line) => record.say(`update: ${line}`), () => readSettings(join(app.getPath('userData'), 'settings.json')).noUpdates !== true)
 })
 
 // Closing the last window closes Twinmap.

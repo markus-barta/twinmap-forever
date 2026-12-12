@@ -134,6 +134,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   setLan: (on: boolean): Promise<void> => ipcRenderer.invoke('set-lan', on),
   setParticipate: (on: boolean): Promise<void> => ipcRenderer.invoke('set-participate', on),
   setFar: (on: boolean): Promise<void> => ipcRenderer.invoke('set-far', on),
+  setUpdates: (on: boolean): Promise<void> => ipcRenderer.invoke('set-updates', on),
   // The Pause button: stops reading the game and asks the addon to stop drawing its strip, until Resume.
   setPause: (on: boolean): Promise<void> => ipcRenderer.invoke('set-pause', on),
   // NPCs, quests and items whose name answers what was typed.

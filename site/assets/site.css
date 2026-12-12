@@ -522,6 +522,9 @@ dd ul {
 dd li + li {
   margin-top: 8px;
 }
+dd p + p {
+  margin-top: 8px;
+}
 .get dt {
   padding-top: 22px;
   color: var(--gold);

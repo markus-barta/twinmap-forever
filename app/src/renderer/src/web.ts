@@ -114,6 +114,7 @@ else if (!inApp) {
     setLan: () => Promise.resolve(),
     setParticipate: () => Promise.resolve(),
     setFar: () => Promise.resolve(),
+    setUpdates: () => Promise.resolve(),
     setPause: call('set-pause', undefined),
     drawn: () => {},
     onUpdate: () => {}, // the app updates itself on its computer, never from here

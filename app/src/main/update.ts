@@ -36,10 +36,11 @@ export type Updating = { version: string; percent: number; installing?: boolean 
 /**
  * Updates the app if there is a newer version, else calls `open`. TWINMAP_UPDATES, for trials, is
  * an address to look at instead of GitHub. An app run from the sources never updates. `say`: told
- * what came of the look, for the app's record.
+ * what came of the look, for the app's record. `allowed`: false while the player turned the look off in Settings
+ * (Privacy), asked again before each look: the app then never asks GitHub.
  */
-export function updateFirst(open: () => void, say: (line: string) => void): void {
-  const updates = updatesItself() && app.isPackaged
+export function updateFirst(open: () => void, say: (line: string) => void, allowed: () => boolean): void {
+  const updates = updatesItself() && app.isPackaged && allowed()
   autoUpdater.autoInstallOnAppQuit = false
   // Its own words go to the record, not to a console: an app started by a launcher that has gone writes to a closed
   // pipe, and that write fails as an error nobody catches (write EPIPE, 16 reports of the 1.4.1). Its news of every look stays out.
@@ -52,7 +53,7 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
   if (!updates || process.argv.includes('--updated')) {
     open()
     if (process.platform === 'darwin' && app.isPackaged) offerApplications(say)
-    if (updates) lookWhileOpen(say)
+    if (updates) lookWhileOpen(say, allowed)
     return
   }
   let opened = false
@@ -63,7 +64,7 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
     opened = true
     open() // before the small window goes: closing the last window closes the app
     win?.destroy()
-    lookWhileOpen(say)
+    lookWhileOpen(say, allowed)
   }
   const late = setTimeout(() => {
     if (!opened) say('no answer in time')
@@ -123,13 +124,13 @@ export function updateFirst(open: () => void, say: (line: string) => void): void
 }
 
 /** Every few hours, a newer version brought down to be put in place the next time the app opens; one at most. */
-function lookWhileOpen(say: (line: string) => void): void {
+function lookWhileOpen(say: (line: string) => void, allowed: () => boolean): void {
   autoUpdater.autoDownload = false
   // An error with no one to hear it would stop the app: the look at the start has its own, or this one is the only one.
   if (!autoUpdater.listenerCount('error')) autoUpdater.on('error', (e) => say(`failed, ${e.message.split('\n')[0]}`))
   let fetched = false
   setInterval(() => {
-    if (fetched) return
+    if (fetched || !allowed()) return
     void autoUpdater
       .checkForUpdates()
       .then((found) => {
