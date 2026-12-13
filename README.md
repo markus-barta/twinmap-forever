@@ -202,17 +202,6 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 
 > **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- **Committers and reviewers:** [catubba](https://github.com/catubba), [Stalioot](https://github.com/Stalioot). Every change from anyone else comes as a pull request and is reviewed by one of them.
-- **Approvers:** [catubba](https://github.com/catubba). Each release is built by GitHub Actions from a tag on `main`, and its signing is approved by hand.
-
-Only Twinmap's own installer is signed with this certificate. The addon is a folder of text files and is not signed.
-
-**Privacy.** Twinmap connects to other systems only as listed under Privacy above: to look for a newer version of itself on GitHub, which you can turn off in Settings; to fetch the prices of your auction house from prices.twinmap.app when you open it; when you press Send in the Feedback window; and, only if you turn it on, Help improve Twinmap.
-
 ## Feedback
 
 Found a bug, or have an idea? In the app, **Feedback** sends us your message. You can also [open an issue](https://github.com/catubba/twinmap-forever/issues/new/choose) or write to dev@twinmap.app, in English or in Italian.

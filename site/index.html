@@ -3,18 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Twinmap: your position on the map, in real time</title>
+    <title>Twinmap: a live map of World of Warcraft: Forever for your second screen</title>
     <meta name="description" content="An interactive map of World of Warcraft: Forever for your second screen, in 2D or in 3D. It follows your character in real time, even inside dungeons, on a monitor, a laptop, a tablet or a phone. Free and open source." />
     <meta name="theme-color" content="#15110e" />
-    <meta property="og:title" content="Twinmap: your position on the map, in real time" />
+    <meta property="og:title" content="Twinmap: a live map of World of Warcraft: Forever for your second screen" />
     <meta property="og:description" content="World of Warcraft: Forever on your second screen. Even inside dungeons. Free and open source." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://twinmap.app/" />
     <meta property="og:image" content="https://twinmap.app/assets/social.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://twinmap.app/" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Twinmap",
+        "alternateName": "Twinmap Forever",
+        "description": "An interactive map of World of Warcraft: Forever for your second screen, in 2D or in 3D. It follows your character in real time, even inside dungeons, on a monitor, a laptop, a tablet or a phone. Free and open source.",
+        "url": "https://twinmap.app/",
+        "image": "https://twinmap.app/assets/social.png",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Windows, macOS, Linux",
+        "downloadUrl": "https://github.com/catubba/twinmap-forever/releases/latest",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Catubba" },
+        "sameAs": ["https://github.com/catubba/twinmap-forever", "https://www.curseforge.com/wow/addons/twinmap-forever"]
+      }
+    </script>
     <link rel="preload" href="assets/Marcellus-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="assets/site.css" />
+    <script defer src="https://cloud.umami.is/script.js" data-website-id="ca0123a0-7210-42a8-8936-b2f9814b20ba"></script>
   </head>
   <body>
     <header class="top">
@@ -259,13 +280,6 @@
               <a href="https://github.com/catubba/twinmap-forever/releases/latest"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcatubba%2Ftwinmap-forever%2Fbadges%2Fvirustotal.json" alt="VirusTotal result for the latest installer" height="20" loading="lazy" /></a>
             </span>
             <span class="scan">Each installer is scanned by VirusTotal when it is published.</span>
-          </dd>
-          <dt>Code signing policy</dt>
-          <dd>
-            <p>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
-            <p>Committers and reviewers: <a href="https://github.com/catubba">catubba</a>, <a href="https://github.com/Stalioot">Stalioot</a>. Every change from anyone else comes as a pull request and is reviewed by one of them. Approvers: <a href="https://github.com/catubba">catubba</a>. Each release is built by GitHub Actions from a tag on <code>main</code>, and its signing is approved by hand.</p>
-            <p>Only Twinmap's own installer is signed with this certificate. The addon is a folder of text files and is not signed.</p>
-            <p>Privacy. Twinmap connects to other systems only as listed under Privacy above: to look for a newer version of itself on GitHub, which you can turn off in Settings; to fetch the prices of your auction house from prices.twinmap.app when you open it; when you press Send in the Feedback window; and, only if you turn it on, Help improve Twinmap.</p>
           </dd>
         </dl>
       </section>
