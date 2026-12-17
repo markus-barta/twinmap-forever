@@ -815,7 +815,9 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.ground.dispose()
     this.controls.dispose()
     this.seen.dispose()
+    this.onLost = () => {} // let go, not lost
     this.renderer.dispose()
+    this.renderer.forceContextLoss() // what the card holds goes now, not when the page is next cleaned
     this.renderer.domElement.remove()
   }
 

@@ -1402,10 +1402,27 @@
     void graphics.dungeons
     untrack(inside3dSet)
   })
+  // Back in 2D the 3D view waits a minute, for who goes from one to the other, then is let go with the memory it took:
+  // some 800 MB of RAM and 400 of the graphics card. The next time in 3D makes it anew, its tiles read from the disk again.
+  const LET_GO_MS = 60_000
+  let lettingGo = 0
+  function letGo3d(): void {
+    clearTimeout(lettingGo)
+    pins3d?.dispose()
+    names3d?.set([])
+    terrain?.dispose()
+    terrain = undefined
+    pins3d = undefined
+    names3d = undefined
+    inside3d = undefined
+    daylight = null
+    underOf = ''
+  }
   async function view3d(on: boolean): Promise<void> {
     const folder = worldShown()
     if (on === threeD || !map || (on && !folder)) return
     if (on) {
+      clearTimeout(lettingGo)
       if (!terrain) {
         const { Terrain } = await import('./terrain3d')
         terrain ??= new Terrain(terrainHost, await compassReady())
@@ -1471,6 +1488,8 @@
     terrain.heading = null
     pins3d?.clear()
     names3d?.clear()
+    clearTimeout(lettingGo)
+    lettingGo = window.setTimeout(letGo3d, LET_GO_MS)
     spinSoon()
   }
   // The buildings of the 3D view, as Settings > Graphics has them: at once.
@@ -1639,9 +1658,7 @@
       clearTimeout(tying)
       cancelAnimationFrame(gliding)
       // The 3D view goes with the map: its loop stopped and its WebGL let go. A map that comes back makes its own.
-      terrain?.dispose()
-      pins3d?.clear()
-      names3d?.clear()
+      letGo3d()
       compass?.dispose()
       map = undefined
       made.remove()

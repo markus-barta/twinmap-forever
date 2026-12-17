@@ -122,6 +122,11 @@ export class Pins3d {
   // The name of a pin under the pointer, as the 2D map's own: one for the whole view, on the pins that have one there.
   private tip = Object.assign(document.createElement('div'), { className: 'leaflet-tooltip leaflet-tooltip-top tip' })
   private tipped: { marker: L.Marker; dx: number; dy: number } | null = null
+  private gone = new AbortController()
+  private relisted = (): void => {
+    this.sorted = null
+    this.stale = true
+  }
 
   /** host: the layer over the view the copies go in; events: what the clicks on the view reach. heading: where the arrow points, in degrees clockwise from north. floor: the height the character stands at, where the walking grid tells it. */
   constructor(
@@ -137,7 +142,7 @@ export class Pins3d {
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
     this.tip.style.cssText = 'left:0;top:0;z-index:200000;visibility:hidden'
     host.append(this.canvas, this.tip)
-    map.on('layeradd layerremove', () => ((this.sorted = null), (this.stale = true)))
+    map.on('layeradd layerremove', this.relisted)
     // The arrow is a body in the scene, under this layer: a hole is kept in the layer where it is, so that no pin and no line
     // lies over it, as none does on the 2D map.
     // ponytail: the hole is round and cuts whatever is there, a tooltip too. A second scene drawn over this layer if a cut pin ever looks wrong.
@@ -147,7 +152,7 @@ export class Pins3d {
     }
     // A click, not the end of a drag, on a painted pin is a click on it; on the bare ground, a click
     // on the 2D map at that point, which puts the label there.
-    events.addEventListener('pointerdown', (e) => (this.down = { x: e.clientX, y: e.clientY }))
+    events.addEventListener('pointerdown', (e) => (this.down = { x: e.clientX, y: e.clientY }), { signal: this.gone.signal })
     events.addEventListener('click', (e) => {
       if (!this.down || Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 4) return
       const box = host.getBoundingClientRect(),
@@ -157,7 +162,7 @@ export class Pins3d {
       if (pin) return void pin.fire('click')
       const at = this.terrain.pick(x, y)
       if (at) this.map.fire('click', { latlng: L.latLng(-at.z / YARDS_PER_UNIT, at.x / YARDS_PER_UNIT), containerPoint: L.point(x, y) })
-    })
+    }, { signal: this.gone.signal })
   }
 
   /** Where a point of the map is on the view. */
@@ -262,6 +267,15 @@ export class Pins3d {
     this.body.hide()
     this.painted = []
     this.canvas.getContext('2d')!.clearRect(0, 0, this.canvas.width, this.canvas.height)
+  }
+
+  /** Let go with its view: nothing of it left on the page, on the map or listening. */
+  dispose(): void {
+    this.clear()
+    this.gone.abort()
+    this.map.off('layeradd layerremove', this.relisted)
+    this.canvas.remove()
+    this.tip.remove()
   }
 
   // A pin drawn as an element: a copy of it, on the ground under it. The names of places are not pins. A boss or the
