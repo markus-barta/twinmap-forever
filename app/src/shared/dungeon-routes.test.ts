@@ -53,3 +53,11 @@ test('the Deadmines: from the door to VanCleef, on two floors, Miner Johnson a r
   // The dungeons Forever added are told approximate, as the addon tells them.
   expect(DUNGEON_ROUTES.find((r) => r.key === 'hallofthanes')?.rough).toBe(true)
 })
+
+test('Blackmaw Hold: Withermaw has its skull and its stop at the east end of its cave, where the players kill it', () => {
+  const skull = NEW_DUNGEON_PINS.find((p) => p.map === 2974)!.bosses.find((b) => b[0] === 'Withermaw')!
+  const stop = DUNGEON_ROUTES.find((r) => r.key === 'blackmawhold')!.stops.find((s) => s[1] === 'Withermaw')!
+  // The median of the 51 sure kills the players shared, 21 November to 12 December 2026; the addon's stop was 232 yards west.
+  expect(Math.hypot(skull[1] - 13691, skull[2] - 13348)).toBeLessThan(5)
+  expect([stop[2], stop[3]]).toEqual([skull[1], skull[2]])
+})

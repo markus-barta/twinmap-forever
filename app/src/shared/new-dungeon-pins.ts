@@ -11,6 +11,7 @@
 // stand some tens of yards from its skull. The entrance is where the addon's route starts.
 // Slavecrusher Grox, Katerina the Cleaner, Bolt and Overseer Mugg do not stand where the addon has them, but in
 // the middle of the places where the players who share data killed them (MOVED in design/interiors/fdr-pins.ts).
+// Withermaw walks its cave: its skull is where most players kill it, at the east end (the median of 51 kills).
 
 import type { DungeonPins } from './dungeon-pins'
 
@@ -37,7 +38,7 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
     bosses: [
       ['Impaan the Imprisoner', 13500, 13733.5],
       ['Bonesnout the Unbroken', 13687.4, 13654.6],
-      ['Withermaw', 13465.6, 13404.8],
+      ['Withermaw', 13691, 13348],
       ['Unbound Spirit', 14157.8, 13801.7],
       ['Elder Shaman Bloodmane', 14180.4, 13383.1],
       ['Blackmaw Behemoth', 14118.8, 13591.6],

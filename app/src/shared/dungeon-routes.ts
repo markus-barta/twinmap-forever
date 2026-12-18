@@ -6,6 +6,7 @@
 //
 // Places in the map's own yards, as the rooms in interiors.json. level: the level of the rooms the line or the stop
 // lies in, as the map counts them. rough: a route the addon calls approximate (from guides and videos).
+// Withermaw's stop is where its skull is (MOVED in design/dungeon-routes/routes.ts), not at the end of the addon's line.
 
 interface DungeonRoute {
   /** The addon's name of the dungeon, or of the wing of one. */
@@ -558,7 +559,7 @@ export const DUNGEON_ROUTES: DungeonRoute[] = [
       { side: true, level: 0, at: [13734.7, 13651, 13769.8, 13729.4] },
     ],
     stops: [
-      ['boss', 'Withermaw', 13459.8, 13405, 0],
+      ['boss', 'Withermaw', 13691, 13348, 0],
       ['optional', 'Impaan the Imprisoner', 13485.3, 13758.7, 0],
       ['boss', 'Bonesnout the Unbroken', 13734.7, 13651, 0],
       ['rare', 'Moontouched Wanderer', 13769.8, 13729.4, 0],

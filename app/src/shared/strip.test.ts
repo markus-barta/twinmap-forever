@@ -81,18 +81,21 @@ test('colors that are not pure still read: a cell is on above the middle of the 
 
 // A strip as the addon draws it (each channel at 0 or 50, the rest of the edge grey) through a filter of the graphics card,
 // as NVIDIA's game filters change the picture after the game drew it. below: the brightness of the game's picture under the
-// strip, which sharpening mixes in.
-function filtered(cells: string, filter: (value: number, channel: number, x: number) => number, sharpen = 0, below = 0): Uint8Array {
+// strip, which sharpening mixes in. luma: the sharpening works on the brightness, the same for the three channels of a pixel.
+function filtered(cells: string, filter: (value: number, channel: number, x: number) => number, sharpen = 0, below = 0, luma = false): Uint8Array {
   const end = Math.ceil(((7 + 2 + ((decodeRow(pixels(cells)) as Block).text.length + 40)) * 8) / 3) // past the block, give or take: grey from there
   const drawn = Array.from(cells, (v, x) => [4, 2, 1].map((bit) => (x > end ? 25 : Number(v) & bit ? 50 : 0)))
   const row = new Uint8Array(cells.length * 4)
-  drawn.forEach((rgb, x) => rgb.forEach((value, c) => {
+  drawn.forEach((rgb, x) => {
     // Unsharp mask over the 3 by 3 pixels around: the strip is the top row, the row above it is itself, the one below the game's.
-    let around = 0
-    for (const dx of [-1, 0, 1]) around += 2 * drawn[Math.min(drawn.length - 1, Math.max(0, x + dx))]![c]! + below
-    const sharp = value + sharpen * (value - around / 9)
-    row[x * 4 + 2 - c] = Math.max(0, Math.min(255, Math.round(filter(sharp, c, x))))
-  }))
+    const detail = rgb.map((value, c) => {
+      let around = 0
+      for (const dx of [-1, 0, 1]) around += 2 * drawn[Math.min(drawn.length - 1, Math.max(0, x + dx))]![c]! + below
+      return value - around / 9
+    })
+    const bright = 0.3 * detail[0]! + 0.59 * detail[1]! + 0.11 * detail[2]!
+    rgb.forEach((value, c) => (row[x * 4 + 2 - c] = Math.max(0, Math.min(255, Math.round(filter(value + sharpen * (luma ? bright : detail[c]!), c, x))))))
+  })
   return row
 }
 
@@ -110,6 +113,15 @@ test('a strip through the game filters of the graphics card still reads: tinted,
   const grey = filtered(strips.session[0]!, (v) => v * 0.6 + 10)
   for (let x = 0; x < grey.length; x += 4) grey.fill(Math.round(0.11 * grey[x]! + 0.59 * grey[x + 1]! + 0.3 * grey[x + 2]!), x, x + 3)
   expect(['none', 'corrupt']).toContain(decodeRow(grey).kind)
+})
+
+test('a strip sharpened by its brightness still reads: an off channel of one cell is above an on channel of the next', () => {
+  const same = (v: number): number => v
+  for (const s of [...strips.session, ...strips.instance]) {
+    const usual = decodeRow(pixels(s))
+    for (const row of [filtered(s, same, 0.75, 0, true), filtered(s, same, 1, 0, true), filtered(s, same, 1, 60, true), filtered(s, same, 1.5, 0, true)])
+      expect(decodeRow(row)).toEqual(usual)
+  }
 })
 
 test('an even row, or one with no strip, is no strip', () => {
@@ -327,5 +339,5 @@ test('the log says what an edge shows when no strip reads there', () => {
   expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12))).toBe('one colour 12,12,12')
   expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12).map((v, i) => (i % 4 === 3 ? 0 : v + (i % 3))))).toBe('one colour 14,14,14') // noise stays one colour
   const picture = Uint8Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 0 : (i * 37) % 256))
-  expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+$/)
+  expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+, starts( \d+,\d+,\d+){5}$/)
 })

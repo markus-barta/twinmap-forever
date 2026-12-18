@@ -42,6 +42,11 @@ const utf8 = new TextDecoder('utf-8', { fatal: true })
 // cells that are on down towards the ones that are off, which stay at the bottom, so lower lines are tried after it. Only
 // a block whose sum holds is taken from any of them: a line that reads wrong gives a corrupt strip, never another block.
 const LINES = [0.5, 0.3, 0.15]
+// Sharpening that works on the brightness moves the three channels of a cell by the same amount, cell by cell: a channel that
+// is off in one cell ends up above one that is on in the next, and no line along the row parts them. What is on stays above
+// what is off within the cell. So last of all each cell is read by itself: its channels part halfway between its darkest and
+// its brightest when they are further apart than this share of the row's range, else the cell is all on or all off, by the line.
+const APART = 0.15
 const RANK = { none: 0, corrupt: 1, protocol: 2, block: 3 } as const
 
 /**
@@ -64,23 +69,26 @@ export function decodeRow(row: Uint8Array): Reading {
     }
   }
   let best: Reading = { kind: 'none' }
-  for (const line of LINES) {
-    const reading = decodeAt(row, capacity, [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line))
+  const apart = (Math.max(...hi) - Math.min(...lo)) * APART
+  for (const [line, within] of [...LINES.map((line) => [line, Infinity] as const), ...LINES.map((line) => [line, apart] as const)]) {
+    const reading = decodeAt(row, capacity, [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line), within)
     if (reading.kind === 'block') return reading
     if (RANK[reading.kind] > RANK[best.kind]) best = reading
   }
   return best
 }
 
-/** decodeRow with a channel on above its line: blue, green, red. */
-function decodeAt(row: Uint8Array, capacity: number, line: number[]): Reading {
+/** decodeRow with a channel on above its line: blue, green, red. A cell whose channels are further apart than within is read by itself. */
+function decodeAt(row: Uint8Array, capacity: number, line: number[], within: number): Reading {
   // The bytes of the row, from the first up to (not including) end, read as drawn or in negative.
   const read = (end: number, negative: boolean): number[] => {
     const bytes: number[] = []
     let acc = 0, nbits = 0
     for (let i = 0; bytes.length < end; i++) {
       const p = i * 4
-      let v = (row[p + 2]! > line[2]! ? 4 : 0) | (row[p + 1]! > line[1]! ? 2 : 0) | (row[p]! > line[0]! ? 1 : 0)
+      const b = row[p]!, g = row[p + 1]!, r = row[p + 2]!
+      const least = Math.min(b, g, r), most = Math.max(b, g, r), own = most - least > within, half = (least + most) / 2
+      let v = (r > (own ? half : line[2]!) ? 4 : 0) | (g > (own ? half : line[1]!) ? 2 : 0) | (b > (own ? half : line[0]!) ? 1 : 0)
       if (negative) v = 7 - v
       acc = (acc << 3) | v
       nbits += 3
@@ -215,7 +223,8 @@ export const stretchAfter = (stretch: number, row: Uint8Array, drew?: number): n
 /**
  * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
  * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges
- * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range.
+ * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range. The
+ * first pixels, as many as the magic bytes take, tell such a strip from the picture, and what changed it.
  */
 export function rowLooks(row: Uint8Array): string {
   const kind = readStrip(row).reading.kind
@@ -230,5 +239,6 @@ export function rowLooks(row: Uint8Array): string {
     colours.add(((row[p + 2]! >> 4) << 8) | ((row[p + 1]! >> 4) << 4) | (row[p]! >> 4)) // 16 levels a channel: noise is one colour
   }
   if (colours.size <= 1) return `one colour ${hi[2]},${hi[1]},${hi[0]}`
-  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}`
+  const starts = MAGIC.map((_, i) => `${row[i * 4 + 2]},${row[i * 4 + 1]},${row[i * 4]}`).join(' ')
+  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}, starts ${starts}`
 }
