@@ -1,7 +1,7 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
-import { viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
+import { levelsOf, locate, noMinimap, viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
 import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
 
 test('outside dungeons and raids the screen is never read', () => {
@@ -390,4 +390,60 @@ test('the place from the flight masters is the arrow while it is fresh, at its h
   expect(then!.z).toBeUndefined() // its height no longer told: the 3D view keeps the floor it was on
   const next = lost.look(pos, () => covered(shown(only, 1303, 2300), 0.3), 4200)
   expect(next && Math.hypot(next.u - 1303, next.v - 2300)).toBeLessThanOrEqual(1.5)
+})
+
+test('where the minimap is sure, the place an addon tells farther off than a few yards is not the arrow', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, mini = { x: 2408, y: 187, size: 238, zoom: 0 }
+  const at = (u: number, v: number): Position => ({ inst: { id: 36, kind: 'party', mini, far: { x: MIDDLE_YARDS - v, y: MIDDLE_YARDS - u, z: 12.5, r: 0.3, a: 0.2 } } })
+  const inside = startInside(() => 'anywhere', () => [only]), box = (): Box => shown(only, 1300, 2300)
+  // Thirty yards off: the minimap's place. Ten: the addon's, with its height.
+  expect(Math.hypot(inside.look(at(1330, 2300), box, 3000)!.u - 1300)).toBeLessThanOrEqual(1.5)
+  expect(inside.look(at(1310, 2300), box, 3600)).toMatchObject({ u: 1310, v: 2300, z: 12.5 })
+  // It stops coming: the minimap goes on from its own place, not from the addon's.
+  expect(Math.hypot(inside.look({ inst: { id: 36, kind: 'party', mini } }, box, 4200)!.u - 1300)).toBeLessThanOrEqual(1.5)
+})
+
+test('a place lost is looked for around where it was, where a lesser likeness is enough', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  expect(inside.look(pos, () => shown(only, 1300, 2300), 3000)).not.toBeNull()
+  // Ten seconds on and fifty yards away, a quarter of the minimap covered: a first look would not take it (the test above).
+  const found = inside.look(pos, () => covered(shown(only, 1340, 2330), 0.25), 13000)!
+  expect(Math.hypot(found.u - 1340, found.v - 2330)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.place!.score).toBeLessThan(0.75)
+})
+
+test('a place found by a look longer than a place is kept is still followed at the next look', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  let clock = 0
+  const slow = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 5000))
+  expect(inside.look(pos, () => shown(only, 1300, 2300), 3000)).not.toBeNull()
+  const spent = clock - 5000
+  slow.mockRestore()
+  // Too little alike for anything but a place being followed.
+  const next = inside.look(pos, () => covered(shown(only, 1303, 2300), 0.32), 3000 + spent + 500)!
+  expect(Math.abs(next.u - 1303)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.place!.score).toBeLessThan(0.65)
+})
+
+test('a loading screen is not looked for, and says so', () => {
+  // Two plain bands, as the edge of a room or a coast would be.
+  const size = 238, rgb = new Uint8Array(size * size * 3)
+  for (let i = 0; i < size * size; i++) rgb.set(i < size * size * 0.66 ? [52, 42, 36] : [120, 40, 36], i * 3)
+  const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
+  expect(inside.look({ inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size, zoom: 0 } } }, () => ({ size, rgb }), 3000)).toBeNull()
+  expect(inside.report()!.report.why).toBe('screen not read')
+  // One small room on black, its arrow covered, is a minimap all the same.
+  const room = new Uint8Array(size * size * 3)
+  for (let y = 80; y < 130; y++) for (let x = 100; x < 150; x++) room.fill(150, (y * size + x) * 3, (y * size + x) * 3 + 3)
+  expect(noMinimap({ size, rgb: room })).toBe(false)
+})
+
+test('on a picture too large to try every corner in full, the place is found the same', () => {
+  const width = 3200, height = 3200, grey = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) grey[y * width + x] = 40 + ((Math.imul(Math.floor(x / 14) * 73856093 ^ Math.floor(y / 14) * 19349663, 2654435761) >>> 16) % 200)
+  const ground: Mosaic = { u0: 5000, v0: 7000, width, height, grey, open: true }
+  const found = locate(levelsOf(ground), covered(shown(ground, 7311, 8642, 466.67), 0.1), 0, undefined, 466.67)!
+  expect(Math.hypot(found.u - 7311, found.v - 8642)).toBeLessThanOrEqual(2)
 })

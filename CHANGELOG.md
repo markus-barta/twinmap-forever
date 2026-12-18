@@ -2,6 +2,27 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.9.1 - 2026-12-19
+
+### Changed
+
+- **Five bosses of The Barrow Deeps.** Chillhowl, Well of Sorrow, Amethrax, Khalith the Dreadspinner and Elder Tangleclaw have their skull on the map of the raid, where players kill them, and it is crossed out when you kill them.
+- **Withermaw in Blackmaw Hold.** Its skull, and the route to it, are now at the east end of its cave, where players kill it. Thanks to Stalioot.
+- **Less memory after 3D.** A minute after you go back to 2D, Twinmap gives back the memory the 3D view used: with everything on, about 900 MB of RAM and 400 MB of the graphics card. Within that minute 3D still comes back at once.
+- **More catches on the Fishing layer.** 2,637 more catches from the players who share data: 65 new places, among them the first in Redridge Mountains, more catches at 132 places, and at 38 of them the fish shown first is now the one players catch most there.
+- **More trainers.** The trainer panel has the spells and costs of eleven more trainers, and new lines for ten others. Two pet trainers no longer list the hunter's own Beast Training.
+- **Objective pins and NPCs.** Two objective pins that stood at a bank and at a mailbox are gone, and one is added in the Eastern Plaguelands. The Winter Veil vendor of Thunder Bluff is where players find her, and three NPCs are back where Questie has them.
+
+### Fixed
+
+- **Twinmap stuck in Hyjal Summit.** Looking for your place in the raid could take so long that it began again without end, and Twinmap hardly answered. It is now several times quicker, and your arrow follows you from there.
+- **Your arrow in dungeons and raids.** The place read from where the game points on your screen is sometimes 20 to 45 yards off: when the minimap is sure, the arrow now stays where the minimap shows you. A place lost is found again sooner, and a loading screen is no longer taken for a place.
+- **The map after a game update.** When the game was updated with Twinmap open, the map could stay closed until you started Twinmap again. It now comes back.
+- **3D with a damaged game file.** One damaged file of the game could leave the whole world without buildings, or without trees and objects. Now only what that file is for is missing, and Twinmap tries it again at every start.
+- **A map that failed at every start.** If the PC went off while Twinmap was making the map, the map could fail at every start, and with Retry too. Twinmap now makes again the part that was cut short.
+- **Editing a route.** A route that goes back to a place already done no longer stops the Next stop panel when you press Edit.
+- **The link through sharpening.** Filters that sharpen the brightness of the game's picture, and not each colour by itself, no longer cut the link, unless they are very strong.
+
 ## 1.9.0 - 2026-12-12
 
 ### New

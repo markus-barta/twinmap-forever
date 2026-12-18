@@ -85,6 +85,11 @@ const ARROW = 0.1 // of the radius, around the middle: the arrow of the characte
 export const SURE = 0.75 // a place this like the minimap is sure; under it, it is taken only a step from the last one, or with nothing like it elsewhere (main/minimap.ts)
 const STEPS = [6, 2, 1] // yards a pixel, from the look at the whole dungeon to the last yard
 const NEAR = 12 // yards around the last place where the next is looked for: more than a second of running
+// A picture with more corners than this to try at the first step (Hyjal Summit's ground has 830,000, five seconds of work) is looked through
+// twice: every corner with one pixel of the template in nine, then the BEST_OF likeliest with all of them.
+const MANY = 200_000
+const ROUGHLY = 3
+const BEST_OF = 24
 export const LIT = 40 // of 255: a pixel of the minimap lighter than this shows something; its background under a roof is black
 const BAND = 9 // yards around what the minimap shows that still count: the walls of a room are told by the black beside it
 // Of the round middle: less lit than this and the minimap shows nothing to look for, only the dots of the
@@ -210,6 +215,23 @@ function best(level: { width: number; height: number; grey: Float32Array | Uint8
   return found
 }
 
+/** The same over a whole large level: every corner by the rough template, then the likeliest, each apart from the others, by the fine one. */
+function bestOfMany(level: { width: number; height: number; grey: Float32Array | Uint8Array }, rough: Template, fine: Template): { x: number; y: number; score: number } {
+  const across = level.width - fine.size + 1, down = level.height - fine.size + 1, scores = new Float32Array(across * down)
+  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) scores[y * across + x] = likeness(level, rough, x, y)
+  let found = { x: -1, y: -1, score: -1 }
+  for (let n = 0; n < BEST_OF; n++) {
+    let top = 0
+    for (let i = 1; i < scores.length; i++) if (scores[i]! > scores[top]!) top = i
+    const x = top % across, y = Math.floor(top / across)
+    if (scores[top]! <= 0) break
+    const here = best(level, fine, x - 1, y - 1, x + 1, y + 1)
+    if (here.score > found.score) found = here
+    for (let v = Math.max(0, y - 2); v <= Math.min(down - 1, y + 2); v++) scores.fill(-1, v * across + Math.max(0, x - 2), v * across + Math.min(across, x + 3))
+  }
+  return found
+}
+
 /** A place in a dungeon, in the yards of its pieces (inside.ts), and how sure it is: the likeness, 0 to 1. */
 export interface Found {
   u: number
@@ -220,34 +242,36 @@ export interface Found {
 /**
  * Where the middle of the minimap is among the rooms. zoom: the minimap's own (0 the widest).
  * near: the place found a moment ago, to look only around it; without it the whole dungeon is
- * looked through, which costs a hundred times more. Null when the zoom is not known, or when the
+ * looked through, which costs a hundred times more. reach: how far around near, in yards. Null when the zoom is not known, or when the
  * minimap shows next to nothing: a guess there lands anywhere.
  */
-export function locate(levels: Levels, box: Box, zoom: number, near?: { u: number; v: number }, width?: number): Found | null {
+export function locate(levels: Levels, box: Box, zoom: number, near?: { u: number; v: number }, width?: number, reach = NEAR): Found | null {
   const across = width ?? INDOOR_YARDS[zoom]
   if (!across || box.size < 32 || shownPart(box) < SHOWN) return null
   const { u0, v0 } = levels.mosaic
   let at: { x: number; y: number; score: number } | null = null, yards = 0
   for (const level of levels.at) {
     const first = at === null
-    if (first && near && level.step === STEPS[0]) continue // the last place is a better start than the coarse look
+    if (first && near && reach <= NEAR && level.step === STEPS[0]) continue // the last place is a better start than the coarse look
     // One pixel in four of the template is enough: eleven thousand of them still tell a room from the next.
     const t = templateOf(box, across, level.step, level.step === STEPS[0] ? 1 : 2)
-    let x: number, y: number, reach: number
+    let x: number, y: number, about: number
     if (at) {
       // Around the place found at the step before, by as much as that step could be wrong.
       x = Math.round((at.x * yards) / level.step)
       y = Math.round((at.y * yards) / level.step)
-      reach = Math.ceil(yards / level.step) + 1
+      about = Math.ceil(yards / level.step) + 1
     } else if (near) {
       x = Math.round((near.u - u0 - across / 2) / level.step)
       y = Math.round((near.v - v0 - across / 2) / level.step)
-      reach = Math.ceil(NEAR / level.step)
+      about = Math.ceil(reach / level.step)
     } else {
       x = y = 0
-      reach = Infinity
+      about = Infinity
     }
-    at = reach === Infinity ? best(level, t, 0, 0, level.width, level.height) : best(level, t, x - reach, y - reach, x + reach, y + reach)
+    if (about < Infinity) at = best(level, t, x - about, y - about, x + about, y + about)
+    else if ((level.width - t.size) * (level.height - t.size) > MANY) at = bestOfMany(level, templateOf(box, across, level.step, ROUGHLY), t)
+    else at = best(level, t, 0, 0, level.width, level.height)
     yards = level.step
     if (at.x < 0) return null
   }
@@ -294,6 +318,33 @@ export function facingOf(box: Box): number | null {
   let ax = Math.cos(turn), ay = Math.sin(turn)
   if (ax * (ex / eyes) + ay * (ey / eyes) > 0) [ax, ay] = [-ax, -ay] // the point is away from the eye
   return ((Math.atan2(ax, -ay) * 180) / Math.PI + 360) % 360
+}
+
+const EDGE = 6 // of 255, between two pixels side by side: more is an edge of something drawn
+const PLAIN = 0.07 // of the round middle on such an edge: under it, and with no arrow, the square shows no minimap
+const BLACK = 5 // of 255: under it a pixel is the black around the rooms, which no loading screen or sky has over a third of it
+
+/**
+ * Whether the square shows no minimap: no arrow of the character in the middle, and hardly anything drawn. A loading screen (two
+ * plain bands) and the sky with the interface hidden are like a coast or the edge of a room somewhere, up to 0.86. On the samples
+ * of the participation programme it left out 48 wrong places, and 2 minimaps out of some 9,700 with a place. The arrow alone does
+ * not tell: some players' icons cover it.
+ */
+export function noMinimap(box: Box): boolean {
+  if (facingOf(box) !== null) return false
+  const half = box.size / 2, at = (x: number, y: number): number => grey(box.rgb, (y * box.size + x) * 3)
+  let all = 0, edges = 0, black = 0
+  for (let y = 0; y < box.size - 1; y++) {
+    for (let x = 0; x < box.size - 1; x++) {
+      const far = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half
+      if (far >= KEEP || far <= ARROW) continue
+      all++
+      const here = at(x, y)
+      if (here < BLACK) black++
+      if (Math.abs(here - at(x + 1, y)) > EDGE || Math.abs(here - at(x, y + 1)) > EDGE) edges++
+    }
+  }
+  return edges < all * PLAIN && black < all / 3
 }
 
 /** Where the minimap is on the game's window, as the addon tells it: the pixels of its middle from the top left, and its width. */

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import type { Far, Position } from '../shared/game'
 import { inPiece, MIDDLE_YARDS, ROOM_PIXELS_PER_YARD as PIXELS_PER_YARD, roomPixels, type Interiors, type Piece } from '../shared/inside'
-import { facingOf, levelsOf, LIT, locate, READ_INSIDE, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
+import { facingOf, levelsOf, LIT, locate, noMinimap, READ_INSIDE, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
 import { ROOM_LEFT } from '../shared/room-left'
 import { ROOM_VIEWS } from '../shared/room-views'
 import { pictureOfBlock } from '../shared/pixels'
@@ -173,6 +173,13 @@ const ALONE = 0.65 // one less like it is taken only with every picture looked t
 const AHEAD = 0.25 // and none of them putting the minimap elsewhere within this much of its likeness
 const ELSEWHERE = 30 // yards between two places before they are two
 const RUN = 7 // yards a second the character may have gone since an earlier look
+// A place lost is looked for first around where it was, as far as the character may have gone (RUN) and a little more, and there
+// ALONE is enough: 400 yards and more from the true place nothing in the raids was that like the minimap but 5 times in 1,800.
+const LOST_NEAR = 60 // yards, at the least: the locator of an addon may have put the character 45 yards off. With 150, the like corridors of Dire Maul were taken for each other
+const LOST_FAR = 300 // and at the most
+// The place an addon's locator tells is now and then 20 to 45 yards off with no word of it (one in ten in The Barrow Deeps): a
+// place the minimap is sure of, farther than this from it, is the right one.
+const APART = 15 // yards; running, the two are up to 7 apart
 const IN_ROOM = 3 // yards from a room within which a place is still in it
 // The place from the flight masters (inst.far), taken over the minimap's while it is fresh. Measured on the 12,600 samples
 // of 29 November-5 December 2026 that have both, against the minimap's sure places: with the distances missing the place
@@ -384,6 +391,8 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     const fresh = (): Inside | null => (last && now - last.at <= KEPT ? { u: last.u, v: last.v, facing: last.facing, level: last.level, ...(last.open ? { open: true } : {}) } : null)
     if (now - lookedAt < EVERY) return fresh()
     lookedAt = now
+    // A look through a large map takes a while: what it finds is of when it ends, or it would be too old for the next look.
+    const began = performance.now(), ended = (): number => now + performance.now() - began
     if (pos.inst.id !== dungeon) {
       const id = pos.inst.id, folder = tilesFolder()
       dungeon = id
@@ -429,12 +438,18 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     // Down, not to the nearest: a minimap of an odd width against the corner of the screen reaches half a pixel past it, and a square a pixel out is not read.
     const half = Math.floor(mini.size / 2), box = cut(Math.round(mini.x) - half, Math.round(mini.y) - half, half * 2)
     if (!box) return (report = { ...said, why: 'screen not read' }), fresh()
+    // A loading screen, or the interface hidden: nothing to look for, and no sample of it.
+    if (noMinimap(box)) return (report = { ...said, why: 'screen not read' }), fresh()
     seen = box
-    if (!known) searchedAt = now
     // With no place known: the whole dungeon on one picture at one width, the next of them at the next try.
     // The picture with every room first, then down the levels, then the open ground; all of them at the width the
     // addon tells before any at the ones from the tables.
-    let around: { u: number; v: number } | null = known
+    let around: { u: number; v: number } | null = known, close = false
+    if (!around && last) {
+      const reach = Math.min(LOST_FAR, LOST_NEAR + (RUN * (now - last.at)) / 1000), across = widths.includes(last.across) ? last.across : widths[0]!
+      const there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
+      if (there && there.score >= ALONE) (around = there), (close = true)
+    }
     if (!around) {
       const turn = lostTries++ % (pictures * widths.length), rooms = floors.filter((f) => !f.mosaic.open).length
       const order = [...floors.keys()].sort((a, b) => (a < rooms ? rooms - 1 - a : a) - (b < rooms ? rooms - 1 - b : b))
@@ -450,6 +465,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       round.push({ picture, across, u: whole?.u ?? 0, v: whole?.v ?? 0, score: whole?.score ?? 0, at: now })
       around = whole
     }
+    if (!known) searchedAt = ended()
     if (!around) return (report = { ...said, why: 'not sure' }), fresh()
     // Every picture at every width, around that place.
     let found: Found | null = null, picture = -1, across = 0
@@ -489,7 +505,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     if (known && before && found && (before as Found).score >= (found as Found).score - CLEARLY) (found = before), (picture = known.picture), (across = known.across)
     if (!found || (found as Found).score < (known ? FOLLOW : ALONE)) return (report = { ...said, why: 'not sure', scores }), fresh()
     const place = found as Found
-    if (!known && place.score < AT_ONCE) {
+    if (!known && !close && place.score < AT_ONCE) {
       // Not like enough to be taken from one picture: every picture at every width must have been looked through, and
       // none may put the minimap elsewhere nearly as well. An earlier look is of where the character was then.
       // ponytail: a round of looks takes seconds, and the further back a look the less it can say against a place
@@ -507,7 +523,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     const facing = Math.hypot(du, dv) >= RUNNING ? ((Math.atan2(du, -dv) * 180) / Math.PI + 360) % 360 : (facingOf(box) ?? last?.facing)
     // In the open no level is told: the map keeps the one it shows.
     const level = floors[picture]!.mosaic.level
-    last = { u: place.u, v: place.v, facing, at: now, level, picture, across, ...(floors[picture]!.mosaic.open ? { open: true } : {}) }
+    last = { u: place.u, v: place.v, facing, at: ended(), level, picture, across, ...(floors[picture]!.mosaic.open ? { open: true } : {}) }
     lostTries = 0
     round = []
     foundAt = now
@@ -518,7 +534,8 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     report: () => report && { report, seen },
     look(pos, cut, now) {
       const there = fromFar(pos, now), read = minimap(pos, cut, now)
-      if (there) {
+      const sure = read && last && report?.place && report.place.score >= AT_ONCE && now - last.at <= EVERY * 2
+      if (there && !(sure && Math.hypot(there.u - read.u, there.v - read.v) > APART)) {
         // The facing is the minimap's; with no place on it, the way the place moved, once it has moved a few yards.
         if (!turnedAt || Math.hypot(there.u - turnedAt.u, there.v - turnedAt.v) >= RUNNING) {
           const du = turnedAt ? there.u - turnedAt.u : 0, dv = turnedAt ? there.v - turnedAt.v : 0
@@ -533,6 +550,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       // It stopped coming, or is no longer fresh: the minimap's place from now on, looked for from where the arrow was.
       const was = byFar
       byFar = null
+      if (read && sure) return read // it has a place of its own, the surer of the two
       return followFrom(was, pos, now) ? { u: was.u, v: was.v, facing: was.facing, level: was.level, ...(was.open ? { open: true } : {}) } : read
     },
   }
