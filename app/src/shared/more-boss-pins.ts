@@ -23,4 +23,10 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [289, 'Kormok', 16928.0, 17083.3], // 3 kills
   [229, 'Lord Valthalak', 17602.4, 17023.4], // 13 kills, in the room of The Beast
   [429, "Lord Hel'nurath", 16239.1, 17113.1], // 5 kills, in the circle by Immol'thar
+  // The Barrow Deeps: the median of the places, for a kill or two far from the rest.
+  [3052, 'Chillhowl', 16819.0, 16273.0], // 17 kills
+  [3052, 'Well of Sorrow', 16465.0, 16061.0], // 8 kills
+  [3052, 'Amethrax', 17018.5, 16315.0], // 8 kills
+  [3052, 'Khalith the Dreadspinner', 16786.0, 15863.0], // 7 kills
+  [3052, 'Elder Tangleclaw', 17093.5, 16659.0], // 10 kills
 ]

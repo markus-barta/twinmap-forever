@@ -12,6 +12,8 @@ test('stops are added at the end, once each, up to a limit', () => {
   expect(addStop(route, stop('again', 2)), 'the same point twice').toBe(route)
   expect(inRoute(route, 0, { x: 2, y: 0 })).toBe(true)
   expect(inRoute(route, 1, { x: 2, y: 0 }), 'the other continent').toBe(false)
+  // A stop already done may be asked for again: the list of the stops (NextStop.svelte) may hold one place twice, never twice among those to walk.
+  expect(names(addStop(advance(route), stop('a', 0)))).toBe('abcdea')
   let full = noRoute()
   for (let i = 0; i < MAX_STOPS + 5; i++) full = addStop(full, stop('s' + i, i))
   expect(full.stops.length).toBe(MAX_STOPS)

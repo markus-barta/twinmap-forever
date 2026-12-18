@@ -72,6 +72,8 @@ const FIGHTS: Record<string, string[]> = {
   'The Seven': ["Doom'rel"], // Blackrock Depths
   "Jammal'an and Ogom": ["Jammal'an the Prophet", 'Ogom the Wretched'], // The Temple of Atal'Hakkar
   'Morphaz and Hazzas': ['Morphaz', 'Hazzas'],
+  Yeti: ['Chillhowl'], // The Barrow Deeps
+  'Furbolg Shaman': ['Elder Tangleclaw'],
 }
 // The bosses on the pins that are not there in every run, as AnoUI's dungeon maps mark them (rare: true);
 // all but Lordaeron Captain, a boss of Forever, are rare spawns in the classic game as well.

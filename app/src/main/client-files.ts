@@ -36,6 +36,11 @@ export class EncryptedFileError extends Error {
   }
 }
 
+/** A file the game lists and this PC does not hold whole: still downloading, or damaged on the disk. */
+export class DamagedFileError extends Error {
+  override name = 'DamagedFileError'
+}
+
 export interface ClientFiles {
   /** The installed build, as the game shows it: "1.60.1.70862". */
   version: string
@@ -47,6 +52,7 @@ export interface ClientFiles {
    * The bytes of a file by its number, or null when the build has no such file. Throws
    * EncryptedFileError, unless skipHidden: then the parts still locked come as zeros,
    * unread (a table says which of its sections those are, and wdc5.ts leaves them out).
+   * Throws DamagedFileError for one that cannot be decoded.
    */
   read(id: number, skipHidden?: boolean): Buffer | null
   /** Whether the parts locked with the key of this name are opened: the server has sent the key to this PC. */
@@ -259,7 +265,7 @@ export function openClientFiles(folder: string, keys: Map<number, Buffer> = new 
         const record = Buffer.alloc(size), name = `data.${String(archive).padStart(3, '0')}`
         const got = readSync(archiveFd(name), record, 0, size, offset)
         // The index lists it, the archive does not hold it: a game still downloading, or damaged.
-        if (got < size) throw new Error(`${name} ends before the file (${got} of ${size} bytes at ${offset}): the game is not fully downloaded`)
+        if (got < size) throw new DamagedFileError(`${name} ends before the file (${got} of ${size} bytes at ${offset}): the game is not fully downloaded`)
         // The container comes after the header of the record, or at once where the record has none.
         const bare = record.toString('latin1', RECORD_HEADER, RECORD_HEADER + 4) !== 'BLTE' && record.toString('latin1', 0, 4) === 'BLTE'
         try {
@@ -267,7 +273,7 @@ export function openClientFiles(folder: string, keys: Map<number, Buffer> = new 
         } catch (e) {
           if (e instanceof EncryptedFileError) throw e
           // How it starts goes with the error: what tells one kind of unreadable record from another.
-          throw new Error(`${e instanceof Error ? e.message : String(e)} (${name} at ${offset}, ${size} bytes, starts ${record.toString('hex', 0, 40)})`)
+          throw new DamagedFileError(`${e instanceof Error ? e.message : String(e)} (${name} at ${offset}, ${size} bytes, starts ${record.toString('hex', 0, 40)})`)
         }
       }
     }
@@ -281,7 +287,7 @@ export function openClientFiles(folder: string, keys: Map<number, Buffer> = new 
       return read()
     } catch (e) {
       if (e instanceof EncryptedFileError) throw e
-      throw new Error(`${what}: ${e instanceof Error ? e.message : String(e)}`)
+      throw new (e instanceof DamagedFileError ? DamagedFileError : Error)(`${what}: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const encoding = naming('encoding file', () => readEncoded(Buffer.from(encodingKey, 'hex')))

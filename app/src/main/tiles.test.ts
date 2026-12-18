@@ -151,6 +151,14 @@ test('a folder finished in the older layout is made again', () => {
   expect(existsSync(join(folder, 'leftover.png'))).toBe(false)
 })
 
+test('a folder whose mark of being finished was cut short is made again, not refused for ever', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-tiles-')), read = (id: number): Buffer | null => FILES[id] ?? null
+  const first = convertWorld(WORLD, read, folder)
+  writeFileSync(join(folder, 'done.json'), '')
+  expect(convertWorld(WORLD, read, folder)).toEqual(first)
+  expect(convertWorld(WORLD, read, folder).converted).toBe(false)
+})
+
 test('the window is given only the files the converter writes', () => {
   const base = join('C:', 'data', 'tiles', 'abc')
   expect(servedFile(base, '/ah-names.json')).toBe(join(base, 'ah-names.json'))

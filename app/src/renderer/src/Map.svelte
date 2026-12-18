@@ -549,7 +549,7 @@
     const world = WORLDS.find((w) => w.continent === continent), asked = ++tintFor, at = level, view = map, opacity = onParchment ? TINT_ON_PARCHMENT : TINT_OPACITY
     if (!(maps.length > 0 && layers.levels && !inside && !threeD && world && view && at)) return
     void zoneGrid(world.name).then((grid) => {
-      if (grid && asked === tintFor) tint = new TintLayer({ picture: tinted(grid, at, onParchment), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, keepBuffer: 4, zIndex: 4, opacity, className: 'tint' }).addTo(view)
+      if (grid && asked === tintFor && view === map) tint = new TintLayer({ picture: tinted(grid, at, onParchment), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, keepBuffer: 4, zIndex: 4, opacity, className: 'tint' }).addTo(view)
     })
   })
   // The pieces of the zones the character shown has not explored, shaded as MapUtils shades them on the game's own map:
@@ -1240,7 +1240,11 @@
   // The compass, under the 2D map and the 3D view alike: lying flat and turned as the 2D map is, or as the 3D view
   // looks (terrain3d.ts turns it there). three.js comes with it, after the map is up.
   let compass = $state<Compass | undefined>()
-  const compassReady = async (): Promise<Compass> => (compass ??= new (await import('./compass')).Compass(compassHost))
+  // None when the map has gone meanwhile, and its button with it.
+  const compassReady = async (): Promise<Compass | undefined> => {
+    const { Compass } = await import('./compass')
+    return map && (compass ??= new Compass(compassHost))
+  }
   function compassAt(bearing: number): void {
     compass?.turn(0, (bearing * Math.PI) / 180)
     compass?.render()
@@ -1424,8 +1428,9 @@
     if (on) {
       clearTimeout(lettingGo)
       if (!terrain) {
-        const { Terrain } = await import('./terrain3d')
-        terrain ??= new Terrain(terrainHost, await compassReady())
+        const { Terrain } = await import('./terrain3d'), ready = await compassReady()
+        if (!ready) return
+        terrain ??= new Terrain(terrainHost, ready)
         // For the trials (design/terrain3d): the view within reach of a script, when the page is told so.
         if (localStorage.getItem('trial')) (window as unknown as { terrain3d: unknown }).terrain3d = terrain
         terrain.onGrab = () => (following = false)
@@ -1614,8 +1619,9 @@
       if (labelled) Object.assign(labelled, { spot: spotOf(at(labelled.units)), box: frameSize() })
     })
     void fetch(`${TILES}/maps.json`)
-      .then((answer) => answer.json() as Promise<GameMap[]>)
+      .then((answer) => (answer.ok ? (answer.json() as Promise<GameMap[]>) : null)) // none while the map is being made again: this one is about to go
       .then((list) => {
+        if (!list) return
         maps = list
         show(continent, true)
         place()
@@ -1661,6 +1667,8 @@
       letGo3d()
       compass?.dispose()
       map = undefined
+      // Nothing of ours hears it any more: a move still running ends as the map goes, and what it called would find no map.
+      made.off()
       made.remove()
     }
   })
@@ -1893,6 +1901,10 @@
     _update(this: L.Canvas & { _map: L.Map; _origin?: L.Point }) {
       this._origin = this._map.getPixelOrigin()
       ;(L.Canvas.prototype as unknown as { _update: () => void })._update.call(this)
+    },
+    // Leaflet forgets a painting it has asked for when it paints at once for a move, and does not call it off when the canvas goes.
+    _redraw(this: L.Canvas & { _ctx?: CanvasRenderingContext2D }) {
+      if (this._ctx) (L.Canvas.prototype as unknown as { _redraw: () => void })._redraw.call(this)
     },
   }) as unknown as new (options: L.RendererOptions) => L.Canvas
   const fixedCanvas = new FixedCanvas({ padding: 0.5 })

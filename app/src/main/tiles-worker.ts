@@ -1,7 +1,8 @@
 // Makes the map tiles on a thread of its own: a minute or two of work the first time, which would
 // stop the reading of the strip if it ran with it. Tells its progress in whole percents.
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeAtomic } from './atomic'
 import { deflateSync } from 'node:zlib'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
@@ -27,7 +28,7 @@ import { gameLocale, installedBuild, openClientFiles, type ClientFiles } from '.
 import { buildingsMade, buriedKey, makeBuildings } from './buildings'
 import { makeProps, propsMade } from './props'
 import { makeStands, standsMade } from './stands'
-import { EncryptedFileError } from './client-files'
+import { DamagedFileError, EncryptedFileError } from './client-files'
 import { convertInteriors, dungeonWorldFile, ENCOUNTERS_FILE, finishedInteriors, INTERIORS_FILE, MAP_FILE, mapEntries, placedIn, ROOM_PICTURES_FILE, roomPictures } from './interiors'
 import { KEYS_FILE, keysUsed, sentKeys } from './keys'
 import { convertHeights, heightsDone } from './heights'
@@ -68,20 +69,26 @@ function makeIfOld(file: string, format: number, make: () => unknown): void {
   }
   if (had === format) return
   const facts = make()
-  if (facts) writeFileSync(file, JSON.stringify(facts))
+  if (facts) writeAtomic(file, JSON.stringify(facts))
 }
 
 /**
  * The continents as the buildings and their objects are made from them: each with its WDT and the buildings inside the
- * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does without.
+ * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does
+ * without, and so is one damaged on this PC: those are told in damaged as they are met, and in words by problem (damage.ts).
  */
-function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[] } {
+function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[]; damaged: Set<number>; problem: () => { problem?: string } } {
+  const damaged = new Set<number>()
+  let first = ''
   const read = (id: number): Buffer | null => {
     try {
       return files.read(id)
     } catch (e) {
       if (e instanceof EncryptedFileError) return null
-      throw e
+      if (!(e instanceof DamagedFileError)) throw e
+      first ||= e.message
+      damaged.add(id)
+      return null
     }
   }
   let caves: Record<string, number[]> = {}
@@ -91,10 +98,11 @@ function continentsOf(files: ClientFiles, folder: string): { read: (id: number) 
     // none known: all drawn whole
   }
   const worlds = WORLDS.map((w) => {
-    const wdt = read(w.file)!, list = placedIn(wdt, read)
-    return { name: w.name, wdt, buried: new Set((caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
+    const wdt = files.read(w.file)!, before = damaged.size, list = placedIn(wdt, read)
+    // With a block's list damaged the places in the list are not those of caves.json: none is told inside the ground.
+    return { name: w.name, wdt, buried: new Set((damaged.size > before ? [] : caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
   })
-  return { read, worlds }
+  return { read, worlds, damaged, problem: () => (damaged.size ? { problem: `${damaged.size} damaged, the first: ${first}` } : {}) }
 }
 
 try {
@@ -199,7 +207,7 @@ try {
     const files = open()
     const uiMap = files.read(UI_MAP_FILE), assignments = files.read(UI_MAP_ASSIGNMENT_FILE)
     if (!uiMap || !assignments) throw new Error('the game has no table of its maps')
-    writeFileSync(join(folder, MAPS_FILE), JSON.stringify(gameMaps(table(uiMap), table(assignments))))
+    writeAtomic(join(folder, MAPS_FILE), JSON.stringify(gameMaps(table(uiMap), table(assignments))))
     // and the names, which were made from them
     rmSync(join(folder, PLACES_FILE), { force: true })
   }
@@ -211,7 +219,7 @@ try {
     const [poi, overlays, arts, areas] = [AREA_POI_FILE, WORLD_MAP_OVERLAY_FILE, UI_MAP_X_MAP_ART_FILE, AREA_TABLE_FILE].map((id) => files.read(id, true))
     const maps = JSON.parse(readFileSync(join(folder, MAPS_FILE), 'utf8')) as GameMap[]
     // Without the tables the map has the names of its zones only: no reason to refuse it.
-    writeFileSync(join(folder, PLACES_FILE), JSON.stringify(poi && overlays && arts && areas ? places(table(poi), table(overlays), table(arts), table(areas), maps) : []))
+    writeAtomic(join(folder, PLACES_FILE), JSON.stringify(poi && overlays && arts && areas ? places(table(poi), table(overlays), table(arts), table(areas), maps) : []))
   }
   // Which zone each chunk of land is, for the zones tinted by level (zone-grid.ts): about a second a continent, once for each build.
   for (const world of WORLDS) {
@@ -220,7 +228,7 @@ try {
     try {
       const files = open(), wdt = files.read(world.file), areas = files.read(AREA_TABLE_FILE, true)
       const maps = JSON.parse(readFileSync(join(folder, MAPS_FILE), 'utf8')) as GameMap[]
-      if (wdt && areas) writeFileSync(file, deflateSync(new Uint8Array(zoneGrid(wdt, (id) => files.read(id), table(areas), maps, world.continent).buffer)))
+      if (wdt && areas) writeAtomic(file, deflateSync(new Uint8Array(zoneGrid(wdt, (id) => files.read(id), table(areas), maps, world.continent).buffer)))
     } catch {
       // The zones are not tinted; tried again at the next start.
     }
@@ -237,7 +245,7 @@ try {
     const zones = JSON.parse(readFileSync(join(folder, MAPS_FILE), 'utf8')) as GameMap[]
     const [maps, nodes, paths, points, areas] = [MAP_FILE, TAXI_NODES_FILE, TAXI_PATH_FILE, TAXI_PATH_NODE_FILE, AREA_TABLE_FILE].map((id) => files.read(id, true))
     // Without the points of the ways or the names of the areas, no ships: the rest is there all the same.
-    writeFileSync(join(folder, TRAVEL_FILE), JSON.stringify(maps && nodes && paths ? travel(table(maps), table(nodes), table(paths), zones, points ? table(points) : undefined, areas ? table(areas) : undefined) : { format: TRAVEL_FORMAT, doors: [], nodes: [], routes: [] }))
+    writeAtomic(join(folder, TRAVEL_FILE), JSON.stringify(maps && nodes && paths ? travel(table(maps), table(nodes), table(paths), zones, points ? table(points) : undefined, areas ? table(areas) : undefined) : { format: TRAVEL_FORMAT, doors: [], nodes: [], routes: [] }))
   }
   // The pictures of the pins. A folder made before the app knew of them, or of some of them, gets them now.
   if (!existsSync(join(folder, ICONS_FOLDER, ICONS_MADE))) writeIcons(open(), folder)
@@ -262,7 +270,7 @@ try {
     if (!made || sent.some((f) => statSync(f).mtimeMs > made) || older()) {
       const read = sent.map((f) => readFileSync(f))
       const facts = gameItemFacts(open(), read.slice(0, own), read.slice(own))
-      if (facts) writeFileSync(itemsFile, JSON.stringify(facts))
+      if (facts) writeAtomic(itemsFile, JSON.stringify(facts))
     }
   } catch {
     // Items shows numbers and no prices; tried again at the next start.
@@ -271,7 +279,7 @@ try {
   try {
     if (!existsSync(join(folder, AH_NAMES_FILE))) {
       const names = gameAhNames(open())
-      if (names) writeFileSync(join(folder, AH_NAMES_FILE), JSON.stringify(names))
+      if (names) writeAtomic(join(folder, AH_NAMES_FILE), JSON.stringify(names))
     }
   } catch {
     // The auction house names its categories by number; tried again at the next start.
@@ -296,13 +304,13 @@ try {
       const [en, there] = [openQuestie(gameFolder, 'enUS'), openQuestie(gameFolder, locale)]
       if (en && there) pairNames({ rows: en.ids.Npc.map((id) => ({ id, text: () => String(en.get('Npc', id, NPC.name) ?? '') })) }, { rows: there.ids.Npc.map((id) => ({ id, text: () => String(there.get('Npc', id, NPC.name) ?? '') })) }, 0, names)
       wingNames([...DUNGEON_PINS, ...NEW_DUNGEON_PINS].map((d) => d.name), locale, names)
-      writeFileSync(join(folder, GAME_NAMES_FILE), JSON.stringify(names))
+      writeAtomic(join(folder, GAME_NAMES_FILE), JSON.stringify(names))
     } catch {
       // The pins keep their English names; tried again at the next start.
     }
   }
   // The names are made again in this language: said so, for the next start. (The insides, after, are made in it too.)
-  writeFileSync(localeFile, locale)
+  writeAtomic(localeFile, locale)
   // The continents whose parchment is made, each with the colour of its open sea.
   const parchment: Record<string, number[]> = {}
   for (const world of WORLDS) {
@@ -363,7 +371,7 @@ try {
       // tried again at the next start
     }
     // Now the map holds all these keys could open. One it was made with and the cache has lost stays listed.
-    writeFileSync(keysFile, JSON.stringify([...new Set([...usedKeys, ...keys.keys()])].sort((a, b) => a - b)))
+    writeAtomic(keysFile, JSON.stringify([...new Set([...usedKeys, ...keys.keys()])].sort((a, b) => a - b)))
     interiors({ maps: inside.maps.length, pieces: inside.maps.reduce((n, m) => n + m.pieces.length, 0), dropped: inside.dropped, converted: insideConverted })
     // The map of this build is whole, rooms and all: the ones of the builds before it only take room on the disk.
     dropOtherBuilds(base, build.buildKey)
@@ -378,7 +386,7 @@ try {
     if (!buildingsMade(folder, WORLDS.map((w) => w.name))) {
       const files = open()
       // the buildings inside the ground: their halls are the pictures of the rooms
-      const { read, worlds } = continentsOf(files, folder)
+      const { read, worlds, damaged, problem } = continentsOf(files, folder)
       // what each liquid of the buildings is, by its name in the game's table, as for the ground; without the table, all water
       const liquids = new Map<number, number>()
       try {
@@ -386,8 +394,8 @@ try {
       } catch {
         // all water
       }
-      const made = makeBuildings(worlds, read, folder, (type) => liquids.get(type) ?? WATER)
-      parentPort?.postMessage({ buildings: { ...made, seconds: (Date.now() - buildingsStarted) / 1000 } })
+      const made = makeBuildings(worlds, read, folder, (type) => liquids.get(type) ?? WATER, undefined, damaged)
+      parentPort?.postMessage({ buildings: { ...made, ...problem(), seconds: (Date.now() - buildingsStarted) / 1000 } })
     }
   } catch (e) {
     // The 3D view goes without them; tried again at the next start.
@@ -412,9 +420,9 @@ try {
   try {
     if (!propsMade(folder, WORLDS.map((w) => w.name))) {
       // the buildings inside the ground, as for the buildings: their copies are cut as they are
-      const { read, worlds } = continentsOf(open(), folder)
-      const made = makeProps(worlds, read, folder)
-      parentPort?.postMessage({ buildings: { props: made, seconds: (Date.now() - propsStarted) / 1000 } })
+      const { read, worlds, damaged, problem } = continentsOf(open(), folder)
+      const made = makeProps(worlds, read, folder, damaged)
+      parentPort?.postMessage({ buildings: { props: made, ...problem(), seconds: (Date.now() - propsStarted) / 1000 } })
     }
   } catch (e) {
     parentPort?.postMessage({ buildings: { problem: `props: ${e instanceof Error ? e.message : String(e)}` } })

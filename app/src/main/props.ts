@@ -19,6 +19,7 @@
 // A dungeon's are made the same way when it is first opened in 3D (dungeons.ts), without the lid the game leaves over its rooms (isLid).
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
+import { madeDamaged, watchDamage } from './damage'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { lidOver, type Piece } from '../shared/inside'
@@ -273,7 +274,7 @@ function formatOf(folder: string): number {
 
 /** Whether the trees and objects of these continents are all made, in this format. */
 export function propsMade(folder: string, worlds: string[]): boolean {
-  return formatOf(folder) === FORMAT && worlds.every((w) => existsSync(join(folder, w, PROPS_FILE)))
+  return formatOf(folder) === FORMAT && !madeDamaged(join(folder, BUILDINGS_FOLDER, M2)) && worlds.every((w) => existsSync(join(folder, w, PROPS_FILE)))
 }
 
 /**
@@ -281,9 +282,9 @@ export function propsMade(folder: string, worlds: string[]): boolean {
  * (an interrupted run resumes), the copies of each continent by block, its list last. read: a game file by number, null
  * when there is none or the server has not sent its key. rooms: of a dungeon, the pieces of its 2D map: a lid over
  * them is left out. cut: of a dungeon dug in rock, how high its ground is cut at a place (dungeons.ts): an object of
- * the blocks standing over that is left out with it. Gives what was made.
+ * the blocks standing over that is left out with it. damaged: as for the buildings (makeBuildings). Gives what was made.
  */
-export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<string> | 'all'; rooms?: Piece[]; cut?: (u: number, v: number) => number }[], read: (id: number) => Buffer | null, folder: string): { models: number; copies: number } {
+export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<string> | 'all'; rooms?: Piece[]; cut?: (u: number, v: number) => number }[], read: (id: number) => Buffer | null, folder: string, damaged?: Set<number>): { models: number; copies: number } {
   const dir = join(folder, BUILDINGS_FOLDER), m2 = join(dir, M2)
   if (formatOf(folder) !== FORMAT) {
     rmSync(m2, { recursive: true, force: true })
@@ -297,7 +298,7 @@ export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<stri
     mkdirSync(m2, { recursive: true })
     writeFileSync(join(m2, 'format.json'), JSON.stringify({ format: FORMAT }))
   }
-  const texture = textureKeeper(dir, read)
+  const texture = textureKeeper(dir, read), watch = damaged && watchDamage(m2, damaged, read, texture)
   // each model's radius, how it stands and whether it is a tree, or null for one with nothing to draw
   type Kept = Pick<PropHead, 'radius' | 'tree' | 'low' | 'tall'>
   const models = new Map<number, Kept | null>()
@@ -307,12 +308,13 @@ export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<stri
     let made: Kept | null = null
     if (existsSync(out)) made = JSON.parse(readFileSync(out + '.json', 'utf8')) as Kept
     else if (!existsSync(none)) {
-      const f = read(file), b = f && makeModel(f, read, texture)
+      const from = watch ?? { read, texture }, f = from.read(file), b = f && makeModel(f, from.read, from.texture)
+      watch?.spoilt(String(file))
       if (!b) keep(none, () => Buffer.alloc(0))
       else {
         made = { radius: b.head.radius, tree: b.head.tree, low: b.head.low, tall: b.head.tall }
         // what it is beside it first, so a model kept is never without it
-        writeFileSync(out + '.json', JSON.stringify(made))
+        writeAtomic(out + '.json', JSON.stringify(made))
         keep(out, () => deflateSync(b.body))
       }
     }
@@ -349,5 +351,6 @@ export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<stri
     writeAtomic(file, JSON.stringify(list))
     copies += shown.length
   }
+  watch?.done()
   return { models: [...models.values()].filter(Boolean).length, copies }
 }

@@ -60,4 +60,8 @@ test('Blackmaw Hold: Withermaw has its skull and its stop at the east end of its
   // The median of the 51 sure kills the players shared, 21 November to 12 December 2026; the addon's stop was 232 yards west.
   expect(Math.hypot(skull[1] - 13691, skull[2] - 13348)).toBeLessThan(5)
   expect([stop[2], stop[3]]).toEqual([skull[1], skull[2]])
+  // The line goes to it, not to the west end of the cave, where the addon has it.
+  const points = DUNGEON_ROUTES.find((r) => r.key === 'blackmawhold')!.lines.flatMap((l) => Array.from({ length: l.at.length / 2 }, (_, i) => [l.at[2 * i]!, l.at[2 * i + 1]!] as const))
+  expect(points).toContainEqual([skull[1], skull[2]])
+  expect(Math.min(...points.map(([u, v]) => Math.hypot(u - 13459.8, v - 13405)))).toBeGreaterThan(60)
 })

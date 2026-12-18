@@ -181,6 +181,15 @@ test('why the arrow is not there is told: no minimap, a zoom not known, nothing 
   expect(inside.report()).toBeNull()
 })
 
+test('a place with no rooms is told once, not at every look', () => {
+  const inside = startInside(() => 'anywhere', () => []), mini = { x: 2408, y: 187, size: 238, zoom: 0 }
+  const told = (id: number, now: number): unknown => (inside.look({ inst: { id, kind: 'party', mini } }, () => null, now), inside.report()!.report)
+  const first = told(36, 3000)
+  expect(first).toMatchObject({ dungeon: 36, why: 'no rooms' })
+  expect(told(36, 9000)).toBe(first)
+  expect(told(43, 15000)).toMatchObject({ dungeon: 43, why: 'no rooms' })
+})
+
 test('out from under a roof the minimap shows the open ground, and more of it: the place is still found', () => {
   // The rooms, and the ground of the same dungeon, which looks nothing like them.
   const [rooms, other] = twoLevels(), ground: Mosaic = { ...other!, open: true, level: undefined }

@@ -13,7 +13,7 @@
 //                                         at a third of the size of a PNG.
 //   <folder>/<zoom>/<column>/<row>.png   the tiles of zoom 5 and below, each the four under it halved.
 // A picture the game stores some other way is kept as PNG tiles at zoom 7 and 6 instead.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { writeAtomic } from './atomic'
 import { dirname, join as joinPath } from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -117,8 +117,12 @@ export function servedFile(base: string, path: string): string | null {
 export function finished(folder: string): ConvertResult | null {
   const marker = joinPath(folder, MARKER)
   if (!existsSync(marker)) return null
-  const { tiles, missing, format } = JSON.parse(readFileSync(marker, 'utf8')) as { tiles: number; missing: number; format?: number }
-  return format === FORMAT ? { converted: false, tiles, missing } : null
+  try {
+    const { tiles, missing, format } = JSON.parse(readFileSync(marker, 'utf8')) as { tiles: number; missing: number; format?: number }
+    return format === FORMAT ? { converted: false, tiles, missing } : null
+  } catch {
+    return null // cut short as the PC went off: the continent is made again
+  }
 }
 
 /** Writes a file unless it is there already: what lets an interrupted conversion resume. */
@@ -200,7 +204,7 @@ export function convertWorld(
   tile(0, 0, 0)
 
   mkdirSync(folder, { recursive: true })
-  writeFileSync(joinPath(folder, MARKER), JSON.stringify({ tiles, missing, format: FORMAT }))
+  writeAtomic(joinPath(folder, MARKER), JSON.stringify({ tiles, missing, format: FORMAT }))
   return { converted: true, tiles, missing }
 }
 

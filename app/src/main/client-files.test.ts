@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { salsa20 } from '../shared/salsa20'
-import { EncryptedFileError, gameFolderFrom, installedBuild, linuxGameInstallPaths, openClientFiles, registryInstallPath } from './client-files'
+import { DamagedFileError, EncryptedFileError, gameFolderFrom, installedBuild, linuxGameInstallPaths, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 
 const md5 = (b: Buffer): Buffer => createHash('md5').update(b).digest()
@@ -187,6 +187,17 @@ test('a file with an encrypted part is refused, and the error names the key', ()
   const client = openClientFiles(fakeClient(FILES, 2))
   expect(() => client.read(70000)).toThrow(EncryptedFileError)
   expect(() => client.read(70000)).toThrow(KEY_NAME)
+})
+
+test('a file wiped on the disk is told as damaged, by its number, and the others are read', () => {
+  const folder = fakeClient(FILES, 2), archive = join(folder, 'Data', 'data', 'data.000'), bytes = readFileSync(archive)
+  const at = bytes.indexOf('stored as it is')
+  bytes.fill(0, at - 9, at + 15) // the container with no header: its mark, its size, the kind of its chunk
+  writeFileSync(archive, bytes)
+  const client = openClientFiles(folder)
+  expect(() => client.read(5)).toThrow(DamagedFileError)
+  expect(() => client.read(5)).toThrow('game file 5: not a BLTE container')
+  expect(client.read(9)?.toString()).toBe('in English')
 })
 
 test('asked to skip what is hidden, the encrypted part comes as zeros of its size and the rest is read', () => {

@@ -23,6 +23,7 @@
 // building not turned; standing, it is turned by its turn round y, scaled, and moved to x, y, z.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
+import { madeDamaged, watchDamage } from './damage'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlpCutout } from '../shared/blp'
@@ -326,7 +327,7 @@ function formatOf(folder: string): number {
 
 /** Whether the buildings of these continents are all made, in this format. */
 export function buildingsMade(folder: string, worlds: string[]): boolean {
-  return formatOf(folder) === FORMAT && worlds.every((w) => existsSync(join(folder, w, PLACED_FILE)))
+  return formatOf(folder) === FORMAT && !madeDamaged(join(folder, BUILDINGS_FOLDER)) && worlds.every((w) => existsSync(join(folder, w, PLACED_FILE)))
 }
 
 /**
@@ -337,7 +338,8 @@ export function buildingsMade(folder: string, worlds: string[]): boolean {
  * opened in 3D (dungeons.ts): its buildings are drawn open, without their ceilings (M23-F23), all of them, or with
  * buried only those it lists, the ones with rooms on the 2D map: the others stand on its ground as on a continent's
  * (M23-F26). liquid: what a liquid
- * of the game's table is, water when not told. Gives what was made.
+ * of the game's table is, water when not told. damaged: the files read finds damaged, as it finds them: what they are for
+ * is left out, or made without them, and made again by the next run (damage.ts). Gives what was made.
  */
 export function makeBuildings(
   worlds: { name: string; wdt: Buffer; buried?: Set<string>; dungeon?: boolean }[],
@@ -345,6 +347,7 @@ export function makeBuildings(
   folder: string,
   liquid?: (type: number) => number,
   onProgress?: (done: number, total: number) => void,
+  damaged?: Set<number>,
 ): { files: number; placed: number; converted: boolean } {
   const dir = join(folder, BUILDINGS_FOLDER), formatFile = join(dir, 'format.json')
   const lists = worlds.map((w) => join(folder, w.name, PLACED_FILE))
@@ -354,7 +357,7 @@ export function makeBuildings(
     mkdirSync(dir, { recursive: true })
     writeFileSync(formatFile, JSON.stringify({ format: FORMAT }))
   }
-  const texture = textureKeeper(dir, read)
+  const texture = textureKeeper(dir, read), watch = damaged && watchDamage(dir, damaged, read, texture)
   // each standing building with the name of its file, and whether it is inside the ground
   const all = worlds.map((w) => standing(w.wdt, read).map((p) => ({ ...p, name: String(p.file), buried: w.dungeon ? (!w.buried || w.buried.has(buriedKey(p.file, p.x, p.z)) ? DUNGEON : 0) : w.buried?.has(buriedKey(p.file, p.x, p.z)) ? 1 : 0 })))
   const files = [...new Set(all.flat().map((p) => p.name))]
@@ -369,10 +372,11 @@ export function makeBuildings(
       radius.set(name, (JSON.parse(readFileSync(out + '.json', 'utf8')) as { radius: number }).radius)
       return
     }
-    const f = read(parseInt(name)), b = f && makeBuilding(f, read, texture, liquid)
+    const from = watch ?? { read, texture }, f = from.read(parseInt(name)), b = f && makeBuilding(f, from.read, from.texture, liquid)
+    watch?.spoilt(name)
     if (!b) return void keep(none, () => Buffer.alloc(0))
     // the radius beside it first, so a building kept is never without one
-    writeFileSync(out + '.json', JSON.stringify({ radius: b.head.radius }))
+    writeAtomic(out + '.json', JSON.stringify({ radius: b.head.radius }))
     keep(out, () => deflateSync(b.body))
     radius.set(name, b.head.radius)
     made++
@@ -391,5 +395,6 @@ export function makeBuildings(
     writeAtomic(lists[k]!, JSON.stringify(out))
     placed += list.length
   })
+  watch?.done()
   return { files: made, placed, converted: true }
 }

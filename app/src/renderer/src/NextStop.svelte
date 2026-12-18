@@ -99,7 +99,8 @@
   </section>
   {#if editing}
     <ol class="stops" transition:slide={open}>
-      {#each route.stops as stop, i (`${stop.continent} ${stop.at.x} ${stop.at.y}`)}
+      <!-- A place already walked to may be a stop again further on: the ones done have keys of their own. -->
+      {#each route.stops as stop, i (i < route.next ? i : `${stop.continent} ${stop.at.x} ${stop.at.y}`)}
         {@const done = i < route.next}
         <li class:done class:next={i === route.next}>
           <span class="n">{#if done}<Glyph name="check" size={12} />{:else}{i + 1}{/if}</span>

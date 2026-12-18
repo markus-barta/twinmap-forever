@@ -414,7 +414,8 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     const widths = widthsOf(mini)
     const far = pos.inst.far
     const said = { dungeon, ...(pos?.inst?.kind === 'raid' ? { raid: true } : {}), pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far && [far.x, far.y, far.z, far.r].every(Number.isFinite) ? { far: { x: far.x, y: far.y, z: far.z, r: far.r } } : {}) }
-    if (!floors.length) return (report = { ...said, why: 'no rooms' }), null
+    // A place the app has no rooms of: the same report while the character stays in it, for the same reason as above.
+    if (!floors.length) return (report?.why === 'no rooms' && report.dungeon === dungeon ? report : (report = { ...said, why: 'no rooms' })), null
     if (aloneOf !== floors) {
       aloneOf = floors
       every = floors.findIndex((f) => f.mosaic.owner)

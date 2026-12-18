@@ -9,7 +9,6 @@ export const NPC_PLACES: Record<number, [area: number, x: number, y: number]> = 
   2383: [267, 50.09, 62.72], // Lindea Rabonne, Hillsbrad Foothills: 31 talks, 31 within 15 yards, 2026-11-24 to 2026-12-05; 41 yards from QuestieDB's
   2614: [139, 40.57, 35.37], // Argent Medic, Eastern Plaguelands: 22 talks, 22 within 15 yards, 2026-11-23 to 2026-12-11; no place in QuestieDB
   3217: [215, 50.31, 62.88], // Brave Dawneagle, Mulgore: 3 talks, 3 within 15 yards, 2026-11-24 to 2026-12-07; 59 yards from QuestieDB's
-  9598: [361, 49.37, 14.77], // Arei, Felwood: 3 talks, 3 within 15 yards, 2026-11-28 to 2026-12-06; 569 yards from QuestieDB's
   11701: [490, 71.43, 73.84], // Mor'vek, Un'Goro Crater: 12 talks, 12 within 15 yards, 2026-11-24 to 2026-12-06; no place in QuestieDB
   11957: [493, 54.58, 75.02], // Great Cat Spirit, Moonglade: 7 talks, 7 within 15 yards, 2026-11-23 to 2026-12-07; 91 yards from QuestieDB's
   12777: [1519, 75.93, 66.97], // Captain Dirgehammer, Stormwind City: 6 talks, 6 within 15 yards, 2026-11-23 to 2026-12-05; no place in QuestieDB
@@ -23,15 +22,14 @@ export const NPC_PLACES: Record<number, [area: number, x: number, y: number]> = 
   12794: [1637, 36.95, 67.25], // Stone Guard Zarg, Orgrimmar: 14 talks, 14 within 15 yards, 2026-11-24 to 2026-12-06; no place in QuestieDB
   12795: [1637, 38.06, 64.45], // First Sergeant Hola'mahi, Orgrimmar: 16 talks, 16 within 15 yards, 2026-11-23 to 2026-12-06; no place in QuestieDB
   12796: [1637, 37.97, 64.44], // Raider Bork, Orgrimmar: 22 talks, 22 within 15 yards, 2026-11-23 to 2026-12-06; no place in QuestieDB
+  13432: [1638, 43.79, 59.25], // Seersa Copperpinch, Thunder Bluff: 5 talks, 5 within 15 yards, 2026-12-15 to 2026-12-18; 51 yards from QuestieDB's
   14581: [1637, 36.85, 67.04], // Sergeant Thunderhorn, Orgrimmar: 21 talks, 21 within 15 yards, 2026-11-23 to 2026-12-06; no place in QuestieDB
   15078: [33, 27.4, 76.83], // Jang, Stranglethorn Vale: 10 talks, 10 within 15 yards, 2026-11-22 to 2026-12-07; 47 yards from QuestieDB's
   15079: [33, 27.37, 76.9], // Fishbot 5000, Stranglethorn Vale: 23 talks, 23 within 15 yards, 2026-11-22 to 2026-12-08; 40 yards from QuestieDB's
-  41861: [616, 68.66, 44.12], // Fayran Elthas, Mount Hyjal: 114 talks, 114 within 15 yards, 2026-11-23 to 2026-12-10; 62 yards from QuestieDB's
-  252800: [16593, 47.48, 78.57], // Aamelia Windfield, Zephras Isle: 3 talks, 3 within 15 yards, 2026-12-08 to 2026-12-12; 133 yards from QuestieDB's
+  41861: [616, 68.66, 44.12], // Fayran Elthas, Mount Hyjal: 115 talks, 115 within 15 yards, 2026-11-23 to 2026-12-13; 62 yards from QuestieDB's
   253096: [405, 35.49, 92.14], // Halea, Desolace: 6 talks, 6 within 15 yards, 2026-11-27 to 2026-12-02; 1601 yards from QuestieDB's
   256660: [616, 20.6, 78.79], // Thobon Sapclaw, Mount Hyjal: 31 talks, 31 within 15 yards, 2026-11-25 to 2026-12-10; 72 yards from QuestieDB's
   257597: [38, 18.76, 44.81], // Bruegs Kindleborn, Loch Modan: 4 talks, 4 within 15 yards, 2026-11-26 to 2026-12-05; 40 yards from QuestieDB's
   259254: [16591, 53.72, 66.42], // Lost Horse, Riverglades: 21 talks, 21 within 15 yards, 2026-11-23 to 2026-12-06; 220 yards from QuestieDB's
   263757: [616, 49.33, 77.16], // Felflick, Mount Hyjal: 58 talks, 58 within 15 yards, 2026-11-23 to 2026-12-08; 88 yards from QuestieDB's
-  267121: [616, 61.48, 31.36], // Yashiro, Mount Hyjal: 3 talks, 3 within 15 yards, 2026-12-06 to 2026-12-10; 423 yards from QuestieDB's
 }
