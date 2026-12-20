@@ -31,6 +31,7 @@ export interface Env {
   SAMPLES: Bucket
   DAILY: string // samples taken in a day, from everyone; 0 takes none
   MAP_DAILY: string // of them, from one dungeon: this many where the app found the place, and as many where it did not
+  MAP_PLACED?: string // and from one dungeon, besides those, this many with the true place fresh (placed); none takes none apart
   LOG_DAILY: string // sessions of the addon's log taken in a day, from everyone; 0 takes none
   ERRORS_DAILY?: string // reports of the app's health taken in a day, from everyone; 0 or none takes none
   ADMIN_TOKEN?: string // a secret: who has it may list and read the bucket (/kept); without it nobody may
@@ -78,16 +79,30 @@ const FIELDS: Record<string, RegExp> = {
 const FOUND: Record<string, RegExp> = { u: place, v: place, score: /^(0(\.\d{1,4})?|1)$/ }
 /** Where the addon found the character from the distances to the flight masters, height included, and how far those miss it: all four, or none from an older app or where the game tells no distance. */
 const FAR: Record<string, RegExp> = { x: place, y: place, z: place, r: /^\d{1,3}(\.\d)?$/ }
+const tenths = /^\d{1,5}(\.\d)?$/
+/** With the place from the flight masters, from an app since M15-F32: its age in seconds, and which locator found it (ours 0, MapUtils 1, Dungeon Maps Navigation 2). Both or neither. */
+const FAR_MORE: Record<string, RegExp> = { a: tenths, src: /^[0-2]$/ }
+/**
+ * How the app was looking, from an app since M15-F32, each said or not: seconds since the first sample of the run, seconds since it
+ * last had a place, why it tells none (0 a place, 1 none like enough, 2 one let go), the picture and the width in yards it looked at.
+ */
+const STATE: Record<string, RegExp> = { t: tenths, lost: tenths, why: /^[0-2]$/, pic: /^\d{1,3}$/, w: /^\d{1,4}$/ }
 export const SURE = 0.75 // SURE of app/src/shared/minimap.ts: a likeness under this is a place not found
 /** Whether a sample is one where the app found no sure place. */
 const lost = (fields: Record<string, string>): boolean => !(Number(fields.score) >= SURE)
+/**
+ * Whether a sample has the true place, fresh: no older than FAR_AGE and missing by no more than the arrow of the app takes from that
+ * locator (farFresh of app/src/main/minimap.ts). Counted apart (MAP_PLACED) while there is room, then as the others.
+ */
+const MISSES = [1, 2, 4]
+const placed = (fields: Record<string, string>): boolean => fields.a !== undefined && Number(fields.a) <= 1.5 && Number(fields.r) <= MISSES[Number(fields.src)]!
 
 /** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the bytes of everything, how many from each version of the app, and how many were refused and why. */
 interface Counts {
   all: number
   logs: number
   errors: number
-  maps: Record<string, [number, number]>
+  maps: Record<string, number[]> // found, failed and, since M15-F32, placed
   bytes: number
   apps: Record<string, number>
   refused: Record<string, number>
@@ -225,11 +240,11 @@ const wantedErrors = (counts: Counts, env: Env): number => Math.max(0, Number(en
 /** How many more sessions of the log are taken today. */
 const wantedLogs = (counts: Counts, env: Env): number => Math.max(0, Number(env.LOG_DAILY) - counts.logs) || 0
 /** How many more samples of a dungeon are taken today, of each kind. */
-function wanted(counts: Counts, env: Env, rules: Rules, map: string): { found: number; failed: number } {
+function wanted(counts: Counts, env: Env, rules: Rules, map: string): { found: number; failed: number; placed?: number } {
   const named = rules.each === undefined ? undefined : typeof rules.each === 'object' && rules.each !== null && !Array.isArray(rules.each) ? (rules.each as Record<string, unknown>)[map] : null
-  const room = ruled(rules.daily, Number(env.DAILY)) - counts.all, each = ruled(named, Number(env.MAP_DAILY)), [found, failed] = counts.maps[map] ?? [0, 0]
-  const left = (taken: number): number => Math.max(0, Math.min(room, each - taken)) || 0
-  return { found: left(found), failed: left(failed) }
+  const room = ruled(rules.daily, Number(env.DAILY)) - counts.all, each = ruled(named, Number(env.MAP_DAILY)), [found = 0, failed = 0, apart = 0] = counts.maps[map] ?? []
+  const left = (taken: number, most = each): number => Math.max(0, Math.min(room, most - taken)) || 0
+  return { found: left(found), failed: left(failed), ...(env.MAP_PLACED !== undefined ? { placed: left(apart, Number(env.MAP_PLACED) || 0) } : {}) }
 }
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]
@@ -239,10 +254,11 @@ const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 
 // Nothing here opens a sample; whoever reads them (design/) decodes with care.
 export function sampleFor(said: URLSearchParams, bytes: Uint8Array): { key: string; fields: Record<string, string> } | { error: string } {
   const fields = Object.fromEntries(said)
-  const found = Object.keys(FOUND).filter((name) => name in fields).length, far = Object.keys(FAR).filter((name) => name in fields).length
-  if ([...said.keys()].length !== Object.keys(fields).length || (found !== 0 && found !== 3) || (far !== 0 && far !== 4)) return { error: 'not a sample' }
-  if (Object.keys(fields).length !== Object.keys(FIELDS).length + found + far) return { error: 'not a sample' }
-  for (const [name, value] of Object.entries(fields)) if (!(FIELDS[name] ?? FOUND[name] ?? FAR[name])?.test(value)) return { error: 'not a sample' }
+  const of = (names: Record<string, RegExp>): number => Object.keys(names).filter((name) => name in fields).length
+  const found = of(FOUND), far = of(FAR), more = of(FAR_MORE), state = of(STATE)
+  if ([...said.keys()].length !== Object.keys(fields).length || (found !== 0 && found !== 3) || (far !== 0 && far !== 4) || (more !== 0 && (more !== 2 || !far))) return { error: 'not a sample' }
+  if (Object.keys(fields).length !== Object.keys(FIELDS).length + found + far + more + state) return { error: 'not a sample' }
+  for (const [name, value] of Object.entries(fields)) if (!(FIELDS[name] ?? FOUND[name] ?? FAR[name] ?? FAR_MORE[name] ?? STATE[name])?.test(value)) return { error: 'not a sample' }
   if (bytes.length < 24 || PNG.some((byte, i) => bytes[i] !== byte)) return { error: 'not a picture' }
   const sizes = new DataView(bytes.buffer, bytes.byteOffset), width = sizes.getUint32(16), height = sizes.getUint32(20)
   if (width !== height || width < 32 || width > 1024) return { error: 'not a minimap' }
@@ -362,13 +378,14 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   if (fromAddress(env, address, 'minimap') >= ruled(rules.address, BY_ADDRESS.minimap)) return refuse(env, 'address', 429)
   // ponytail: read, then write: two samples at the same instant count as one, so a day may take a
   // few over DAILY. A Durable Object counts exactly, if that ever matters.
-  const day = today(), counts = await countsOf(env, day), map = kept.fields.map!, app = kept.fields.app!, kind = lost(kept.fields) ? 1 : 0
-  const why = ruledOut(rules, 'minimap', map, app) ?? (wanted(counts, env, rules, map)[kind ? 'failed' : 'found'] > 0 ? null : 'enough')
+  const day = today(), counts = await countsOf(env, day), map = kept.fields.map!, app = kept.fields.app!, want = wanted(counts, env, rules, map)
+  const kind = placed(kept.fields) && (want.placed ?? 0) > 0 ? 2 : lost(kept.fields) ? 1 : 0
+  const why = ruledOut(rules, 'minimap', map, app) ?? ((want[(['found', 'failed', 'placed'] as const)[kind]] ?? 0) > 0 ? null : 'enough')
   // The app asks before it sends, so a refusal here is rare: an app that did not ask, or a rule changed meanwhile.
   if (why) return refuse(env, why)
   return keep(env, day, counts, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, (counts) => {
-    const of: [number, number] = [...(counts.maps[map] ?? [0, 0])]
-    of[kind]++
+    const of = [...(counts.maps[map] ?? [0, 0])]
+    of[kind] = (of[kind] ?? 0) + 1
     return { ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }
   })
 }
@@ -443,7 +460,7 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
 
 /**
  * What is still wanted today from this version of the app, by kind of data:
- * /want?map=36&app=0.14.0 answers { "minimap": { "found": 3, "failed": 100 }, "log": { "sessions": 990 } }.
+ * /want?map=36&app=0.14.0 answers { "minimap": { "found": 3, "failed": 100, "placed": 40 }, "log": { "sessions": 990 } }.
  * A kind that is not in the answer is not wanted at all. Without a map the samples of the minimap,
  * which are of a dungeon, are not answered for. Asked by the app before it sends; nothing is kept of the asking.
  */

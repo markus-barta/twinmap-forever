@@ -6,7 +6,7 @@
 // it: no name, no realm, and the number of its run is drawn anew at each dungeon entered.
 import { randomBytes } from 'node:crypto'
 import { SURE, type Box } from '../shared/minimap'
-import type { InsideReport } from './minimap'
+import { farFresh, type InsideReport } from './minimap'
 import { encodePng } from './png'
 
 const SAMPLES_TO = 'https://api.twinmap.app/sample'
@@ -23,6 +23,8 @@ const FAILED_EVERY = 10_000 // ms between two samples of a place not found: stan
 const ROOM = 40
 // The addon says the mouse was over the minimap a little after it was: the pictures of this
 // many ms before are dropped, as they may hold the names the game shows there.
+// After a loading screen, those of the loading screen too: the strip is not on it, so the app went on cutting the minimap's square
+// from it with the position of before (the addon tells how long it lasted, Strip.lua).
 const COVERED_BEFORE = 5_000
 const SEND_EVERY = 700 // ms between two sends: the server takes a hundred a minute from an address
 
@@ -34,6 +36,16 @@ interface Sample {
 export interface Run {
   id: string
   samples: Sample[]
+}
+type Kept = Run & { dungeon: number; rooms: Map<string, number>; failedAt: number; found: number; times: number[]; first: number }
+
+/** Drops the samples of a run taken after since: the minimap was covered then. */
+function drop(run: Kept, since: number): void {
+  while ((run.times.at(-1) ?? -Infinity) > since) {
+    run.times.pop()
+    if (!lost(run.samples.pop()!)) run.found--
+  }
+  for (const [room, at] of run.rooms) if (at > since) run.rooms.delete(room)
 }
 
 /** The minimap alone as a PNG: black outside its circle, where the square cut off the screen shows the game around it. Halved until the server takes it. */
@@ -52,28 +64,25 @@ export function roundPng(box: Box): Buffer {
 /**
  * Keeps the samples of the run under way. take() is called with what each look at the minimap came
  * to (null out of a dungeon) and the square it looked at; own tells whether that square shows the
- * game and nothing over it, asked only when a sample is due. It gives a run when the run ends,
+ * game and nothing over it, asked only when a sample is due; loaded, the seconds of a loading screen
+ * that just ended, as the addon tells them. It gives a run when the run ends,
  * if it has anything: the caller sends it. With the choice off nothing is kept and nothing is given.
  */
-export function startSamples(on: () => boolean): { take: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number) => Run | null } {
-  let run: (Run & { dungeon: number; rooms: Map<string, number>; failedAt: number; found: number; times: number[] }) | null = null
+export function startSamples(on: () => boolean): { take: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => Run | null } {
+  let run: Kept | null = null
   return {
-    take(report, seen, own, now) {
+    take(report, seen, own, now, loaded) {
       const done = run && report?.dungeon !== run.dungeon ? run : null
       if (done) run = null
       if (!on()) return (run = null), null
-      if (report?.hid && run) {
-        const since = now - COVERED_BEFORE
-        while ((run.times.at(-1) ?? -Infinity) > since) {
-          run.times.pop()
-          if (!lost(run.samples.pop()!)) run.found--
-        }
-        for (const [room, at] of run.rooms) if (at > since) run.rooms.delete(room)
-      }
+      const since = now - COVERED_BEFORE - (Number(loaded) > 0 ? loaded! * 1000 : 0)
+      // Out of the dungeon through a loading screen: the run ends with the first look after it.
+      if (done && Number(loaded) > 0) drop(done, since)
+      if ((report?.hid || Number(loaded) > 0) && run) drop(run, since)
       // Only a look that read the screen: a place found, or none like enough.
       if (report && seen && !report.hid && (report.why === undefined || report.why === 'not sure') && Number.isInteger(report.zoom) && report.zoom! >= 0 && report.zoom! <= 5) {
         const place = report.place, far = report.far, failed = !place || place.score < SURE
-        run ??= { id: randomBytes(8).toString('hex'), dungeon: report.dungeon, samples: [], rooms: new Map(), failedAt: -Infinity, found: 0, times: [] }
+        run ??= { id: randomBytes(8).toString('hex'), dungeon: report.dungeon, samples: [], rooms: new Map(), failedAt: -Infinity, found: 0, times: [], first: now }
         const room = place ? `${report.picture} ${Math.floor(place.u / ROOM)} ${Math.floor(place.v / ROOM)}` : ''
         const times = report.raid ? IN_A_RAID : 1
         const due = failed ? now - run.failedAt >= FAILED_EVERY : run.found < MOST_FOUND * times && now - (run.rooms.get(room) ?? -Infinity) >= ROOM_EVERY
@@ -83,6 +92,7 @@ export function startSamples(on: () => boolean): { take: (report: InsideReport |
           if (failed) run.failedAt = now
           else run.rooms.set(room, now), run.found++
           const tenth = (n: number): string => String(Math.round(n * 10) / 10)
+          if (!run.samples.length) run.first = now
           run.times.push(now)
           run.samples.push({
             fields: {
@@ -90,8 +100,16 @@ export function startSamples(on: () => boolean): { take: (report: InsideReport |
               map: String(report.dungeon),
               zoom: String(report.zoom),
               ...(place ? { u: tenth(place.u), v: tenth(place.v), score: String(Math.round(Math.min(1, Math.max(0, place.score)) * 1000) / 1000) } : {}),
-              // Where the addon found the character from the flight masters at that moment, height included: the true place of the picture.
-              ...(far ? { x: tenth(far.x), y: tenth(far.y), z: tenth(far.z), r: tenth(Math.min(far.r, 999)) } : {}),
+              // Where the addon found the character from the flight masters at that moment, height included: the true place of the
+              // picture. Which locator found it (ours 0, MapUtils 1, Dungeon Maps Navigation 2) and how many seconds ago.
+              ...(far ? { x: tenth(far.x), y: tenth(far.y), z: tenth(far.z), r: tenth(Math.min(far.r, 999)), a: tenth(Math.min(Math.max(0, far.a), 9999)), src: far.m ? '1' : far.n ? '2' : '0' } : {}),
+              // When, and how the app was looking: seconds since the first sample of the run, seconds since it last had a place (0 with
+              // one), why it tells none (0 a place told, 1 none like enough, 2 one let go for a room missing from the minimap), and the
+              // picture and the width in yards it looked at.
+              t: tenth(Math.min((now - run.first) / 1000, 99999)),
+              lost: tenth(Math.min(Math.max(0, report.lostFor ?? 0) / 1000, 99999)),
+              why: report.why === undefined ? '0' : report.unlike ? '2' : '1',
+              ...(report.picture !== undefined && report.across !== undefined ? { pic: String(report.picture), w: String(Math.round(report.across)) } : {}),
             },
             png,
           })
@@ -104,16 +122,22 @@ export function startSamples(on: () => boolean): { take: (report: InsideReport |
 
 /** Whether a sample is one where no sure place was found: the server counts those apart (lost in server/src/index.ts). */
 const lost = (sample: Sample): boolean => !(Number(sample.fields.score) >= SURE)
+/** Whether a sample has the true place, fresh: sent first, and counted apart by the server (placed in server/src/index.ts). */
+const placed = (sample: Sample): boolean => {
+  const f = sample.fields
+  return f.a !== undefined && farFresh({ x: 0, y: 0, z: 0, r: Number(f.r), a: Number(f.a), m: f.src === '1', n: f.src === '2' })
+}
 
 /**
  * Sends the samples of a run, one after the other, while the choice stays on: first the server is
  * asked how many of that dungeon it still wants today from this version of the app, with a place
- * found and without, and the rest is let go. said: the version of the app, the build of the game and its language. Gives how many the server took.
+ * found and without, and with the true place fresh, and the rest is let go. Those with the true place
+ * go first, and into their own count while it lasts. said: the version of the app, the build of the game and its language. Gives how many the server took.
  */
 // ponytail: a send that fails (no network, the server's limit of the day) lets the rest of the run go:
 // nothing is tried again, nothing is kept on disk. A queue on disk if too many runs are lost this way.
 export async function sendSamples(run: Run, said: { app: string; build: string; locale: string }, on: () => boolean, to: string = SAMPLES_TO, every: number = SEND_EVERY): Promise<number> {
-  let sent = 0, want: { found: number; failed: number }
+  let sent = 0, want: { found: number; failed: number; placed?: number }
   try {
     const answer = await fetch(`${to.replace(/sample$/, 'want')}?${new URLSearchParams({ map: run.samples[0]?.fields.map ?? '', app: said.app })}`, { signal: AbortSignal.timeout(15_000) })
     if (!answer.ok || !on()) return 0
@@ -122,8 +146,11 @@ export async function sendSamples(run: Run, said: { app: string; build: string; 
   } catch {
     return 0
   }
-  for (const sample of run.samples) {
-    if (!(want[lost(sample) ? 'failed' : 'found']-- > 0)) continue
+  // ponytail: a server from before the count of the true places answers none, and these then go first in the count of their kind.
+  for (const sample of [...run.samples.filter(placed), ...run.samples.filter((s) => !placed(s))]) {
+    const count = placed(sample) && (want.placed ?? 0) > 0 ? 'placed' : lost(sample) ? 'failed' : 'found'
+    if (!(want[count]! > 0)) continue
+    want[count] = want[count]! - 1
     if (sent) await new Promise((next) => setTimeout(next, every))
     if (!on()) break
     try {

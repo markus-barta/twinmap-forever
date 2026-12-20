@@ -56,11 +56,12 @@ function withInside(state: GameState, found: (Inside & { at: number }) | null): 
 
 /**
  * looked: told what each look at the minimap inside a dungeon came to, once each, with the square it looked at, and null once
- * out of there; own says whether that square shows the game and nothing over it (the samples of samples.ts are taken from this).
+ * out of there; own says whether that square shows the game and nothing over it (the samples of samples.ts are taken from this);
+ * loaded, the seconds of a loading screen that just ended, as the addon tells them.
  */
 export function startLink(
   tilesFolder: () => string | null = () => null,
-  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number) => void = () => {},
+  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => void = () => {},
   // Paused, a strip was seen on the game's window: the addon draws again (a /reload, a login) and is to be asked once more.
   drawnWhilePaused: () => void = () => {},
   // Whether a newer app comes by itself at the next start (update.ts): else the player is told how to get it.
@@ -108,7 +109,7 @@ export function startLink(
     said = report
     if (report) look(performance.now() - began, report.why === undefined) // a new report: the look searched (health.ts)
     const cut = at as { x: number; y: number; size: number } | null
-    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now)
+    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load)
   }
 
   // Gives how long until the next tick: the strip is read every READ_EVERY only while there is one to read.

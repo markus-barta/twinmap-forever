@@ -65,10 +65,10 @@ test('a sample for each place not found, one a room where it is, and the run whe
   const run = samples.take(null, null, own, 360_000)!
   expect(run.id).toMatch(/^[0-9a-f]{16}$/)
   expect(run.samples.map((s) => s.fields)).toEqual([
-    { n: '0', map: '36', zoom: '0', u: '10', v: '10', score: '0.9' },
-    { n: '1', map: '36', zoom: '0', u: '90', v: '10', score: '0.9' },
-    { n: '2', map: '36', zoom: '0' },
-    { n: '3', map: '36', zoom: '0', u: '13', v: '10', score: '0.65' },
+    { n: '0', map: '36', zoom: '0', u: '10', v: '10', score: '0.9', t: '0', lost: '0', why: '0' },
+    { n: '1', map: '36', zoom: '0', u: '90', v: '10', score: '0.9', t: '1', lost: '0', why: '0' },
+    { n: '2', map: '36', zoom: '0', t: '302', lost: '0', why: '1' },
+    { n: '3', map: '36', zoom: '0', u: '13', v: '10', score: '0.65', t: '313', lost: '0', why: '0' },
   ])
   // What is sent is what the server takes.
   for (const sample of run.samples) expect(sampleFor(new URLSearchParams({ run: run.id, app: '0.12.1', build: '1.60.1.70959', locale: 'enUS', ...sample.fields }), sample.png)).toHaveProperty('key')
@@ -79,17 +79,46 @@ test('a sample for each place not found, one a room where it is, and the run whe
 })
 
 test('the place the addon found from the flight masters goes with the sample, found or not', () => {
-  const samples = startSamples(() => true), far = { x: 104.37, y: -22.81, z: -31.62, r: 0.04 }
+  const samples = startSamples(() => true), far = { x: 104.37, y: -22.81, z: -31.62, r: 0.04, a: 0.33 }
   samples.take({ ...found(10), far }, box(), own, 0)
-  samples.take({ ...lost, far: { ...far, x: 140.02 } }, box(), own, 1000)
+  samples.take({ ...lost, far: { ...far, x: 140.02, a: 12.06, m: true } }, box(), own, 1000)
   samples.take(lost, box(), own, 20_000) // an older addon, or a game that tells no distance
   const run = samples.take(null, null, own, 30_000)!
   expect(run.samples.map((s) => s.fields)).toEqual([
-    { n: '0', map: '36', zoom: '0', u: '10', v: '10', score: '0.9', x: '104.4', y: '-22.8', z: '-31.6', r: '0' },
-    { n: '1', map: '36', zoom: '0', x: '140', y: '-22.8', z: '-31.6', r: '0' },
-    { n: '2', map: '36', zoom: '0' },
+    { n: '0', map: '36', zoom: '0', u: '10', v: '10', score: '0.9', x: '104.4', y: '-22.8', z: '-31.6', r: '0', a: '0.3', src: '0', t: '0', lost: '0', why: '0' },
+    { n: '1', map: '36', zoom: '0', x: '140', y: '-22.8', z: '-31.6', r: '0', a: '12.1', src: '1', t: '1', lost: '0', why: '1' },
+    { n: '2', map: '36', zoom: '0', t: '20', lost: '0', why: '1' },
   ])
   for (const sample of run.samples) expect(sampleFor(new URLSearchParams({ run: run.id, app: '0.20.0', build: '1.60.1.70959', locale: 'enUS', ...sample.fields }), sample.png)).toHaveProperty('key')
+})
+
+test('how the app was looking goes with the sample: how long lost, why, the picture and the width', () => {
+  const samples = startSamples(() => true)
+  samples.take({ ...lost, lostFor: 12_340, picture: 3, across: 159.6 }, box(), own, 0)
+  samples.take({ ...lost, lostFor: 22_340, picture: 1, across: 320, unlike: true, place: undefined }, box(), own, 10_000)
+  samples.take({ ...found(10), across: 160, lostFor: 0 }, box(), own, 12_500)
+  const run = samples.take(null, null, own, 30_000)!
+  expect(run.samples.map((s) => [s.fields.t, s.fields.lost, s.fields.why, s.fields.pic, s.fields.w])).toEqual([
+    ['0', '12.3', '1', '3', '160'],
+    ['10', '22.3', '2', '1', '320'],
+    ['12.5', '0', '0', '0', '160'],
+  ])
+  for (const sample of run.samples) expect(sampleFor(new URLSearchParams({ run: run.id, app: '1.10.0', build: '1.60.1.71309', locale: 'enUS', ...sample.fields }), sample.png)).toHaveProperty('key')
+})
+
+test('after a loading screen its samples are dropped, out of the dungeon too, and those of the moments before', () => {
+  const samples = startSamples(() => true)
+  samples.take(found(10), box(), own, 0) // long before: kept
+  samples.take(lost, box(), own, 20_000) // the loading screen, cut with the position of before
+  samples.take(lost, box(), own, 30_000)
+  samples.take({ ...lost, hid: true }, box(), own, 36_000, 14) // the addon tells it lasted 14 seconds
+  samples.take(lost, box(), own, 50_000)
+  expect(samples.take(null, null, own, 60_000)!.samples.map((s) => s.fields.t)).toEqual(['0', '50'])
+  // Out through a loading screen: the run ends with the first look after it, which drops them.
+  samples.take(found(10), box(), own, 100_000)
+  samples.take(lost, box(), own, 120_000)
+  samples.take(lost, box(), own, 130_000)
+  expect(samples.take(null, null, own, 136_000, 14)!.samples).toHaveLength(1)
 })
 
 test('a run holds a hundred samples at most, three hundred in a raid', () => {
@@ -124,7 +153,7 @@ test('the server is asked what it wants, then the samples go one by one, stop wh
   samples.take(found(10), box(), own, 40_000)
   const run = samples.take(null, null, own, 1e6)!, said = { app: '0.12.1', build: '1.60.1.70959', locale: 'enUS' }
   expect(await sendSamples(run, said, () => true, to, 0)).toBe(4)
-  expect(got[0]).toBe(`/sample?run=${run.id}&app=0.12.1&build=1.60.1.70959&locale=enUS&n=0&map=36&zoom=0`)
+  expect(got[0]).toBe(`/sample?run=${run.id}&app=0.12.1&build=1.60.1.70959&locale=enUS&n=0&map=36&zoom=0&t=0&lost=0&why=1`)
   let asked = 0
   expect(await sendSamples(run, said, () => asked++ < 2, to, 0)).toBe(1)
   expect(await sendSamples(run, said, () => false, to, 0)).toBe(0)
@@ -139,6 +168,19 @@ test('the server is asked what it wants, then the samples go one by one, stop wh
   want = { minimap: { found: 1, failed: 0 } }
   expect(await sendSamples(run, said, () => true, to, 0)).toBe(1)
   expect(got.at(-1)).toContain('&n=3&')
+  // The true place fresh first, into a count of its own while it lasts, then into the count of its kind.
+  const placed = startSamples(() => true), far = { x: 1, y: 2, z: 3, r: 0.1, a: 0.2 }
+  placed.take(lost, box(), own, 0)
+  placed.take({ ...lost, far }, box(), own, 10_000)
+  placed.take({ ...lost, far }, box(), own, 20_000)
+  placed.take({ ...lost, far: { ...far, a: 3 } }, box(), own, 30_000) // too old
+  const both = placed.take(null, null, own, 40_000)!
+  want = { minimap: { found: 0, failed: 1, placed: 1 } }
+  expect(await sendSamples(both, said, () => true, to, 0)).toBe(2)
+  expect(got.slice(-2).map((url) => /&n=(\d+)/.exec(url)![1])).toEqual(['1', '2'])
+  want = { minimap: { found: 0, failed: 2 } } // a server from before the count of its own
+  expect(await sendSamples(both, said, () => true, to, 0)).toBe(2)
+  expect(got.slice(-2).map((url) => /&n=(\d+)/.exec(url)![1])).toEqual(['1', '2'])
   // The kind switched off on the server is not in the answer: nothing goes.
   want = {}
   expect(await sendSamples(run, said, () => true, to, 0)).toBe(0)

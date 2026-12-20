@@ -23,6 +23,8 @@ export interface Position {
   mount?: boolean
   /** The dungeon, raid or battleground the character is inside; missing in the open world. */
   inst?: Instance
+  /** Seconds the last loading screen lasted, told for a few seconds after it: the app drops the samples of the minimap taken meanwhile (samples.ts). */
+  load?: number
   /** True in a fight: only the position comes through, the rest waits for its end. */
   combat?: boolean
 }

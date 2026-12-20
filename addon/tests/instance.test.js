@@ -130,6 +130,44 @@ test('in a dungeon or a battleground the position says where the minimap is on t
   addon.run(4);
   assert.equal(positions(addon).at(-1).inst.mini.hid, undefined);
 
+  // A window over the middle of the minimap (bags, a tooltip), of the game or of an addon: said as the mouse is. Not one beside it,
+  // nor one under the minimap, nor one hidden.
+  addon.lua(`Minimap.GetFrameStrata = function() return "LOW" end
+    BAGS = CreateFrame("Frame"); BAGS.IsVisible = function() return SHOWN end; BAGS.GetFrameStrata = function() return STRATA or "HIGH" end
+    BAGS.GetEffectiveAlpha = function() return 1 end; BAGS.GetNumRegions = function() return 3 end; BAGS.GetEffectiveScale = function() return 0.64 end
+    BAGS.GetRect = function() return 1900, BOTTOM, 300, 400 end
+    UIParent.GetChildren = function() return BAGS end
+    SHOWN, BOTTOM = true, 300`);
+  addon.run(1);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, undefined);
+  addon.lua('BOTTOM = 900');
+  addon.run(1);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, true);
+  for (const change of ['SHOWN = false', 'SHOWN, STRATA = true, "BACKGROUND"']) {
+    addon.lua(change);
+    addon.run(4);
+    assert.equal(positions(addon).at(-1).inst.mini.hid, undefined, change);
+  }
+  addon.lua('STRATA = nil; WorldMapFrame = { IsVisible = function() return true end }');
+  addon.run(1);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, true);
+  addon.lua('WorldMapFrame = nil; UIParent.GetChildren = nil');
+  addon.run(4);
+
+  // A loading screen: after it the position says for a few seconds how long it lasted, and the minimap is said covered.
+  addon.fire('PLAYER_LEAVING_WORLD');
+  addon.fire('LOADING_SCREEN_ENABLED');
+  addon.run(12.3);
+  addon.fire('PLAYER_ENTERING_WORLD');
+  addon.fire('LOADING_SCREEN_DISABLED');
+  addon.run(1);
+  const after = positions(addon).at(-1);
+  assert.ok(Math.abs(after.load - 12.3) < 0.2, String(after.load));
+  assert.equal(after.inst.mini.hid, true);
+  addon.run(4);
+  assert.equal(positions(addon).at(-1).load, undefined);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, undefined);
+
   // A battleground: there too the game tells addons no place (M34-F1), and the minimap is said as in a dungeon.
   addon.lua('GAME.instance = { name = "Warsong Gulch", kind = "pvp", id = 489 }');
   addon.run(2);

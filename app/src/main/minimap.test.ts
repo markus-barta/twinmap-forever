@@ -453,6 +453,14 @@ test('the place from the flight masters is the arrow while it is fresh, at its h
   expect(near(older.look(at(1300, 2300, { a: undefined }), () => noise, 3000), 1300, 2300)).toBe(true)
   expect(near(older.look(at(1300, 2300, { a: undefined }), () => noise, 4000), 1300, 2300)).toBe(true)
   expect(near(older.look(at(1301, 2300, { a: undefined }), () => noise, 5000), 1301, 2300)).toBe(true)
+  // The samples have its age as the app counts it and which locator found it, whether the arrow may stand on it or not.
+  const told = startInside(() => 'anywhere', () => [only], () => false)
+  told.look(at(1300, 2300, { a: 0.4, m: true }), () => noise, 3000)
+  told.look(at(1300, 2300, { a: 0.4, m: true }), () => noise, 5000)
+  expect(told.report()!.report.far).toEqual({ x: MIDDLE_YARDS - 2300, y: MIDDLE_YARDS - 1300, z: 12.5, r: 0, a: 2.4, m: true })
+  // With no place, the picture and the width it looked at.
+  expect(told.report()!.report).toMatchObject({ why: 'not sure', picture: 0 })
+  expect(told.report()!.report.across).toBeGreaterThan(0)
 
   // It stops coming, with a third of the minimap covered: too little alike for a place found anew, but the search goes on
   // from where the arrow was, so the minimap's place follows it at once, a step on.

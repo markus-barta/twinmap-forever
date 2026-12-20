@@ -451,8 +451,8 @@ function createWindow(): void {
       const made = tiles.status()
       return made.state === 'ready' ? made.folder : null
     },
-    (report, seen, own, now) => {
-      const run = samples.take(report, seen, own, now), killed = bosses.take(report, now)
+    (report, seen, own, now, loaded) => {
+      const run = samples.take(report, seen, own, now, loaded), killed = bosses.take(report, now)
       if (!(run || killed) || !gameFolder || !sends()) return
       const build = installedBuild(gameFolder)?.version, locale = gameLocale(gameFolder)
       if (!build || !locale) return record.say('samples: not sent, the build or the language of the game is not known')

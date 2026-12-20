@@ -127,10 +127,63 @@ end
 -- between two positions is not missed: the app takes no picture of the minimap for the
 -- participation programme then, and drops those just taken. Only inside a dungeon, a raid or a battleground, the
 -- only places the app reads the minimap: one call a frame there, none elsewhere.
--- ponytail: the mouse only, as the user chose; a tooltip opened elsewhere that lies over the minimap is in the picture.
+-- Since M15-F32 also a window over the middle of the minimap (Over) and a loading screen (Loading): neither is a minimap.
 local COVERED_FOR = 3
 local coveredAt, watching
 local function Covered() return Minimap and Try(Minimap.IsMouseOver, Minimap) == true end
+
+-- Strata from the lowest: a frame in a higher one than the minimap's is drawn over it.
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local INNER = 0.35 -- of the minimap's width, each way from its middle: the square inside its circle. A window that only grazes the rim is let be
+local SCAN_EVERY = 0.25 -- seconds between two looks through the frames of the interface
+local scannedAt = 0
+
+-- Whether a window lies over the middle of the minimap: the bags, a tooltip, the quest log, the world map, of the game or of
+-- another addon (Baganator's bags). Any frame of the interface drawn above the minimap that shows something there; not one
+-- that holds the minimap, nor one as large as the screen (a frame of an addon that only holds others), nor the strip.
+-- ponytail: only the frames right under UIParent; a window inside another addon's frame of the whole screen is not seen.
+local function Over()
+  if not Minimap then return false end
+  if WorldMapFrame and Try(WorldMapFrame.IsVisible, WorldMapFrame) == true then return true end
+  local cx, cy = Try(Minimap.GetCenter, Minimap)
+  local w, s = Num(Try(Minimap.GetWidth, Minimap)), Num(Try(Minimap.GetEffectiveScale, Minimap))
+  if not (UIParent and Num(cx) and Num(cy) and w and s) then return false end
+  cx, cy, w = cx * s, cy * s, w * s * INNER
+  local holds, f = {}, Minimap
+  while f and not holds[f] do holds[f], f = true, Try(f.GetParent, f) end
+  if TwinmapForeverStrip then holds[TwinmapForeverStrip] = true end
+  local own = STRATA[Try(Minimap.GetFrameStrata, Minimap)] or STRATA.LOW
+  local us = Num(Try(UIParent.GetEffectiveScale, UIParent)) or 1
+  local sw, sh = (Num(Try(UIParent.GetWidth, UIParent)) or 0) * us, (Num(Try(UIParent.GetHeight, UIParent)) or 0) * us
+  for _, c in ipairs({ Try(UIParent.GetChildren, UIParent) }) do
+    if not holds[c] and Try(c.IsVisible, c) == true and (STRATA[Try(c.GetFrameStrata, c)] or 0) > own
+      and (Num(Try(c.GetEffectiveAlpha, c)) or 0) > 0.05 and (Num(Try(c.GetNumRegions, c)) or 0) > 0 then
+      local l, b, fw, fh = Try(c.GetRect, c)
+      local fs = Num(Try(c.GetEffectiveScale, c))
+      if Num(l) and Num(b) and Num(fw) and Num(fh) and fs then
+        l, b, fw, fh = l * fs, b * fs, fw * fs, fh * fs
+        local screen = sw > 0 and fw >= sw * 0.9 and fh >= sh * 0.9
+        if not screen and l < cx + w and l + fw > cx - w and b < cy + w and b + fh > cy - w then return true end
+      end
+    end
+  end
+  return false
+end
+
+-- A loading screen: the strip is not on it, and the app goes on cutting the minimap's square from it with the position of
+-- before. When it ends, the position tells for a few seconds how long it lasted (load), out of a dungeon too, and the minimap
+-- is said covered while the new place is drawn: the app drops the pictures of that time (samples.ts). From the start of the
+-- leaving (PLAYER_LEAVING_WORLD, LOADING_SCREEN_ENABLED) to the last end said (PLAYER_ENTERING_WORLD, LOADING_SCREEN_DISABLED).
+local loading, loadingSince, loadedAt, loadedFor = false, nil, nil, 0
+local function Loading(event)
+  local now = GetTime()
+  if event == "PLAYER_LEAVING_WORLD" or event == "LOADING_SCREEN_ENABLED" then
+    if not loading then loading, loadingSince = true, now end
+  else
+    loading, loadedAt, loadedFor = false, now, loadingSince and now - loadingSince or 0
+  end
+end
+local function Loaded() return loadedAt and GetTime() - loadedAt < COVERED_FOR end
 
 local function BuildPos()
   local out = { zone = Str(Try(GetZoneText)), sub = Str(Try(GetSubZoneText)) }
@@ -182,7 +235,7 @@ local function BuildPos()
         -- How many yards it shows from its middle to its edge: it changes with the zoom, and between under a roof and the open.
         local radius = C_Minimap and Num(Try(C_Minimap.GetViewRadius))
         if radius and radius > 0 then inst.mini.r = Round(radius, 0.1) end
-        if coveredAt and GetTime() - coveredAt < COVERED_FOR then inst.mini.hid = true end
+        if coveredAt and GetTime() - coveredAt < COVERED_FOR or Loaded() then inst.mini.hid = true end
       end
     end
     -- The place found from the distances to the flight masters (Distance.lua): yards of the instance,
@@ -196,6 +249,8 @@ local function BuildPos()
   end
   -- In a fight only this section goes out: the app says so, instead of showing the rest as fresh.
   if Try(InCombatLockdown) then out.combat = true end
+  local load = loading and GetTime() - loadingSince or Loaded() and loadedFor
+  if load and load > 0 then out.load = Round(load, 0.1) end
   return out
 end
 
@@ -570,12 +625,17 @@ end
 local driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 driver:RegisterEvent("DISPLAY_SIZE_CHANGED")
+driver:RegisterEvent("PLAYER_LEAVING_WORLD")
+-- Not in every client: one the game does not know is an error.
+Try(driver.RegisterEvent, driver, "LOADING_SCREEN_ENABLED")
+Try(driver.RegisterEvent, driver, "LOADING_SCREEN_DISABLED")
 driver:SetScript("OnEvent", function(_, event)
+  if event ~= "DISPLAY_SIZE_CHANGED" then Loading(event) end
   if event == "PLAYER_ENTERING_WORLD" then
     startAt = startAt or GetTime() + START_DELAY
     return
   end
-  Recut()
+  if event == "DISPLAY_SIZE_CHANGED" then Recut() end
 end)
 driver:SetScript("OnUpdate", function(_, elapsed)
   if ns.db.position ~= cutFor then -- the player moved the strip to another edge, which has another length
@@ -591,7 +651,14 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     end
     return
   end
-  if watching and Covered() then coveredAt = GetTime() end
+  if watching then
+    local now = GetTime()
+    if Covered() then coveredAt = now
+    elseif now - scannedAt >= SCAN_EVERY then
+      scannedAt = now
+      if Over() then coveredAt = now end
+    end
+  end
   if paused then -- back on: nothing went out meanwhile, so everything is sent again
     paused = false
     for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end

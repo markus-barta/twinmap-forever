@@ -113,6 +113,7 @@ function png(width: number, height = width, length = 1000): Uint8Array {
 const SAID = { run: '0123456789abcdef', n: '7', map: '36', zoom: '0', app: '0.13.0', build: '1.60.1.70938', locale: 'enUS' }
 const sample = (said: Record<string, string> = SAID, body: Uint8Array | string = png(238)): Request => new Request(`https://api.twinmap.app/sample?${new URLSearchParams(said)}`, { method: 'POST', body })
 const today = new Date().toISOString().slice(0, 10)
+const FAR_SAID = { x: '104.4', y: '22.8', z: '-31.6', r: '0.1' }
 const count = (samples: ReturnType<typeof bucket>): unknown => JSON.parse(String(samples.kept.get(`count/${today}`)!.value))
 
 test('a sample is kept under its day and its run, with what it says', async () => {
@@ -143,12 +144,43 @@ test('what is not a sample is refused, and nothing is kept', async () => {
     [sample({ ...SAID, x: '104.4', y: '22.8', z: '-31.6' }), 400], // the place from the flight masters: all four or none
     [sample({ ...SAID, x: '104.4', y: '22.8', z: '-31.6', r: '-1' }), 400],
     [sample({ ...SAID, x: 'far', y: '22.8', z: '-31.6', r: '0.1' }), 400],
+    [sample({ ...SAID, a: '0.3', src: '0' }), 400], // the age and the locator only with the place
+    [sample({ ...SAID, ...FAR_SAID, a: '0.3' }), 400], // both or neither
+    [sample({ ...SAID, ...FAR_SAID, a: '0.3', src: '3' }), 400],
+    [sample({ ...SAID, why: '3' }), 400],
+    [sample({ ...SAID, t: '-1' }), 400],
+    [sample({ ...SAID, w: 'wide' }), 400],
     [new Request(`https://api.twinmap.app/sample?${new URLSearchParams(SAID)}&map=1`, { method: 'POST', body: png(238) }), 400],
   ] as const) {
     const samples = bucket()
     assert.equal((await send(request, env(true, samples))).response.status, status, request.url)
     assert.equal(samples.kept.size, 0)
   }
+})
+
+test('a sample of an app since M15-F32 says when, how the app was looking, and which locator found the true place how long ago', async () => {
+  const samples = bucket()
+  const said = { ...SAID, ...FAR_SAID, a: '0.4', src: '1', t: '312.5', lost: '4.5', why: '1', pic: '2', w: '160' }
+  assert.equal((await send(sample(said), env(true, samples))).response.status, 201)
+  assert.deepEqual((samples.kept.get(`${today}/0123456789abcdef/07.png`)!.options as { customMetadata: unknown }).customMetadata, said)
+  // Each of how the app was looking may be missing.
+  assert.equal((await send(sample({ ...SAID, n: '8', t: '0' }), env(true, samples))).response.status, 201)
+})
+
+test('the samples with the true place fresh have a count of their own, and the others theirs as before', async () => {
+  const samples = bucket(), e = { ...env(true, samples, '1'), DAILY: '100', MAP_PLACED: '2' }
+  const fresh = { ...SAID, ...FAR_SAID, a: '0.4', src: '0' }
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1, placed: 2 } })
+  for (const [said, status] of [
+    [{ ...fresh, n: '0' }, 201], // placed
+    [{ ...fresh, n: '1', a: '1.6' }, 201], // too old: failed
+    [{ ...fresh, n: '2', r: '1.5' }, 503], // too far off for ours: failed, and none left
+    [{ ...fresh, n: '3', r: '1.5', src: '1' }, 201], // MapUtils' may be 2 off: placed
+    [{ ...fresh, n: '4' }, 503], // no placed left, and failed is full
+    [{ ...fresh, n: '5', u: '1', v: '2', score: '0.9' }, 201], // falls into found
+  ] as const) assert.equal((await send(sample(said), e)).response.status, status, said.n)
+  assert.deepEqual((count(samples) as { maps: unknown }).maps, { '36': [1, 1, 2] })
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 0, failed: 0, placed: 0 } })
 })
 
 test('past the day\'s count, and in a burst from one address, a sample is refused', async () => {
