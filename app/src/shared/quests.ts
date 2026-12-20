@@ -23,6 +23,8 @@ export interface QuestieShown {
   active: ActiveQuest[]
   /** The header of each quest in the game's own log (a zone, a class, a profession, in the game's language), where the addon told it. */
   heads?: Record<number, string>
+  /** The quests still to do, from the game's log: only where the objectives are off in Questie, which then holds no icon of them. */
+  log?: GameQuest[]
 }
 /** A quest in the log. */
 interface ActiveQuest {
@@ -262,8 +264,8 @@ export function shownFrom(section: unknown): QuestieShown {
     const targets = Array.isArray(quest.targets) ? quest.targets.filter((t): t is string => typeof t === 'string') : []
     return [{ id: quest.id as number, done: quest.done === true, targets }]
   })
-  const heads = headsFrom(told.heads)
-  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }) }
+  const heads = headsFrom(told.heads), log = Array.isArray(told.log) ? logFrom(told) : null
+  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }), ...(log && { log }) }
 }
 
 /** The headers of the game's log, as the addon sends them: each followed by the numbers of its quests. */

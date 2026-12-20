@@ -1,7 +1,9 @@
 -- What Questie is showing right now, read from its own tables: the icons it holds for the world
 -- map, each with its quest and its place, an objective with what it asks for. Its filters (level range, hidden quests, what the
 -- character can take), its limits and its switches stay its own: an icon it does not show is not
--- sent. Only numbers go out: the app has the names, from the QuestieDB of the same player.
+-- sent. But for the objectives: a player who chose the game's own in Questie ("Blizzard Objectives") has none of its
+-- icons, and the log goes out beside, for the app to place them. Only numbers go out: the app has the names, from the
+-- QuestieDB of the same player.
 -- Without Questie nothing is sent from here: the game's own log is (Quests.lua).
 local _, ns = ...
 
@@ -57,6 +59,27 @@ local function Icons(map)
   return out
 end
 
+-- The quests still to do, for a Questie whose objectives are off, as the game's log has them (Quests.lua). What the player
+-- hid one by one in Questie stays hidden: a quest, an objective, the quests not tracked. nil with the objectives on.
+local function Log(modules)
+  local db = Questie and Questie.db
+  if not (db and db.profile and db.profile.enableObjectives == false and ns.QuestRow) then return nil end
+  local char, notes, log = db.char or {}, modules.QuestieQuest, {}
+  for id, acceptance in pairs(Try(modules.ActiveQuests.GetAll) or {}) do
+    local quest = type(acceptance) == "table" and acceptance.quest
+    if Num(id) and quest and not quest.HideIcons and not (char.hidden and char.hidden[id])
+      and not (notes and Try(notes.ShouldShowQuestNotes, notes, id) == false) then
+      local row = ns.QuestRow(id, function(i)
+        local objective = quest.Objectives and quest.Objectives[i]
+        return objective and objective.HideIcons
+      end)
+      if not row.done then log[#log + 1] = row end
+    end
+  end
+  table.sort(log, function(a, b) return a.id < b.id end)
+  return log
+end
+
 local function BuildQuestie()
   local modules = QuestieLoader and QuestieLoader._modules
   if not (modules and modules.QuestieMap and modules.ActiveQuests) then return end
@@ -87,6 +110,7 @@ local function BuildQuestie()
   table.sort(out.active, function(a, b) return a.id < b.id end)
   -- The headers of the game's own log: the app groups the quests as the game does (Quests.lua).
   out.heads = ns.LogHeads and ns.LogHeads()
+  out.log = Log(modules)
   return out
 end
 

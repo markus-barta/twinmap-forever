@@ -37,10 +37,10 @@ An interactive map of World of Warcraft: Forever for your second screen.</p>
 ## Install in three steps
 
 1. **The addon.** Install [Twinmap Forever from CurseForge](https://www.curseforge.com/wow/addons/twinmap-forever) and restart the game.
-2. **The app.** [Download Twinmap for Windows](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-Setup.exe) and open the file. It asks for no administrator rights and starts by itself. On a Mac or on Linux, download [Twinmap for Mac](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-mac-arm64.zip) or [Twinmap for Linux](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-linux-x86_64.AppImage): see below.
+2. **The app.** [Download Twinmap for Windows](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-Setup.exe) and open the file. Keep the folder it proposes or choose another, on any disk: the map goes on the same one. It asks for no administrator rights. On a Mac or on Linux, download [Twinmap for Mac](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-mac-arm64.zip) or [Twinmap for Linux](https://github.com/catubba/twinmap-forever/releases/latest/download/Twinmap-linux-x86_64.AppImage): see below.
 3. **Play.** The app finds your game and builds the map from your own game files, once, in a minute or two. Log in: your arrow appears on its own.
 
-From then on the app updates itself, and the addon is updated from CurseForge.
+From then on the app updates itself, and the addon is updated from CurseForge. To move Twinmap on Windows, run the installer again and choose the new folder.
 
 <details>
 <summary><b>Windows says "Windows protected your PC"</b></summary>
@@ -86,7 +86,7 @@ The AppImage updates itself in place, so your shortcuts to it keep working. Not 
 
 ## Uninstall
 
-**Windows.** Open **Settings > Apps > Installed apps**, find **Twinmap** and choose **Uninstall**. The map Twinmap built from your game goes with it. Your settings and the characters it saved stay in `%APPDATA%\Twinmap`, for when you install it again: delete that folder to remove everything.
+**Windows.** Open **Settings > Apps > Installed apps**, find **Twinmap** and choose **Uninstall**. The map Twinmap built from your game goes with it. Your settings and the characters it saved stay in `%APPDATA%\Twinmap`, for when you install it again, and the last update it downloaded in `%LOCALAPPDATA%\twinmap-updater`: delete both folders to remove everything.
 
 **Mac.** Quit Twinmap and drag it from Applications to the Trash. Its settings, characters and map are in `~/Library/Application Support/Twinmap`.
 

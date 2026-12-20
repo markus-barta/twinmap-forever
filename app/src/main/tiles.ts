@@ -15,7 +15,7 @@
 // A picture the game stores some other way is kept as PNG tiles at zoom 7 and 6 instead.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { writeAtomic } from './atomic'
-import { dirname, join as joinPath } from 'node:path'
+import { dirname, join as joinPath, win32 } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlp, decodeDxt, dxt1Of } from '../shared/blp'
 import { BLOCK_PIXELS, BLOCKS, minimapTiles } from '../shared/world'
@@ -35,6 +35,18 @@ interface ConvertResult {
   tiles: number
   /** Pictures the world lists that could not be read. */
   missing: number
+}
+
+/**
+ * Where the map is kept. local: the local application data of Windows. exe: the app's own file, when it was put
+ * there by the installer. In the folder every Twinmap had before the player could choose one, the map stays where it
+ * was; anywhere else it goes beside the app, on the disk the player picked, and not inside: an update empties the
+ * folder of the app. The installer moves and removes the map by the same rule (MapOf in build/installer.nsh).
+ */
+export function mapFolder(local: string, exe: string | null): string {
+  const folder = exe && win32.dirname(exe)
+  if (!folder || folder.toLowerCase() === win32.join(local, 'Programs', 'Twinmap').toLowerCase()) return joinPath(local, 'Twinmap')
+  return `${folder}-map`
 }
 
 /** The folder for the tiles of one build: a new build of the game gets a new folder. */

@@ -495,6 +495,13 @@ export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
   return { icons, active }
 }
 
+/** What Questie shows; where its objectives are off, with those of the log the addon sends beside, placed as without Questie. */
+export function withLog(db: Questie, shown: QuestieShown): QuestieShown {
+  if (!shown.log) return shown
+  const told = new Set(shown.log.map((q) => q.id))
+  return { ...shown, icons: { ...shown.icons, objective: [...shown.icons.objective.filter((i) => !told.has(i.quest)), ...shownFromLog(db, shown.log).icons.objective] } }
+}
+
 /**
  * What Questie shows, with an objective icon on each place of QUEST_STEPS (M15-F30) of a quest of the log Questie shows
  * no objective icon for: where the players of the participation programme do what QuestieDB has with no place. One the

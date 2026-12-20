@@ -74,7 +74,10 @@
       ]
     },
     "nsis": {
-      "artifactName": "Twinmap-Setup-${version}.${ext}"
+      "artifactName": "Twinmap-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": ["en_US", "fr_FR", "de_DE", "es_ES", "ru_RU", "ko_KR", "zh_CN"]
     },
     "appImage": {
       "artifactName": "Twinmap-linux-x86_64.${ext}"

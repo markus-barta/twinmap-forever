@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
@@ -44,7 +44,7 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
-import { MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
+import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { updateFirst, updatesItself } from './update'
@@ -92,7 +92,9 @@ function findGameFolder(picked: string | undefined): string | null {
 }
 
 // Makes the map tiles from the game's files, once per build of the game, and keeps the latest word on it.
-// The folder: TWINMAP_DATA when set (for trials), or Twinmap under the local application data.
+// The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
+// leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
+const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
 type Picture = 'items' | 'pictures' | 'ground' | 'dungeon'
 function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
@@ -104,7 +106,7 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     for (const go of waiting) go()
     waiting = []
   }
-  const base = process.env.TWINMAP_DATA ?? join(process.env.LOCALAPPDATA ?? app.getPath('userData'), 'Twinmap')
+  const base = process.env.TWINMAP_DATA ?? mapFolder(process.env.LOCALAPPDATA ?? app.getPath('userData'), INSTALLED ? process.execPath : null)
   const worker = startTilesWorker({ workerData: { gameFolder, base, nav: navFolder(), openmap: join(dirname(navFolder()), 'openmap') } })
   // The picture of an item, or of a spell by its file, the folder does not have yet is made by the worker, which has the game's archive (item-icons.ts).
   const items = new Map<string, ((made: boolean) => void)[]>()
@@ -511,7 +513,7 @@ function createWindow(): void {
       const build = gameFolder && installedBuild(gameFolder)?.version, locale = gameFolder && gameLocale(gameFolder)
       return build && locale ? { app: app.getVersion(), build, locale } : null
     },
-    (): [string, string][] => [...(gameFolder ? [[gameFolder, '<game>'] as [string, string]] : []), [app.getPath('userData'), '<data>'], [app.getAppPath(), '<app>'], [app.getPath('temp'), '<temp>'], [app.getPath('home'), '<home>']],
+    (): [string, string][] => [...(gameFolder ? [[gameFolder, '<game>'] as [string, string]] : []), [app.getPath('userData'), '<data>'], [app.getAppPath(), '<app>'], [dirname(process.execPath), '<app>'], [app.getPath('temp'), '<temp>'], [app.getPath('home'), '<home>']],
     () => [userInfo().username, hostname(), ...Object.keys(sheets).flatMap((key) => key.split(' '))],
     record.say,
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),

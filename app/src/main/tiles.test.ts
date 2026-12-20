@@ -6,7 +6,7 @@ import { expect, test } from 'vitest'
 import { decodeBlp } from '../shared/blp'
 import { tileOfBlock } from '../shared/pixels'
 import { minimapTiles } from '../shared/world'
-import { blockFile, convertWorld, dropOtherBuilds, keep, servedFile, tileFile, tilesFolder } from './tiles'
+import { blockFile, convertWorld, dropOtherBuilds, keep, mapFolder, servedFile, tileFile, tilesFolder } from './tiles'
 
 type Color = [number, number, number]
 
@@ -222,4 +222,11 @@ test('a piece another writer put there meanwhile, and holds open, does not stop 
   // Not there, and not written: that still stops it.
   expect(() => keep(join(folder, 'x', 'y.png'), () => { throw new Error('no picture') })).toThrow('no picture')
   rmSync(folder, { recursive: true, force: true })
+})
+
+test('the map stays where it was for an app in the usual folder, and goes beside an app put elsewhere', () => {
+  const local = 'C:\\Users\\me\\AppData\\Local', usual = join(local, 'Twinmap')
+  expect(mapFolder(local, null)).toBe(usual)
+  expect(mapFolder(local, `${local}\\Programs\\twinmap\\Twinmap.exe`)).toBe(usual)
+  expect(mapFolder(local, 'D:\\Games\\Twinmap\\Twinmap.exe')).toBe('D:\\Games\\Twinmap-map')
 })

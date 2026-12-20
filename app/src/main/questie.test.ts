@@ -9,7 +9,7 @@ import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-f
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withSteps } from './questie'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -451,6 +451,10 @@ test('without Questie the pins of the log are made here: where to hand in what i
   expect(pins.find((p) => p.type === 'objective' && p.x === 50)).toMatchObject({ area: 12, kind: 'object', name: 'Mill Notice Board', quests: ['Three Things'] })
   expect(pins.some((p) => p.type === 'objective' && p.name === 'Road Warden'), 'the creature is done').toBe(false)
   expect(questLog(db, shown)).toEqual([{ name: 'A Parcel for the Miller', done: true }, { name: 'Scout the Ford', done: false }, { name: 'Three Things', done: false }])
+  // The objectives off in Questie: the addon sends the log beside its icons, and they are placed as without it. Its other icons stay.
+  const off = shownFrom({ icons: { a: [7, 12, 100, 200], t: [], o: [20, 12, 300, 400] }, active: [{ id: 20, done: false, targets: ['o_900', 'm_102'] }], log: [{ id: 20, done: false, o: [1, 1, 2, 0, 3, 0] }] })
+  expect(withLog(db, off).icons).toEqual({ available: [{ quest: 7, area: 12, x: 1, y: 2 }], turnin: [], objective: shown.icons.objective.filter((i) => i.quest === 20) })
+  expect(withLog(db, shownFrom({ icons: { o: [20, 12, 300, 400] }, active: [] })).icons.objective, 'on in Questie: its own icons').toEqual([{ quest: 20, area: 12, x: 3, y: 4 }])
   // A game that tells no objectives: everything the quest asks for is shown. No section at all: Questie is running.
   expect(shownFromLog(db, logFrom({ log: [{ id: 20, done: false, o: [] }] })!).active[0]!.targets).toEqual(['m_103', 'o_900', 'm_102'])
   expect(logFrom(undefined)).toBeNull()

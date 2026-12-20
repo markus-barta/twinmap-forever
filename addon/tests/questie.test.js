@@ -103,6 +103,30 @@ test('with no icon on the map the lists go out empty', () => {
   assert.deepEqual(section(addon, 'questie').icons, { a: [], t: [], o: [] });
 });
 
+test('with the objectives off in Questie the log goes out beside, without what the player hid', () => {
+  const addon = enterWorld(QUESTIE + ICONS + `
+    Questie = { db = { profile = { enableObjectives = true }, char = { hidden = {} } } }
+    C_QuestLog.GetQuestObjectives = function(id)
+      if id == 102 then return { { type = "monster", finished = false }, { type = "item", finished = false }, { type = "object", finished = true } } end
+      return { { type = "event", finished = false } }
+    end
+  `);
+  addon.run(12);
+  assert.equal(section(addon, 'questie').log, undefined, 'objectives on: its icons are enough');
+  addon.lua('Questie.db.profile.enableObjectives = false');
+  addon.run(15);
+  // 12 is ready to hand in: not here.
+  assert.deepEqual(section(addon, 'questie').log, [{ id: 102, done: false, o: [1, 0, 3, 0, 2, 1] }, { id: 300, done: false, o: [0, 0] }]);
+  // One objective hidden in Questie's tracker, and a whole quest.
+  addon.lua('ACTIVE[102].quest.Objectives[1].HideIcons = true; Questie.db.char.hidden[300] = true');
+  addon.run(15);
+  assert.deepEqual(section(addon, 'questie').log, [{ id: 102, done: false, o: [1, 1, 3, 0, 2, 1] }]);
+  // Only the tracked quests wanted, and this one is not.
+  addon.lua('QuestieLoader._modules.QuestieQuest = { ShouldShowQuestNotes = function(_, id) return id ~= 102 end }');
+  addon.run(15);
+  assert.equal(section(addon, 'questie').log?.length ?? 0, 0);
+});
+
 test('without Questie nothing is sent about quests', () => {
   const addon = enterWorld();
   addon.run(12);

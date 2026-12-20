@@ -44,6 +44,19 @@ function ns.LogHeads()
   return #out > 0 and out or nil
 end
 
+-- A quest of the log as the app reads it. Two numbers an objective: its kind, and 1 when it is done (or, where hidden
+-- is given, when hidden(i) says the player wants no pin of it).
+function ns.QuestRow(id, hidden)
+  local objectives = {}
+  for i, objective in ipairs(Try(C_QuestLog and C_QuestLog.GetQuestObjectives, id) or {}) do
+    if type(objective) == "table" then
+      objectives[#objectives + 1] = KINDS[objective.type] or 0
+      objectives[#objectives + 1] = (objective.finished or hidden and hidden(i)) and 1 or 0
+    end
+  end
+  return { id = id, done = Try(C_QuestLog and C_QuestLog.IsComplete, id) and true or false, o = objectives }
+end
+
 local function BuildQuests()
   local modules = QuestieLoader and QuestieLoader._modules
   if modules and modules.QuestieMap and modules.ActiveQuests then return end
@@ -54,17 +67,7 @@ local function BuildQuests()
   local log = {}
   for i = 1, rows do
     local id = RowAt(i)
-    if id then
-      -- Two numbers an objective: its kind, and 1 when it is done.
-      local objectives = {}
-      for _, objective in ipairs(Try(C_QuestLog and C_QuestLog.GetQuestObjectives, id) or {}) do
-        if type(objective) == "table" then
-          objectives[#objectives + 1] = KINDS[objective.type] or 0
-          objectives[#objectives + 1] = objective.finished and 1 or 0
-        end
-      end
-      log[#log + 1] = { id = id, done = Try(C_QuestLog and C_QuestLog.IsComplete, id) and true or false, o = objectives }
-    end
+    if id then log[#log + 1] = ns.QuestRow(id) end
   end
   table.sort(log, function(a, b) return a.id < b.id end)
   return { log = log, heads = ns.LogHeads() }
