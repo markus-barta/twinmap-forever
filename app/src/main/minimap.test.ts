@@ -241,6 +241,19 @@ test('out from under a roof the minimap shows the open ground, and more of it: t
   expect(inside.report()!.report.across).toBe(466.6)
 })
 
+test('lost under a roof and found again a few yards on in the open, at the first look', () => {
+  const [rooms, other] = twoLevels(), ground: Mosaic = { ...other!, open: true, level: undefined }
+  const inside = startInside(() => 'anywhere', () => [{ ...rooms!, level: undefined }, ground]), pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  expect(inside.look(pos, () => shown(rooms!, 1300, 2300), 3000)).not.toBeNull()
+  // Lost for some seconds through a door, then out in the open with dots over the minimap: too little alike for the look through the
+  // whole dungeon, which starts on the rooms anyway.
+  const noise = { size: 238, rgb: Uint8Array.from({ length: 238 * 238 * 3 }, (_, i) => (Math.floor(i / 3) * 37) % 256) }
+  inside.look(pos, () => noise, 4000)
+  const out = inside.look(pos, () => covered(shown(ground, 1330, 2300, 466.67), 0.15), 9000)
+  expect(out && Math.hypot(out.u - 1330, out.v - 2300)).toBeLessThanOrEqual(2.5)
+  expect(inside.report()!.report.place!.score).toBeLessThan(0.8)
+})
+
 test('with an addon that tells no width, both figures of the zoom are tried', () => {
   const [, other] = twoLevels(), ground: Mosaic = { ...other!, open: true, level: undefined }
   const inside = startInside(() => 'anywhere', () => [ground])

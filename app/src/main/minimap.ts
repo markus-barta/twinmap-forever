@@ -448,7 +448,20 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     let around: { u: number; v: number } | null = known, close = false
     if (!around && last) {
       const reach = Math.min(LOST_FAR, LOST_NEAR + (RUN * (now - last.at)) / 1000), across = widths.includes(last.across) ? last.across : widths[0]!
-      const there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
+      let there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
+      // Out of a building or into one, the place is on another picture, at the other width: all of them around the same place, before the
+      // whole dungeon (in the streets of Dalaran a look through the open ground takes most of a second, and comes last). Only near it, as a
+      // door is: farther, other pictures have more places like it (Dalaran, 210 yards off), and each takes longer.
+      if (!(there && there.score >= ALONE)) {
+        const was = last
+        floors.forEach((f, i) => {
+          for (const width of widths) {
+            if (i === was.picture && width === across) continue
+            const other = locate(f, box, mini.zoom, was, width, LOST_NEAR)
+            if (other && other.score > (there?.score ?? -1)) there = other
+          }
+        })
+      }
       if (there && there.score >= ALONE) (around = there), (close = true)
       else {
         // In a room the game draws alone the picture of the level is unlike the minimap: its own, around the same place (the stairs of a
