@@ -342,23 +342,26 @@ test('a place less like the minimap is not taken while another picture puts it e
   expect(Math.max(...inside.report()!.report.scores!.map((s) => s ?? 0))).toBeGreaterThan(0.65)
 })
 
-// A level with a long room in its middle ("0.1") and the rest of it another room ("0.2"), and the minimap as the game
-// draws it from the long room when it leaves the other out.
-function roomAlone(): { level: Mosaic; minimap: (u: number, v: number) => Box } {
+// A level with a long room in its middle ("0.1") and the rest of it another room ("0.2"), each room as it is laid by itself, and the
+// minimap as the game draws it from the long room when it leaves the other out.
+function roomAlone(): { level: Mosaic; rooms: Map<string, Mosaic>; minimap: (u: number, v: number) => Box } {
   const level: Mosaic = { ...twoLevels()[0]!, level: undefined, rooms: ['0.1', '0.2'] }
   const inRoom = (x: number, y: number): boolean => x >= 240 && x < 360 && y >= 285 && y < 315
   level.owner = Uint16Array.from({ length: level.width * level.height }, (_, i) => (level.grey[i]! ? (inRoom(i % level.width, Math.floor(i / level.width)) ? 1 : 2) : 0))
-  const alone = { ...level, grey: level.grey.map((g, i) => (level.owner![i] === 1 ? g : 0)) }
-  return { level, minimap: (u, v) => shown(alone, u, v) }
+  const only = (room: number): Mosaic => ({ ...level, owner: undefined, grey: level.grey.map((g, i) => (level.owner![i] === room ? g : 0)) })
+  // The long room on a picture 160 yards wider than it on each side, as mosaicOfPieces lays it.
+  const all = only(1), width = 120 + 320, height = 30 + 320, grey = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) grey[y * width + x] = all.grey[(y + 285 - 160) * level.width + x + 240 - 160]!
+  return { level, rooms: new Map([['0.1', { u0: level.u0 + 240 - 160, v0: level.v0 + 285 - 160, width, height, grey }], ['0.2', only(2)]]), minimap: (u, v) => shown(all, u, v) }
 }
 
 test('a room the game draws alone is found on a picture of its own, and followed there', () => {
-  const { level, minimap } = roomAlone(), pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  const { level, rooms, minimap } = roomAlone(), pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
   // With the level as it is, rooms and all: the minimap is too unlike it where the character is, at every look.
-  const without = startInside(() => 'anywhere', () => [level], {})
+  const without = startInside(() => 'anywhere', () => [level])
   for (let now = 3000; now <= 15000; now += 3000) expect(without.look(pos, () => minimap(1300, 2300), now)).toBeNull()
   // With the table saying the long room is drawn without the other: found, and like its own picture.
-  const inside = startInside(() => 'anywhere', () => [level], { 36: { '0.1': '0.2' } })
+  const inside = startInside(() => 'anywhere', () => [{ ...level, alone: roomsAlone(rooms, { '0.1': '0.2' }) }])
   let found = inside.look(pos, () => minimap(1300, 2300), 3000)
   for (let now = 6000; !found && now <= 15000; now += 3000) found = inside.look(pos, () => minimap(1300, 2300), now)
   expect(Math.hypot(found!.u - 1300, found!.v - 2300)).toBeLessThanOrEqual(1.5)
@@ -371,14 +374,22 @@ test('a room the game draws alone is found on a picture of its own, and followed
 })
 
 test('a place on the picture of a room drawn alone counts only inside that room', () => {
-  const { level, minimap } = roomAlone(), alone = roomsAlone(level, { '0.1': '0.2' })
+  const { level, rooms, minimap } = roomAlone(), alone = roomsAlone(rooms, { '0.1': '0.2' })
   expect(alone).toHaveLength(1)
-  expect(locateAlone(level, alone, minimap(1300, 2300), 0, 300)!.score).toBeGreaterThan(0.8)
+  expect(locateAlone(alone, minimap(1300, 2300), 0, 300)!.score).toBeGreaterThan(0.8)
   // The minimap of the level with every room, from a place in the other room: nothing of the long room's picture is it.
-  expect(locateAlone(level, alone, shown(level, 1150, 2150), 0, 300)).toBeNull()
+  expect(locateAlone(alone, shown(level, 1150, 2150), 0, 300)).toBeNull()
   // A room the picture does not have, or no table: no rooms drawn alone.
-  expect(roomsAlone(level, { '0.9': '0.2' })).toHaveLength(0)
-  expect(roomsAlone(level, undefined)).toHaveLength(0)
+  expect(roomsAlone(rooms, { '0.9': '0.2' })).toHaveLength(0)
+  expect(roomsAlone(rooms, undefined)).toHaveLength(0)
+  // As wide as in the open, those pictures are not looked through.
+  expect(locateAlone(alone, minimap(1300, 2300), 0, 466.67)).toBeNull()
+})
+
+test('with the room on top left out, the one under it shows on the picture', () => {
+  const flat = (grey: number): Mosaic => ({ u0: 0, v0: 0, width: 10, height: 10, grey: new Uint8Array(100).fill(grey) })
+  const rooms = new Map([['0.1', flat(50)], ['0.2', flat(90)], ['0.3', flat(200)]]), middle = (left: string): number => roomsAlone(rooms, { '0.1': left })[0]!.levels.mosaic.grey[55]!
+  expect([middle('0.9'), middle('0.3'), middle('0.2 0.3')]).toEqual([200, 90, 50])
 })
 
 test('the place from the flight masters is the arrow while it is fresh, at its height; the minimap goes on from there', () => {
@@ -393,7 +404,7 @@ test('the place from the flight masters is the arrow while it is fresh, at its h
   expect(inside.look(at(1300, 2300), () => noise, 3000)).toMatchObject({ u: 1300, v: 2300, z: 12.5 })
   // Missed by too much, or too old, or the player turned it off: the minimap's place, here none.
   for (const more of [{ r: 2 }, { a: 2 }]) expect(startInside(() => 'anywhere', () => [only]).look(at(1300, 2300, more), () => noise, 3000)).toBeNull()
-  expect(startInside(() => 'anywhere', () => [only], undefined, () => false).look(at(1300, 2300), () => noise, 3000)).toBeNull()
+  expect(startInside(() => 'anywhere', () => [only], () => false).look(at(1300, 2300), () => noise, 3000)).toBeNull()
   // The place of MapUtils (m) or of Dungeon Maps Navigation (n) is taken by how sure that addon says it is: up to 2 for MapUtils, 4 for
   // Dungeon Maps Navigation, against 1 for ours.
   for (const [more, taken] of [[{ m: true, r: 1.8 }, true], [{ m: true, r: 2.5 }, false], [{ n: true, r: 3.5 }, true], [{ n: true, r: 4.5 }, false], [{ r: 1.5 }, false]] as const)

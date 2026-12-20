@@ -27,6 +27,15 @@ export interface Mosaic {
   owner?: Uint16Array
   /** The rooms on the picture, as "building.room" (room-views.ts). */
   rooms?: string[]
+  /** On the picture with every room: the rooms from which the game draws only some of the others. */
+  alone?: Alone[]
+}
+
+/** A room from which the game leaves others out of the minimap (room-left.ts), on a picture of its own with only what it draws from there. */
+export interface Alone {
+  levels: Levels
+  /** A byte a pixel of that picture: not 0 where the room itself lies, under another or not. */
+  own: Float32Array | Uint8Array
 }
 
 /** In `Mosaic.owner`: a pixel two rooms cover, which tells nothing of either. */
@@ -144,7 +153,17 @@ interface Template {
   power: number
 }
 
+// What was made of a minimap, while it is the one being looked for: a dungeon has up to some eighty pictures it is looked for in.
+const made = new WeakMap<Box, { shown: number; templates: Map<string, Template> }>()
+const madeOf = (box: Box): { shown: number; templates: Map<string, Template> } => made.get(box) ?? (made.set(box, { shown: shownPart(box), templates: new Map() }), made.get(box)!)
+
 function templateOf(box: Box, across: number, step: number, thin: number): Template {
+  const { templates } = madeOf(box), key = `${across} ${step} ${thin}`
+  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin))
+  return templates.get(key)!
+}
+
+function newTemplate(box: Box, across: number, step: number, thin: number): Template {
   const size = Math.round(across / step), per = box.size / size
   // Every pixel of the round middle first: its grey, and whether the minimap shows anything there.
   const greys = new Float32Array(size * size), counts = new Uint8Array(size * size), lit = new Uint8Array(size * size)
@@ -247,7 +266,7 @@ export interface Found {
  */
 export function locate(levels: Levels, box: Box, zoom: number, near?: { u: number; v: number }, width?: number, reach = NEAR): Found | null {
   const across = width ?? INDOOR_YARDS[zoom]
-  if (!across || box.size < 32 || shownPart(box) < SHOWN) return null
+  if (!across || box.size < 32 || madeOf(box).shown < SHOWN) return null
   const { u0, v0 } = levels.mosaic
   let at: { x: number; y: number; score: number } | null = null, yards = 0
   for (const level of levels.at) {

@@ -70,7 +70,7 @@ export function startLink(
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
-  const inside = startInside(tilesFolder, undefined, undefined, far)
+  const inside = startInside(tilesFolder, undefined, far)
   let found: (Inside & { at: number }) | null = null
   // A place told again as it was keeps the moment it was first told.
   const held = (place: Inside | null, now: number): (Inside & { at: number }) | null =>

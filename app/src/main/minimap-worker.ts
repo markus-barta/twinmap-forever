@@ -13,5 +13,5 @@ try {
   // A dungeon whose pictures cannot be made is followed by none: the window says it has no rooms.
 }
 const moved = new Set<ArrayBuffer>()
-for (const f of floors) for (const pixels of [f.mosaic.grey, f.mosaic.owner, ...f.at.map((a) => a.grey)]) if (pixels) moved.add(pixels.buffer as ArrayBuffer)
+for (const f of [...floors, ...floors.flatMap((one) => one.mosaic.alone?.map((a) => a.levels) ?? [])]) for (const pixels of [f.mosaic.grey, f.mosaic.owner, ...(f.mosaic.alone?.map((a) => a.own) ?? []), ...f.at.map((a) => a.grey)]) if (pixels) moved.add(pixels.buffer as ArrayBuffer)
 parentPort?.postMessage(floors, [...moved])
