@@ -34,7 +34,7 @@ export const MAP_FILE = 1349477
 export const ROOM_PICTURES_FILE = 1323241
 export const ENCOUNTERS_FILE = 1347279
 export const INTERIORS_FILE = 'interiors.json'
-const FORMAT = 5 // 1 had no bosses, 2 no levels and no buildings, 3 no rooms, 4 no battlegrounds
+const FORMAT = 6 // 1 had no bosses, 2 no levels and no buildings, 3 no rooms, 4 no battlegrounds, 5 no pieces as the minimap has them
 
 // Which column is what, found by reading the real tables.
 const NAME = 1, KIND = 8, WORLD_FILE = 21
@@ -54,6 +54,9 @@ const PIECE_YARDS = 128 // what a piece of a large room covers
 const RENUMBERED: Record<number, (room: number) => number | undefined> = {
   21107: (room) => (room >= 39 ? room - 7 : room >= 32 ? undefined : room), // Stratholme: seven rooms gone
 }
+// The game itself does not number them anew: on the minimap each room of that building has the picture of its number, another room's from
+// the 32nd on, stretched to the size the room's own has. The way back: the number the table gives the picture that is the room's own.
+const OWN_NUMBER: Record<number, (room: number) => number> = { 21107: (room) => (room >= 32 ? room + 7 : room) }
 
 interface MapEntry { id: number; name: string; kind: 'world' | 'dungeon' | 'raid'; worldFile: number; bosses: string[] }
 interface RoomPicture { room: number; across: number; up: number; file: number }
@@ -154,10 +157,21 @@ export function buildingOf(file: Buffer): Building | null {
 }
 
 /**
- * Lays the pictures of a building's rooms on the map. sizeOf: the pixels of a picture, or null when
- * there is none. Gives the pieces and how many pictures could not be laid.
+ * The sides of a room's own picture, in pixels: the powers of two that hold its box, from 32, and 256 for each piece of a room of several.
+ * So it is for 1,155 of the 1,157 pictures of eleven dungeons.
  */
-export function layOut(p: Placed, b: Building, pictures: RoomPicture[], sizeOf: (file: number) => [number, number] | null): { pieces: Piece[]; dropped: number } {
+export function pictureSides(room: { min: number[]; max: number[] }): [number, number] {
+  const yards = [room.max[0]! - room.min[0]!, room.max[1]! - room.min[1]!], most = PIECE_YARDS * PIXELS_PER_YARD
+  const side = (n: number): number => (Math.max(...yards) > PIECE_YARDS ? most : Math.max(32, 2 ** Math.ceil(Math.log2(n * PIXELS_PER_YARD))))
+  return [side(yards[0]!), side(yards[1]!)]
+}
+
+/**
+ * Lays the pictures of a building's rooms on the map. sizeOf: the pixels of a picture, or null when
+ * there is none. Gives the pieces and how many pictures could not be laid. onMinimap: as the game lays them there, for a building it
+ * has the numbers of wrong (OWN_NUMBER); a piece is named after the room it lies on, not after its picture's.
+ */
+export function layOut(p: Placed, b: Building, pictures: RoomPicture[], sizeOf: (file: number) => [number, number] | null, onMinimap = false): { pieces: Piece[]; dropped: number } {
   // The building's x and y turned into the map: x of the world is north, y is west.
   const turn = ((p.turn - 180) * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn)
   let angle = ((p.turn - 90) * Math.PI) / 180
@@ -166,7 +180,7 @@ export function layOut(p: Placed, b: Building, pictures: RoomPicture[], sizeOf: 
   const pieces: Piece[] = []
   let dropped = 0
   for (const pic of pictures) {
-    const number = RENUMBERED[b.number] ? RENUMBERED[b.number]!(pic.room) : pic.room
+    const number = RENUMBERED[b.number] && !onMinimap ? RENUMBERED[b.number]!(pic.room) : pic.room
     const room = number === undefined ? undefined : b.rooms[number]
     const x = room ? room.min[0]! + pic.across * PIECE_YARDS : 0, y = room ? room.min[1]! + pic.up * PIECE_YARDS : 0
     // A piece that starts past its room's box is of some other room: the table is behind the building.
@@ -175,7 +189,7 @@ export function layOut(p: Placed, b: Building, pictures: RoomPicture[], sizeOf: 
       dropped++
       continue
     }
-    const width = size[0] / PIXELS_PER_YARD, height = size[1] / PIXELS_PER_YARD
+    const sides = onMinimap ? pictureSides(room) : size, width = sides[0] / PIXELS_PER_YARD, height = sides[1] / PIXELS_PER_YARD
     const mx = x + width / 2, my = y + height / 2 // the middle of the picture, in the building
     const north = (mx * cos - my * sin) * p.scale, west = (mx * sin + my * cos) * p.scale
     pieces.push({
@@ -188,8 +202,9 @@ export function layOut(p: Placed, b: Building, pictures: RoomPicture[], sizeOf: 
       bottom: round(room.min[2]! * p.scale + p.height, 1),
       top: round(room.max[2]! * p.scale + p.height, 1),
       building: 0,
-      room: pic.room,
+      room: onMinimap ? (OWN_NUMBER[b.number]?.(pic.room) ?? pic.room) : pic.room,
       level: 0,
+      ...(onMinimap ? { px: size } : {}),
     })
   }
   return { pieces, dropped }
@@ -324,7 +339,8 @@ export function convertInteriors(
       ground = `i${map.id}`
       convertWorld(wdt, get, join(folder, ground))
     }
-    const pieces: Piece[] = []
+    const pieces: Piece[] = [], onMinimap: Piece[] = []
+    let otherwise = false // a building the game lays another way on the minimap
     // The shapes of the rooms are looked at only where floors matter: inside a dungeon or a raid.
     wantSolid = map.kind !== 'world'
     solid = new Map()
@@ -333,10 +349,19 @@ export function convertInteriors(
       if (!b || !list) return
       const laid = layOut(p, b, list, stored)
       for (const piece of laid.pieces) pieces.push({ ...piece, building: n })
+      if (wantSolid && OWN_NUMBER[b.number]) otherwise = true
+      for (const piece of wantSolid && OWN_NUMBER[b.number] ? layOut(p, b, list, stored, true).pieces : laid.pieces) onMinimap.push({ ...piece, building: n })
       out.dropped += laid.dropped
     })
     if (wantSolid) levelsOf(pieces, (file) => solid.get(file) ?? null).forEach((level, k) => (pieces[k]!.level = level))
-    if (pieces.length || ground) out.maps.push({ id: map.id, name: map.name, kind: map.kind, ground, bosses: map.bosses, pieces: pieces.sort((a, b) => a.bottom - b.bottom) })
+    // On the minimap a room is on the level it is on.
+    if (otherwise) {
+      const levels = new Map<string, number>()
+      for (const p of pieces) levels.set(`${p.building}.${p.room}`, Math.max(p.level, levels.get(`${p.building}.${p.room}`) ?? 0))
+      for (const p of onMinimap) p.level = levels.get(`${p.building}.${p.room}`) ?? 0
+    }
+    const low = (a: Piece, b: Piece): number => a.bottom - b.bottom
+    if (pieces.length || ground) out.maps.push({ id: map.id, name: map.name, kind: map.kind, ground, bosses: map.bosses, pieces: pieces.sort(low), ...(otherwise ? { minimap: onMinimap.sort(low) } : {}) })
   })
   onProgress?.(maps.length, maps.length)
   // Under another name first: the list is either whole or not there.

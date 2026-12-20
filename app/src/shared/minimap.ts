@@ -104,6 +104,9 @@ const BAND = 9 // yards around what the minimap shows that still count: the wall
 // Of the round middle: less lit than this and the minimap shows nothing to look for, only the dots of the
 // party. The cove of the ship in Deadmines: at most 0.5%; a room, 8% and more.
 const SHOWN = 0.02
+// Of the pixels compared, the part that is surely of the map. A few white dots weigh more than a whole dark street: in Stratholme's, at the
+// true place, the minimaps are like the ground 0.77 as they are and 0.89 with the brightest 2% held down.
+const NOT_DOTS = 0.98
 
 const grey = (rgb: Uint8Array, i: number): number => rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114
 
@@ -199,6 +202,9 @@ function newTemplate(box: Box, across: number, step: number, thin: number): Temp
       sum += greys[y * size + x]!
     }
   }
+  // What is brighter than nearly all the rest is held down to it: the dots of a party, a clock, an icon, which no picture has.
+  const top = Float32Array.from(value).sort()[Math.floor(value.length * NOT_DOTS)]!
+  for (let i = 0; i < value.length; i++) if (value[i]! > top) (sum -= value[i]! - top), (value[i] = top)
   const mean = sum / value.length
   let power = 0
   for (let i = 0; i < value.length; i++) {

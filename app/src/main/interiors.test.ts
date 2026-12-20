@@ -7,7 +7,7 @@ import type { Row, Table } from '../shared/wdc5'
 import { EncryptedFileError } from './client-files'
 import type { Piece } from '../shared/inside'
 import { WORLDS } from '../shared/world'
-import { buildingOf, convertInteriors, finishedInteriors, INTERIORS_FILE, layOut, levelsOf, mapEntries, placedIn, roomPictures, solidBlocks, type Building, type Placed } from './interiors'
+import { buildingOf, convertInteriors, finishedInteriors, INTERIORS_FILE, layOut, levelsOf, mapEntries, pictureSides, placedIn, roomPictures, solidBlocks, type Building, type Placed } from './interiors'
 
 const MIDDLE = (32 * 1600) / 3
 
@@ -112,6 +112,34 @@ test('the pictures of the one building the table is behind on land on its rooms 
   expect(pieces.map((p) => [p.file, 17100 - p.v - 16])).toEqual([[31, 3100], [40, 3300]])
 })
 
+test('on the minimap that building has the pictures on the rooms of their number, whole, at the size of the right ones', () => {
+  expect([[30, 10], [33, 64.5], [5, 3], [130, 40]].map(([x, y]) => pictureSides({ min: [0, 0, 0], max: [x!, y!, 9] }))).toEqual([[64, 32], [128, 256], [32, 32], [256, 256]])
+  const rooms = Array.from({ length: 76 }, (_, i) => ({ min: [i * 100, 0, 0], max: [i * 100 + 60, 20, 10] }))
+  const { pieces } = layOut(at(180), { number: 21107, rooms }, [31, 35, 40].map((room) => ({ room, across: 0, up: 0, file: room })), size, true)
+  // Pictures of 64 by 32 pixels over rooms that would have 128 by 64. Each is named after the room it lies on: 35 is the 42nd of the table.
+  expect(pieces.map((p) => [p.file, p.room, 17100 - p.v - 32, p.width, p.height, p.px])).toEqual([[31, 31, 3100, 64, 32, [64, 32]], [35, 42, 3500, 64, 32, [64, 32]], [40, 47, 4000, 64, 32, [64, 32]]])
+})
+
+test('only a dungeon with that building has its pieces as the minimap has them, each on the level its room is on', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-interiors-'))
+  try {
+    // Room 33 (the 40th of the table) lies over room 0. The picture of the 33rd of the table is a room's no longer there.
+    const boxes = Array.from({ length: 41 }, (_, i) => (i === 33 ? [0, 0, 20, 32, 16, 30] : i ? [i * 100, 0, 0, i * 100 + 30, 10, 10] : [0, 0, 0, 32, 16, 10]))
+    const full = picture(64, 32)
+    for (let i = 148 + 1024; i < full.length; i += 8) full.set([255, 255, 0, 0, 0, 0, 0, 0], i)
+    const game: Record<number, Buffer> = { 200: worldFile({}, standing(900, 1, 0, 0, 0, 0)), 201: worldFile({}, standing(901, 1, 0, 0, 0, 0)), 900: buildingFile(21107, boxes), 901: buildingFile(500, boxes), 70: full, 73: full, 80: full }
+    const list = [{ room: 0, across: 0, up: 0, file: 70 }, { room: 33, across: 0, up: 0, file: 73 }, { room: 40, across: 0, up: 0, file: 80 }]
+    const maps = [329, 36].map((id, i) => ({ id, name: '', kind: 'dungeon' as const, worldFile: 200 + i, bosses: [] }))
+    const [stratholme, other] = convertInteriors(maps, new Map([[21107, list], [500, list]]), (id) => game[id] ?? null, folder).maps
+    expect(stratholme!.pieces.map((p) => [p.file, p.room, p.level])).toEqual([[70, 0, 0], [80, 40, 1]])
+    expect(stratholme!.minimap!.map((p) => [p.file, p.room, p.level]).sort()).toEqual([[70, 0, 0], [73, 40, 1], [80, 47, 0]])
+    expect(existsSync(join(folder, 'rooms', '73.dxt'))).toBe(true)
+    expect(other!.minimap).toBeUndefined()
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('the buildings of a map come from its blocks, each once, and a map of one building has it in the middle', () => {
   const objects = chunk('MODF', Buffer.concat([standing(900, 1, 17000, 30, 17100, 269), standing(901, 2, 5, 0, 6, 0, false)]))
   const world = worldFile({ 10: { objects: 60 }, 11: { objects: 61 } })
@@ -208,7 +236,7 @@ test('a dungeon is converted once: its pictures as the game has them, its ground
     reads = 0
     expect(finishedInteriors(folder)).toEqual(made)
     expect(reads).toBe(0)
-    expect(JSON.parse(readFileSync(join(folder, INTERIORS_FILE), 'utf8')).format).toBe(5)
+    expect(JSON.parse(readFileSync(join(folder, INTERIORS_FILE), 'utf8')).format).toBe(6)
     // A list made before Zephras Isle was drawn is made again.
     writeFileSync(join(folder, INTERIORS_FILE), JSON.stringify({ ...made, maps: made.maps.filter((m) => m.id !== 2991) }))
     expect(finishedInteriors(folder)).toBeNull()

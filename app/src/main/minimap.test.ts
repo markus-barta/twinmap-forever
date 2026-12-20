@@ -2,11 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { levelsOf, locate, noMinimap, viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
 import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, mosaicsOf, roomsAlone, startInside } from './minimap'
+
+// The times here are told to look(), which adds how long it really took: on a slow computer a look would end after the next one is due.
+beforeEach(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
+afterEach(() => void vi.restoreAllMocks())
 
 test('outside dungeons and raids the screen is never read', () => {
   const inside = startInside(() => 'C:\nowhere')
@@ -35,6 +39,9 @@ test('the rooms of a dungeon are laid on one picture, each where its piece says'
   expect(at(505, 300)).toBe(0) // past its wall
   expect(at(500, 303)).toBe(0)
   expect(mosaicOfPieces([], () => dxt)).toBeNull()
+  // Stretched, as the game does in Stratholme: the same 16 x 8 pixels over 32 x 8 yards.
+  const wide = mosaicOfPieces([{ ...piece, width: 32, height: 8, px: [16, 8] }], () => dxt)!, over = (u: number, v: number): number => wide.grey[(v - wide.v0) * wide.width + (u - wide.u0)]!
+  expect([over(486, 298), over(514, 302), over(518, 300), over(500, 305)].map((g) => g > 250)).toEqual([true, true, false, false])
 })
 
 test('the shell around a dungeon is on none of its pictures, the same room of another dungeon is', () => {

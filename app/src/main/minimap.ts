@@ -42,7 +42,10 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
     if (!dxt) continue
     let w = Math.round(p.width * PIXELS_PER_YARD), h = Math.round(p.height * PIXELS_PER_YARD), across = PIXELS_PER_YARD, down = PIXELS_PER_YARD
     // A picture smaller than its piece (two rooms in some five thousand) covers it all the same: read at its own size, as the 2D map does.
-    if (dxt.length < Math.ceil(w / 4) * Math.ceil(h / 4) * 8) {
+    if (p.px) {
+      ;[w, h] = p.px
+      ;(across = w / p.width), (down = h / p.height)
+    } else if (dxt.length < Math.ceil(w / 4) * Math.ceil(h / 4) * 8) {
       w = Math.max(1, Math.round(Math.sqrt((dxt.length * 2 * p.width) / p.height)))
       h = Math.max(1, Math.round((dxt.length * 2) / w))
       ;(across = w / p.width), (down = h / p.height)
@@ -134,7 +137,7 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
     }
     return pictures.get(picture)!
   }
-  const out: Mosaic[] = [], pieces = map.pieces.filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
+  const out: Mosaic[] = [], pieces = (map.minimap ?? map.pieces).filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
   if (pieces.length) {
     const top = Math.max(0, ...pieces.map((p) => p.level))
     for (let level = 0; level <= top; level++) {

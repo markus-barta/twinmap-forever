@@ -23,15 +23,28 @@ export const TILES = inApp ? 'twinmap://tiles' : demo ? new URL('tiles', documen
 // No buttons of a window over the top row in a browser: the page may use its whole width.
 if (!inApp) document.documentElement.classList.add('web')
 
+/** Starts hearing the app, in a browser on the home network: called once the page is mounted. What the app tells a page as it
+ *  connects (the setup, the map, the panels of other addons) is told once: to a page with no one listening yet it is lost. */
+export let hear = (): void => {}
+
 if (demo) await import('./demo')
 else if (!inApp) {
   // The code that let this browser in is kept by it now: off the address bar, and out of what gets shared or saved.
   if (location.search) history.replaceState(null, '', location.pathname + location.hash)
-  const events = new EventSource('/events')
+  let events: EventSource | null = null
+  const listeners: [channel: string, listener: (e: MessageEvent<string>) => void][] = []
+  const listen = (channel: string, listener: (e: MessageEvent<string>) => void): void => {
+    listeners.push([channel, listener])
+    events?.addEventListener(channel, listener)
+  }
+  hear = () => {
+    events = new EventSource('/events')
+    for (const [channel, listener] of listeners) events.addEventListener(channel, listener)
+  }
   const on =
     <T>(channel: string) =>
     (listener: (told: T) => void): void =>
-      events.addEventListener(channel, (e) => listener(JSON.parse((e as MessageEvent<string>).data) as T))
+      listen(channel, (e) => listener(JSON.parse(e.data) as T))
   // An app that does not answer (closed, or the phone left the house) gives what an empty answer would.
   const call =
     <T>(name: string, none: T) =>
@@ -54,8 +67,8 @@ else if (!inApp) {
   // ponytail: how far ahead this clock is, by the news that took least to come; a clock set anew while the page is open is not followed
   let ahead = Infinity
   const onLink = (listener: (snapshot: LinkSnapshot) => void): void =>
-    events.addEventListener('link', (e) => {
-      const { data, lastEventId } = e as MessageEvent<string>, snapshot = JSON.parse(data) as LinkSnapshot
+    listen('link', ({ data, lastEventId }) => {
+      const snapshot = JSON.parse(data) as LinkSnapshot
       ahead = Math.min(ahead, Date.now() - Number(lastEventId))
       const times = snapshot.state.updatedAt
       for (const section of Object.keys(times)) times[section]! += ahead

@@ -21,9 +21,11 @@ export interface Piece {
   /** Its middle, in yards from the top left of the map's square (u east, v south). */
   u: number
   v: number
-  /** Its size in yards; the picture has twice as many pixels. */
+  /** Its size in yards; the picture has twice as many pixels, but where `px` is told. */
   width: number
   height: number
+  /** The pixels of the picture, across and down, stretched over the piece. Only in `InteriorMap.minimap`. */
+  px?: [number, number]
   /** Its turn in radians, anticlockwise. */
   angle: number
   /** How high the room's floor and ceiling are, in yards: lower rooms are drawn first. */
@@ -46,6 +48,8 @@ export interface InteriorMap {
   /** The names of its bosses, in the game's order. */
   bosses: string[]
   pieces: Piece[]
+  /** The pieces as the game lays them on the minimap, where that is not as the rooms are: Stratholme (RENUMBERED in main/interiors.ts). */
+  minimap?: Piece[]
 }
 
 export interface Interiors {
