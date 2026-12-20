@@ -18,6 +18,11 @@ const AROUND = 160 // yards of nothing kept around the rooms: the minimap sees t
 const MOST_GROUND = 36e6 // square yards of open ground kept as a picture: more is a whole land, not a dungeon
 // Rooms spread farther than this (Hyjal Summit's, over 21,600 by 21,900 yards) make no picture: 2 GB, a minute a look.
 const MOST_ROOMS = 150e6 // square yards; the largest dungeon after it, Nightmare Grove, takes 92 million
+// By dungeon, the room ("building.room") that is a shell around all the others, with the roots and the ground outside painted on it: under
+// a roof the game leaves it out of the minimap, so a picture with it under every room is unlike what the player sees. Measured on the
+// minimaps of the samples: lit in 3% of what only it covers in Razorfen Kraul, 10% in Razorfen Downs. No rule of shape tells one: in The
+// Hall of Thanes the room under all the others is the cave itself, lit in 96%.
+const SHELLS: Record<number, string> = { 47: '0.19', 129: '0.10' }
 
 /**
  * The rooms of a dungeon laid on one grey picture, a pixel a yard, each turned as its building stands.
@@ -129,11 +134,11 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
     }
     return pictures.get(picture)!
   }
-  const out: Mosaic[] = []
-  if (map.pieces.length) {
-    const top = Math.max(0, ...map.pieces.map((p) => p.level))
+  const out: Mosaic[] = [], pieces = map.pieces.filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
+  if (pieces.length) {
+    const top = Math.max(0, ...pieces.map((p) => p.level))
     for (let level = 0; level <= top; level++) {
-      const mosaic = mosaicOfPieces(map.pieces.filter((p) => p.level <= level), pictureOf, level === top)
+      const mosaic = mosaicOfPieces(pieces.filter((p) => p.level <= level), pictureOf, level === top)
       if (mosaic) out.push({ ...mosaic, level: top > 0 ? level : undefined })
     }
   }

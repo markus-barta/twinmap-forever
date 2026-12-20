@@ -1,8 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { expect, test, vi } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { levelsOf, locate, noMinimap, viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
-import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, roomsAlone, startInside } from './minimap'
+import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, mosaicsOf, roomsAlone, startInside } from './minimap'
 
 test('outside dungeons and raids the screen is never read', () => {
   const inside = startInside(() => 'C:\nowhere')
@@ -31,6 +35,26 @@ test('the rooms of a dungeon are laid on one picture, each where its piece says'
   expect(at(505, 300)).toBe(0) // past its wall
   expect(at(500, 303)).toBe(0)
   expect(mosaicOfPieces([], () => dxt)).toBeNull()
+})
+
+test('the shell around a dungeon is on none of its pictures, the same room of another dungeon is', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-shell-')), dxt = new Uint8Array((40 / 4) * (40 / 4) * 8)
+  for (let block = 0; block < 100; block++) dxt.set([0xff, 0xff, 0x00, 0x00, 0, 0, 0, 0], block * 8)
+  // Room 19 under everything, 60 yards wide; room 3 over the middle of it, a level up.
+  const piece = (room: number, width: number, level: number): Piece => ({ file: 1, u: 500, v: 300, width, height: width, angle: 0, bottom: 0, top: 5, building: 0, room, level })
+  const pieces = [piece(19, 60, 0), piece(3, 20, 1)]
+  try {
+    mkdirSync(join(folder, 'rooms'))
+    writeFileSync(join(folder, 'rooms', '1.dxt'), deflateSync(dxt))
+    writeFileSync(join(folder, 'interiors.json'), JSON.stringify({ maps: [47, 48].map((id) => ({ id, name: '', kind: 'dungeon', pieces })) }))
+    const lit = (m: Mosaic, u: number): boolean => m.grey[(300 - m.v0) * m.width + (u - m.u0)]! > 0
+    const kraul = mosaicsOf(folder, 47), other = mosaicsOf(folder, 48)
+    expect(kraul.map((m) => [m.level, lit(m, 500), lit(m, 525)])).toEqual([[1, true, false]])
+    expect(kraul[0]!.rooms).toEqual(['0.3'])
+    expect(other.map((m) => [m.level, lit(m, 500), lit(m, 525)])).toEqual([[0, true, true], [1, true, true]])
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })
 
 test('rooms spread over a land make no picture (Hyjal Summit, 21,600 by 21,900 yards)', () => {
