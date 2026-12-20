@@ -108,7 +108,7 @@ else if (!inApp) {
     },
     setOnTop: () => Promise.resolve(),
     setZoom: () => Promise.resolve(),
-    setWorkspaces: () => Promise.resolve(), // a phone has the defaults (M20-F13 gives it its own)
+    setWorkspaces: () => Promise.resolve(), // a phone shows the workspaces of the computer and keeps no change of its own
     // The Web panel's pages are kept on the computer; here a page opens in a tab of this browser.
     setWeb: () => Promise.resolve(),
     pickWebFile: () => Promise.resolve(null),

@@ -54,7 +54,7 @@ export interface SetupStatus {
   askLang?: boolean
   /** What's new as the app starts (newsSinceOf, main/setup.ts): the version whose news the player last saw, '' when not known, null for none. */
   newsSince?: string | null
-  /** The workspaces kept (M20), in the app's own window only: missing until laid out once, and on a phone. */
+  /** The workspaces kept (M20) by the app's own window: missing until laid out once. A phone lays its page out with them too. */
   workspaces?: Workspaces
   /** The Web panel (M28): the pages saved and the one open last; missing until the player opens one. A phone shows the
    * saved ones on the web only. */

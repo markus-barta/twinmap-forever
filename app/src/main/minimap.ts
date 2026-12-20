@@ -237,16 +237,17 @@ export function roomsAlone(rooms: Map<string, Mosaic>, left: Record<string, stri
 
 /**
  * Where the minimap is on the pictures of the rooms drawn alone. A place counts only inside the room the picture is of: the middle of
- * the minimap is the character. near: only the rooms around that place.
+ * the minimap is the character. near: only the rooms around that place, reach yards around it. With it, as `elsewhere`, the likest place of another room more than
+ * ELSEWHERE yards off: in Scarlet Monastery the rooms of one wing are like the other's, 1,511 yards away.
  */
-export function locateAlone(alone: Alone[], box: Box, zoom: number, across: number, near?: { u: number; v: number }): Found | null {
-  let best: Found | null = null
-  if (across > 2 * AROUND) return best // as wide as in the open: those pictures are of what is seen under a roof
+export function locateAlone(alone: Alone[], box: Box, zoom: number, across: number, near?: { u: number; v: number }, reach?: number): (Found & { elsewhere?: Found }) | null {
+  const inRooms: Found[] = []
+  if (across > 2 * AROUND) return null // as wide as in the open: those pictures are of what is seen under a roof
   for (const { own, levels } of alone) {
-    const { u0, v0, width, height } = levels.mosaic, edge = AROUND - IN_ROOM
+    const { u0, v0, width, height } = levels.mosaic, edge = AROUND - IN_ROOM - (reach ?? 0)
     if (near && (near.u < u0 + edge || near.u > u0 + width - edge || near.v < v0 + edge || near.v > v0 + height - edge)) continue
-    const at = locate(levels, box, zoom, near, across)
-    if (!at || (best && at.score <= best.score)) continue
+    const at = locate(levels, box, zoom, near, across, reach)
+    if (!at) continue
     let inside = false
     for (let dv = -IN_ROOM; dv <= IN_ROOM && !inside; dv++) {
       for (let du = -IN_ROOM; du <= IN_ROOM && !inside; du++) {
@@ -254,9 +255,10 @@ export function locateAlone(alone: Alone[], box: Box, zoom: number, across: numb
         inside = x >= 0 && y >= 0 && x < width && y < height && own[y * width + x] !== 0
       }
     }
-    if (inside) best = at
+    if (inside) inRooms.push(at)
   }
-  return best
+  const best = inRooms.sort((a, b) => b.score - a.score)[0], elsewhere = best && inRooms.find((f) => Math.hypot(f.u - best.u, f.v - best.v) > ELSEWHERE)
+  return best ? { ...best, ...(elsewhere ? { elsewhere } : {}) } : null
 }
 
 /** Where the character is inside, in yards of the dungeon's pieces, and which way it faces (degrees clockwise from north, when the arrow is seen). */
@@ -448,6 +450,12 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       const reach = Math.min(LOST_FAR, LOST_NEAR + (RUN * (now - last.at)) / 1000), across = widths.includes(last.across) ? last.across : widths[0]!
       const there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
       if (there && there.score >= ALONE) (around = there), (close = true)
+      else {
+        // In a room the game draws alone the picture of the level is unlike the minimap: its own, around the same place (the stairs of a
+        // tower in Shadowfang Keep). Not through the whole dungeon, where a room of another wing may be just as like it.
+        const room = locateAlone(alone, box, mini.zoom, across, last, reach)
+        if (room && room.score >= ALONE && room.score > (there?.score ?? 0)) (around = room), (close = true)
+      }
     }
     if (!around) {
       const turn = lostTries++ % (pictures * widths.length), rooms = floors.filter((f) => !f.mosaic.open).length
@@ -462,6 +470,9 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       round = round.filter((r) => !(r.picture === picture && r.across === across))
       // Looked through with nothing found counts as looked through: it puts the minimap nowhere.
       round.push({ picture, across, u: whole?.u ?? 0, v: whole?.v ?? 0, score: whole?.score ?? 0, at: now })
+      // A like room elsewhere is a rival too, as another picture would be.
+      const other = (whole as { elsewhere?: Found } | null)?.elsewhere
+      if (other) round.push({ picture, across, u: other.u, v: other.v, score: other.score, at: now })
       around = whole
     }
     if (!known) searchedAt = ended()

@@ -380,6 +380,20 @@ test('a room the game draws alone is found on a picture of its own, and followed
   expect(inside.report()!.report.why).toBeUndefined()
 })
 
+test('a place lost in a room drawn alone is found again around where it was, on the picture of that room', () => {
+  const { level, rooms, minimap } = roomAlone(), pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  const inside = startInside(() => 'anywhere', () => [{ ...level, alone: roomsAlone(rooms, { '0.1': '0.2' }) }])
+  let found = null
+  for (let now = 3000; !found && now <= 15000; now += 3000) found = inside.look(pos, () => minimap(1300, 2300), now)
+  expect(found).not.toBeNull()
+  // Lost for some seconds, then thirty yards on with dots over the minimap: too little alike for a look through the whole
+  // dungeon, but found at the first look, around the last place.
+  const noise = { size: 238, rgb: Uint8Array.from({ length: 238 * 238 * 3 }, (_, i) => (Math.floor(i / 3) * 37) % 256) }
+  inside.look(pos, () => noise, 20000)
+  const again = inside.look(pos, () => covered(minimap(1330, 2300), 0.03), 24000)
+  expect(again && Math.hypot(again.u - 1330, again.v - 2300)).toBeLessThanOrEqual(1.5)
+})
+
 test('a place on the picture of a room drawn alone counts only inside that room', () => {
   const { level, rooms, minimap } = roomAlone(), alone = roomsAlone(rooms, { '0.1': '0.2' })
   expect(alone).toHaveLength(1)
@@ -391,6 +405,11 @@ test('a place on the picture of a room drawn alone counts only inside that room'
   expect(roomsAlone(rooms, undefined)).toHaveLength(0)
   // As wide as in the open, those pictures are not looked through.
   expect(locateAlone(alone, minimap(1300, 2300), 0, 466.67)).toBeNull()
+  // A room just like it far off is told as well: the place is not sure with it there.
+  const far = new Map([...rooms, ['0.3', { ...rooms.get('0.1')!, u0: rooms.get('0.1')!.u0 + 600 }]]), both = roomsAlone(far, { '0.1': '0.2', '0.3': '0.2' })
+  const found = locateAlone(both, minimap(1300, 2300), 0, 300)!
+  expect([Math.round(found.u), Math.round(found.elsewhere!.u - found.u)]).toEqual([1300, 600])
+  expect(locateAlone(alone, minimap(1300, 2300), 0, 300)!.elsewhere).toBeUndefined()
 })
 
 test('with the room on top left out, the one under it shows on the picture', () => {
