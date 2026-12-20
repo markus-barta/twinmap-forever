@@ -180,7 +180,7 @@
   const setPause = (on: boolean): void => void window.twinmap.setPause(on)
   // The position is shown only while it is coming: an arrow left where the character was an hour ago would lie.
   // Paused, it is the place of the moment the player chose to stop at, and the map says so.
-  const live = $derived(status?.kind === 'connected' || status?.kind === 'combat' || paused)
+  const live = $derived(status?.kind === 'connected' || paused)
   const pos = $derived(live ? link?.state.sections.pos : undefined)
   // Level and experience stay as last seen.
   const char = $derived(link?.state.sections.char)
@@ -837,9 +837,6 @@
   }
   .status .done {
     background: var(--done);
-  }
-  .status .gold {
-    background: var(--gold);
   }
   .status .objective {
     background: var(--objective);

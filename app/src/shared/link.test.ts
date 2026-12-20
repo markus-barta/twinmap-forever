@@ -19,8 +19,8 @@ test('with a fresh position the link is connected, and says nothing on the map',
   expect(linkStatus(link('open', heard(3000)), NOW)).toEqual({ kind: 'connected', word: 'Connected', tone: 'done' })
 })
 
-test('in a fight it says position only', () => {
-  expect(linkStatus(link('open', heard(1000, { combat: true })), NOW)).toMatchObject({ kind: 'combat', word: 'In combat, position only', tone: 'gold' })
+test('in a fight it says the same as out of it', () => {
+  expect(linkStatus(link('open', heard(3000, { combat: true })), NOW)).toEqual(linkStatus(link('open', heard(3000)), NOW))
 })
 
 test('game closed or minimized comes before anything the strip said earlier', () => {
@@ -93,8 +93,8 @@ test('inside a dungeon a missing place has its reason on the map, and the link s
   expect(linkStatus(inside('not sure', 4000), NOW).line).toBeUndefined()
   expect(linkStatus(inside('not sure', 12000), NOW).line).toContain('Looking for your place')
   expect(linkStatus(inside('screen not read', 12000), NOW).line).toContain('nothing over it')
-  // In a fight too, under its own word.
-  expect(linkStatus({ ...link('open', heard(1000, { combat: true })), inside: { why: 'minimap turns' } }, NOW)).toMatchObject({ kind: 'combat', line: expect.stringContaining('Rotate Minimap') })
+  // In a fight too.
+  expect(linkStatus({ ...link('open', heard(1000, { combat: true })), inside: { why: 'minimap turns' } }, NOW)).toMatchObject({ kind: 'connected', line: expect.stringContaining('Rotate Minimap') })
   expect(linkStatus({ ...link('open', heard(1000)), inside: null }, NOW).line).toBeUndefined()
 })
 

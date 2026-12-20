@@ -145,6 +145,7 @@ export default {
     notLearned: '아직 발견하지 않은 비행 경로',
     catches: '여기서 잡은 물고기',
     poolMay: '여기에 나타날 수 있음',
+    veinMay: '대신 나올 수 있는 광물:',
     hearth: '귀환석: {inn}',
     followed: '{name}, 게임에서 추적 중',
     journey: '{name}, 게임 속 이동 경로',

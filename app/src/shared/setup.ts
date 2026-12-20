@@ -145,7 +145,7 @@ export function setupPages(setup: SetupStatus, tiles: TilesStatus | null, link: 
     get: (['questie'] as const).filter((addon) => !setup[addon]),
   }
 
-  const live = link?.kind === 'connected' || link?.kind === 'combat'
+  const live = link?.kind === 'connected'
   const play: Page = {
     id: 'play',
     title: t('app.firstRun.play.title'),

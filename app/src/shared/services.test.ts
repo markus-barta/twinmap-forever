@@ -3,7 +3,7 @@ import { unitsOfPlace, unitsOfWorld } from './geo'
 import { deathPlaces } from './death'
 import type { GameMap } from './maps'
 import { dungeonsOf } from './search'
-import { gatherColour, iconOf, panelFor, resourceOf, serves, servicesOf, travel, TRAVEL_FORMAT, VESSELS, type FixedLayer, type FixedPin } from './services'
+import { gatherColour, iconOf, likeliestFirst, ORES, panelFor, resourceOf, serves, servicesOf, travel, TRAVEL_FORMAT, VESSELS, type FixedLayer, type FixedPin } from './services'
 import type { Row, Table } from './wdc5'
 
 // A table of the game, as far as these readers look at one: rows of columns, a column a value or a list.
@@ -44,6 +44,19 @@ test('a node is red under the skill it asks, then orange, yellow, green, and gre
   // One that asks 1 is counted as 5, as the server does: grey at 105, not 101.
   expect([0, 1, 29, 30, 55, 104, 105].map((skill) => gatherColour(1, skill))).toEqual(['red', 'orange', 'orange', 'yellow', 'green', 'green', 'grey'])
   expect([124, 149, 174, 224, 225].map((skill) => gatherColour(125, skill))).toEqual(['red', 'orange', 'yellow', 'green', 'grey'])
+})
+
+test('of the ores a place may have, the common one of the zone comes first, the others by their skill', () => {
+  const veins = (...kinds: (keyof typeof ORES)[]): { kind: string; need: number }[] => kinds.map((kind) => ({ kind, need: ORES[kind][0] }))
+  const first = (low: number | undefined, ...kinds: (keyof typeof ORES)[]): string[] => likeliestFirst(veins(...kinds), low).map((v) => v.kind)
+  // Arathi Highlands, from level 30: as QuestieDB lists them, Truesilver last.
+  expect(first(30, 'tin', 'silver', 'gold', 'iron', 'mithril', 'truesilver')).toEqual(['iron', 'tin', 'silver', 'gold', 'mithril', 'truesilver'])
+  expect(first(10, 'copper', 'tin', 'silver')[0], 'Westfall').toBe('copper')
+  expect(first(35, 'silver', 'gold', 'iron', 'mithril', 'truesilver')[0], 'Badlands').toBe('mithril')
+  expect(first(1, 'iron', 'mithril')[0], 'all too hard: the easiest').toBe('iron')
+  expect(first(40, 'gold', 'truesilver')[0], 'only rare ones').toBe('gold')
+  expect(first(undefined, 'truesilver'), 'one alone').toEqual(['truesilver'])
+  expect(likeliestFirst([])).toEqual([])
 })
 
 test('a pin is for a side when it serves it, and for everyone while the side is not known', () => {

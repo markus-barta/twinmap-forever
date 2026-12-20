@@ -139,6 +139,7 @@ export default {
     notLearned: 'Ruta de vuelo aún no descubierta',
     catches: 'Capturas registradas aquí',
     poolMay: 'Puede aparecer aquí',
+    veinMay: 'O en su lugar:',
     hearth: 'Piedra de hogar: {inn}',
     // "seguida": a pin (marca) is feminine.
     followed: '{name}, seguida en el juego',

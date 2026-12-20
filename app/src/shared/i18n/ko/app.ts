@@ -66,7 +66,6 @@ export default {
     // The strip said as the addon's signal, as lostLine says sending: the strip has no name the player knows. "게임 필터" is NVIDIA's own name.
     unreadable: 'Twinmap이 게임 창 가장자리에서 애드온의 신호를 보지만 읽을 수 없습니다. 무언가가 색을 바꾸거나 가리고 있습니다. 게임 화면에 적용된 필터(NVIDIA 게임 필터, ReShade)를 끄고, 그 가장자리에 다른 창이 겹치지 않게 하십시오.',
     screenRecording: 'Twinmap이 아직 게임 창을 읽을 수 없습니다. "시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음"에서 Twinmap을 켜십시오(목록에 없으면 + 버튼으로 추가하십시오). 그런 다음 Twinmap을 다시 여십시오.',
-    combat: '전투 중, 위치만',
     connected: '연결됨',
     // "미니맵 회전", as the game's setting (GS ROTATE_MINIMAP).
     minimapTurns: '던전 안의 위치는 미니맵에서 읽는데, 미니맵이 회전하는 동안에는 읽을 수 없습니다. 게임에서 "미니맵 회전"을 끄십시오.',

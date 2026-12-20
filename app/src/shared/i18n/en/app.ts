@@ -104,7 +104,6 @@ export default {
     // macOS only: shown on the map and in setup while Screen Recording permission is missing; Windows needs no such permission.
     // Use the names of System Settings and its panes as macOS shows them in this language; + is the button under the list.
     screenRecording: 'Twinmap cannot read the game window yet. Under System Settings > Privacy & Security > Screen & System Audio Recording, turn on Twinmap (add it with + if it is not listed), then reopen Twinmap.',
-    combat: 'In combat, position only',
     connected: 'Connected',
     // Inside a dungeon, when the arrow is not there. "Rotate Minimap" is the name of the game's own setting.
     minimapTurns: 'Your place in a dungeon is read from the minimap, and it cannot be while the minimap turns: turn off Rotate Minimap in the game.',

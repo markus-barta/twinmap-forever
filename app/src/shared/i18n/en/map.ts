@@ -210,6 +210,8 @@ export default {
     catches: 'Catches reported here',
     // Under the name of a fishing pool (a school, floating wreckage): it is not always there.
     poolMay: 'May appear here',
+    // Under the name of a vein of ore, before the names of the other veins that may stand in the same place in its stead, one a line below.
+    veinMay: 'Or in its place:',
     hearth: 'Hearthstone: {inn}',
     // On one of My pins that the game's arrow is following. {name}: the name the player gave it.
     followed: '{name}, followed in the game',

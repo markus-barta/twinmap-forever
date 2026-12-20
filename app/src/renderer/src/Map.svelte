@@ -39,7 +39,7 @@
   import type { Wowhead } from '../../shared/wowhead'
   import { openWowhead } from './wowhead.svelte'
   import { coins } from '../../shared/items'
-  import { gatherColour, GATHER_SKILL, HERBS, iconOf, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
+  import { gatherColour, GATHER_SKILL, HERBS, iconOf, likeliestFirst, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
   import { WORLDS } from '../../shared/world'
   import { GATHER_LAYERS, gatherChosen, gatherFrom, gatherSettled, gatherShown, groupName, LAYER_GROUPS, layerName, layersFrom, type GatherLayer, type LayerId } from '../../shared/layers'
@@ -1969,20 +1969,30 @@
     const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layerOn(layer) && far >= FIXED_ZOOM[layer]))
     const shown = (layer: FixedLayer): boolean => showing.has(layer)
     const kindShown = kindShownNow(), lists = new Set(marked), fishOff = new Set(kindsOff)
+    const drawn = (p: FixedPin, where: L.LatLng): boolean => (p.layers.some(shown) && kindShown(p)) || labelledAt(where)
+    // The ores a place may have, of those drawn: one pin for all of them, or only the last painted would be seen.
+    const placeOf = (p: FixedPin): string => `${p.area}:${p.x}:${p.y}`, veins = new Map<string, FixedPin[]>()
+    for (const { pin: p, at: where, zone } of laid) {
+      if (p.layers[0] !== 'ore' || !view.contains(where) || !drawn(p, where)) continue
+      veins.set(placeOf(p), likeliestFirst([...(veins.get(placeOf(p)) ?? []), p], ZONE_LEVELS[zone.id]?.[0]))
+    }
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
       for (const { pin: p, at: where, zone } of laid) {
         if ((p.side !== undefined) !== service || !view.contains(where)) continue
         // The vendors of the shopping list (M10-F19, marked) too, at any zoom, in the ring of a row pointed at in Now.
         const listed = p.npc !== undefined && lists.has(p.npc)
-        if (!((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed)) continue
+        if (!(drawn(p, where) || listed)) continue
+        const ores = veins.get(placeOf(p))
+        if (p.layers[0] === 'ore' && ores?.[0] !== p) continue
+        const others = p.layers[0] === 'ore' ? [...new Set(ores!.map((o) => o.name))].filter((name) => name !== p.name) : []
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
         // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
         const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
         // A place of catches: the picture of its first fish shown, smaller than a pool's, with how many fish are shown there.
         const fish = p.caught?.filter(([item]) => !fishOff.has(fishKey(item)))
         const title = fish ? t('map.pins.catches') : p.name
-        const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', ')]
+        const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
         new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shown)), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the

@@ -55,6 +55,21 @@ export function gatherColour(need: number, skill: number): 'red' | 'orange' | 'y
   return skill < need ? 'red' : skill < from + 25 ? 'orange' : skill < from + 50 ? 'yellow' : skill < from + 100 ? 'green' : 'grey'
 }
 
+// Veins that come up now and then in the place of a common one.
+const RARE_VEINS = new Set<string | undefined>(['silver', 'gold', 'truesilver'])
+
+// ponytail: QuestieDB has every ore a place may have, not how often each comes up; take the odds if a source ever has them.
+/**
+ * The veins of one place, the likeliest first. The game puts one of up to six ores in a place and QuestieDB has them all:
+ * first the hardest common ore that a character new to the zone can mine (low: the lowest level of the zone), then the
+ * others by the skill they ask.
+ */
+export function likeliestFirst<T extends Pick<FixedPin, 'kind' | 'need'>>(veins: T[], low = 1): T[] {
+  const sorted = [...veins].sort((a, b) => (a.need ?? 0) - (b.need ?? 0)), common = sorted.filter((v) => !RARE_VEINS.has(v.kind)), of = common.length ? common : sorted
+  const first = of.filter((v) => (v.need ?? 0) <= low * 5 + 10).at(-1) ?? of[0]
+  return first ? [first, ...sorted.filter((v) => v !== first)] : []
+}
+
 /** One pin: a place in percent of the map of a zone, the zone by the game's area number. */
 export interface FixedPin {
   area: number

@@ -1227,7 +1227,7 @@ function createWindow(): void {
       if (written !== gameReadAt && Date.now() - written > GAME_SETTLED) {
         const behind = mapBehind(gameFolder, made.folder)
         if (!behind) gameReadAt = written
-        else if (behind === 'key' || heard.kind === 'connected' || heard.kind === 'combat') {
+        else if (behind === 'key' || heard.kind === 'connected') {
           record.say(`map: made again, the game has a new ${behind}`)
           readGame()
         }

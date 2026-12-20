@@ -144,6 +144,7 @@ export default {
     notLearned: '尚未发现的飞行路线',
     catches: '有人在此钓到',
     poolMay: '可能在此出现',
+    veinMay: '也可能是：',
     hearth: '炉石：{inn}',
     followed: '{name}，正在游戏中追踪',
     journey: '{name}，游戏中的行程',

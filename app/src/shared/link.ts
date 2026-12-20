@@ -54,10 +54,10 @@ export function linkKey(link: LinkSnapshot): string {
 
 /** How the link is, for the top row: a word, its colour, and a sentence for the map when the player has something to do. */
 export interface LinkStatus {
-  kind: 'paused' | 'connected' | 'combat' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'unreadable' | 'update-app' | 'update-addon'
+  kind: 'paused' | 'connected' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'unreadable' | 'update-app' | 'update-addon'
   word: string
-  /** Green: all well. Gold: in a fight. Red: no position is coming. Dim: not known yet. */
-  tone: 'done' | 'gold' | 'objective' | 'dim'
+  /** Green: all well. Red: no position is coming. Dim: not known yet. */
+  tone: 'done' | 'objective' | 'dim'
   line?: string
 }
 
@@ -88,7 +88,7 @@ export function linkStatus(link: LinkSnapshot, now: number): LinkStatus {
   }
   // The arrow standing on the place from the flight masters (its height told): nothing to say of the minimap.
   const line = state.sections.pos?.inst?.z === undefined ? insideLine(link.inside) : undefined
-  if (state.sections.pos?.combat) return { kind: 'combat', word: t('app.link.combat'), tone: 'gold', ...(line && { line }) }
+  // In a fight only the position comes, and the link is as well as before it: a word that changed at every fight read as news.
   return { kind: 'connected', word: t('app.link.connected'), tone: 'done', ...(line && { line }) }
 }
 

@@ -140,6 +140,7 @@ export default {
     notLearned: 'Flugroute noch nicht entdeckt',
     catches: 'Hier gemeldete Fänge',
     poolMay: 'Kann hier erscheinen',
+    veinMay: 'Oder stattdessen:',
     hearth: 'Ruhestein: {inn}',
     followed: '{name}, im Spiel verfolgt',
     journey: '{name}, Ziel der Reise im Spiel',

@@ -139,6 +139,7 @@ export default {
     notLearned: 'Trajet aérien pas encore découvert',
     catches: 'Prises signalées ici',
     poolMay: 'Peut apparaître ici',
+    veinMay: 'Ou à la place :',
     hearth: 'Pierre de foyer : {inn}',
     // "suivi": a pin (repère) is masculine.
     followed: '{name}, suivi en jeu',

@@ -127,9 +127,7 @@ test('missing Screen Recording permission is first on the macOS play page until 
   for (const link of [null, CLOSED, { ...CLOSED, kind: 'minimized' } as LinkStatus, { ...CLOSED, kind: 'lost' } as LinkStatus, update]) {
     expect(setupPages(setup, READY, link)[4]).toMatchObject({ state: 'problem', lines: [t('app.link.screenRecording'), t('app.firstRun.play.tick')] })
   }
-  for (const link of [CONNECTED, { ...CONNECTED, kind: 'combat' } as LinkStatus]) {
-    expect(setupPages(setup, READY, link)[4]).toMatchObject({ state: 'done', lines: [t('app.firstRun.play.connected')] })
-  }
+  expect(setupPages(setup, READY, CONNECTED)[4]).toMatchObject({ state: 'done', lines: [t('app.firstRun.play.connected')] })
 })
 
 test('without a missing permission the macOS play page behaves as on Windows', () => {
