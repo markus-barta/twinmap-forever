@@ -1206,9 +1206,12 @@
       show(zone.continent, false)
     }
     if (!placed) {
-      placed = true
       mark(here)
-      map.fitBounds(boundsOf(zone), { animate: false })
+      // As near as the player had the map when it last followed the character; the whole zone until they have zoomed it.
+      const kept = Number(localStorage.getItem('mapZoom'))
+      if (kept) map.setView(here, kept, { animate: false })
+      else map.fitBounds(boundsOf(zone), { animate: false })
+      placed = true // after the view: the zoom that frames a zone is not one the player chose
     } else point(here, jump)
 
     // Under a roof (a cave, a mine, a house): the rooms of that building go over the ground.
@@ -1480,11 +1483,11 @@
       back2d()
     }
   }
-  // Straight to 2D, where the 3D view is looking.
-  function back2d(): void {
+  // Straight to 2D, where the 3D view is looking; stay: where the 2D map is, framed already on the dungeon gone into.
+  function back2d(stay = false): void {
     if (!terrain || !map) return
     tiedTo = ''
-    mapAsTheView()
+    if (!stay) mapAsTheView()
     // The 2D map turned as the view was looking.
     map.setBearing((((terrain.looking().azimuth * 180) / Math.PI) % 360 + 360) % 360)
     threeD = hidden2d = false
@@ -1526,7 +1529,7 @@
     untrack(() => {
       if (!threeD || !terrain) return
       const folder = worldShown()
-      if (!folder) return back2d()
+      if (!folder) return back2d(true)
       terrain.show(folder, !!inside)
       inside3dSet()
     })
@@ -1575,7 +1578,7 @@
     made.on('moveend', () => {
       if (!threeD || syncing || !terrain) return
       const folder = worldShown()
-      if (!folder) return back2d()
+      if (!folder) return back2d(true)
       terrain.show(folder, !!inside)
       // The 3D view keeps its own distance, unless the 2D map was zoomed (+ and -): it moved only to follow.
       const l = terrain.looking()
@@ -1586,6 +1589,11 @@
     made.on('zoomstart', () => (zooming = true))
     made.on('zoomend', () => (zooming = false))
     made.on('zoomend', () => (zoom = made.getZoom()))
+    // The zoom of the world map that follows the character, for when it comes out of a dungeon and for the next start. In
+    // 3D too: the 2D map goes with the view.
+    made.on('zoomend', () => {
+      if (following && placed && !inside) localStorage.setItem('mapZoom', String(made.getZoom()))
+    })
     made.on('zoomend', fitCaves)
     // A window made wider or narrower: the map that follows puts the character back in its middle.
     made.on('resize', () => {
