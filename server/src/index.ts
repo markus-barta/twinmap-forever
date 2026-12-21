@@ -32,6 +32,7 @@ export interface Env {
   DAILY: string // samples taken in a day, from everyone; 0 takes none
   MAP_DAILY: string // of them, from one dungeon: this many where the app found the place, and as many where it did not
   MAP_PLACED?: string // and from one dungeon, besides those, this many with the true place fresh (placed); none takes none apart
+  MAP_ALONE?: string // and of those where the app found the place, no more than this many with no true place beside it (alone); none sets no limit
   LOG_DAILY: string // sessions of the addon's log taken in a day, from everyone; 0 takes none
   ERRORS_DAILY?: string // reports of the app's health taken in a day, from everyone; 0 or none takes none
   ADMIN_TOKEN?: string // a secret: who has it may list and read the bucket (/kept); without it nobody may
@@ -97,12 +98,19 @@ const lost = (fields: Record<string, string>): boolean => !(Number(fields.score)
 const MISSES = [1, 2, 4]
 const placed = (fields: Record<string, string>): boolean => fields.a !== undefined && Number(fields.a) <= 1.5 && Number(fields.r) <= MISSES[Number(fields.src)]!
 
+/**
+ * Whether a sample has a place the app found and no true place at all, fresh or not: nobody can tell whether it is right, so few are
+ * enough (MAP_ALONE).
+ */
+const alone = (fields: Record<string, string>): boolean => !lost(fields) && fields.x === undefined
+
 /** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the bytes of everything, how many from each version of the app, and how many were refused and why. */
 interface Counts {
   all: number
   logs: number
   errors: number
   maps: Record<string, number[]> // found, failed and, since M15-F32, placed
+  alone: Record<string, number> // for each dungeon, how many of those found have no true place
   bytes: number
   apps: Record<string, number>
   refused: Record<string, number>
@@ -168,7 +176,7 @@ const older = (a: string, b: string): boolean => {
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! < y[i]!
   return false
 }
-const REFUSED = { off: 'not taken for now', map: 'not taken from this dungeon', app: 'this version of Twinmap is too old', enough: 'enough samples for today', address: 'enough from this address for today' } as const
+const REFUSED = { off: 'not taken for now', map: 'not taken from this dungeon', app: 'this version of Twinmap is too old', enough: 'enough samples for today', alone: 'enough places nobody can check for today', address: 'enough from this address for today' } as const
 /** Why the rules leave out this kind of data from this version of the app, or null when they do not. map: the dungeon a sample is of; the log is of no dungeon. */
 function ruledOut(rules: Rules, kind: Kind, map: string | null, app: string): keyof typeof REFUSED | null {
   const off = rules.off === undefined ? [] : Array.isArray(rules.off) ? rules.off.map(String) : ['*']
@@ -201,9 +209,9 @@ async function countsOf(env: Env, day: string, fresh = true): Promise<Counts> {
     // not ours: counted from nothing
   }
   if (typeof kept === 'number') kept = { all: kept } // as it was kept before the dungeons had their own counts
-  const { all, logs, errors, maps, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
+  const { all, logs, errors, maps, alone, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
   const table = <T>(value: T | undefined): T => (typeof value === 'object' && value !== null ? value : {}) as T
-  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, maps: table(maps), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
+  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, maps: table(maps), alone: table(alone), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
   memory.counts = { at: Date.now(), counts }
   return counts
 }
@@ -240,11 +248,11 @@ const wantedErrors = (counts: Counts, env: Env): number => Math.max(0, Number(en
 /** How many more sessions of the log are taken today. */
 const wantedLogs = (counts: Counts, env: Env): number => Math.max(0, Number(env.LOG_DAILY) - counts.logs) || 0
 /** How many more samples of a dungeon are taken today, of each kind. */
-function wanted(counts: Counts, env: Env, rules: Rules, map: string): { found: number; failed: number; placed?: number } {
+function wanted(counts: Counts, env: Env, rules: Rules, map: string): { found: number; failed: number; placed?: number; alone?: number } {
   const named = rules.each === undefined ? undefined : typeof rules.each === 'object' && rules.each !== null && !Array.isArray(rules.each) ? (rules.each as Record<string, unknown>)[map] : null
   const room = ruled(rules.daily, Number(env.DAILY)) - counts.all, each = ruled(named, Number(env.MAP_DAILY)), [found = 0, failed = 0, apart = 0] = counts.maps[map] ?? []
   const left = (taken: number, most = each): number => Math.max(0, Math.min(room, most - taken)) || 0
-  return { found: left(found), failed: left(failed), ...(env.MAP_PLACED !== undefined ? { placed: left(apart, Number(env.MAP_PLACED) || 0) } : {}) }
+  return { found: left(found), failed: left(failed), ...(env.MAP_PLACED !== undefined ? { placed: left(apart, Number(env.MAP_PLACED) || 0) } : {}), ...(env.MAP_ALONE !== undefined ? { alone: Math.min(left(found), left(counts.alone[map] ?? 0, Number(env.MAP_ALONE) || 0)) } : {}) }
 }
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]
@@ -383,10 +391,12 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   const why = ruledOut(rules, 'minimap', map, app) ?? ((want[(['found', 'failed', 'placed'] as const)[kind]] ?? 0) > 0 ? null : 'enough')
   // The app asks before it sends, so a refusal here is rare: an app that did not ask, or a rule changed meanwhile.
   if (why) return refuse(env, why)
+  // Let go with a yes: an app from before /want told alone sends them all the same, and at a no it stops, with the rest of its run unsent.
+  if (alone(kept.fields) && want.alone === 0) return refuse(env, 'alone', 201)
   return keep(env, day, counts, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, (counts) => {
     const of = [...(counts.maps[map] ?? [0, 0])]
     of[kind] = (of[kind] ?? 0) + 1
-    return { ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }
+    return { ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, alone: alone(kept.fields) ? { ...counts.alone, [map]: (counts.alone[map] ?? 0) + 1 } : counts.alone, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }
   })
 }
 
@@ -460,7 +470,7 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
 
 /**
  * What is still wanted today from this version of the app, by kind of data:
- * /want?map=36&app=0.14.0 answers { "minimap": { "found": 3, "failed": 100, "placed": 40 }, "log": { "sessions": 990 } }.
+ * /want?map=36&app=0.14.0 answers { "minimap": { "found": 3, "failed": 100, "placed": 40, "alone": 2 }, "log": { "sessions": 990 } }.
  * A kind that is not in the answer is not wanted at all. Without a map the samples of the minimap,
  * which are of a dungeon, are not answered for. Asked by the app before it sends; nothing is kept of the asking.
  */

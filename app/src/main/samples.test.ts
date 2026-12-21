@@ -181,6 +181,15 @@ test('the server is asked what it wants, then the samples go one by one, stop wh
   want = { minimap: { found: 0, failed: 2 } } // a server from before the count of its own
   expect(await sendSamples(both, said, () => true, to, 0)).toBe(2)
   expect(got.slice(-2).map((url) => /&n=(\d+)/.exec(url)![1])).toEqual(['1', '2'])
+  // Of those found, the ones with no true place at all have a limit of their own, and the others still go.
+  const beside = startSamples(() => true)
+  beside.take(found(10), box(), own, 0)
+  beside.take(found(100), box(), own, 10_000)
+  beside.take({ ...found(200), far: { ...far, a: 3 } }, box(), own, 20_000)
+  const three = beside.take(null, null, own, 30_000)!
+  want = { minimap: { found: 9, failed: 9, placed: 9, alone: 1 } }
+  expect(await sendSamples(three, said, () => true, to, 0)).toBe(2)
+  expect(got.slice(-2).map((url) => /&n=(\d+)/.exec(url)![1])).toEqual(['0', '2'])
   // The kind switched off on the server is not in the answer: nothing goes.
   want = {}
   expect(await sendSamples(run, said, () => true, to, 0)).toBe(0)

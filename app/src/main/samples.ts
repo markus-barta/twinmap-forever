@@ -131,13 +131,13 @@ const placed = (sample: Sample): boolean => {
 /**
  * Sends the samples of a run, one after the other, while the choice stays on: first the server is
  * asked how many of that dungeon it still wants today from this version of the app, with a place
- * found and without, and with the true place fresh, and the rest is let go. Those with the true place
+ * found and without, with the true place fresh, and found with no true place at all, and the rest is let go. Those with the true place
  * go first, and into their own count while it lasts. said: the version of the app, the build of the game and its language. Gives how many the server took.
  */
 // ponytail: a send that fails (no network, the server's limit of the day) lets the rest of the run go:
 // nothing is tried again, nothing is kept on disk. A queue on disk if too many runs are lost this way.
 export async function sendSamples(run: Run, said: { app: string; build: string; locale: string }, on: () => boolean, to: string = SAMPLES_TO, every: number = SEND_EVERY): Promise<number> {
-  let sent = 0, want: { found: number; failed: number; placed?: number }
+  let sent = 0, want: { found: number; failed: number; placed?: number; alone?: number }
   try {
     const answer = await fetch(`${to.replace(/sample$/, 'want')}?${new URLSearchParams({ map: run.samples[0]?.fields.map ?? '', app: said.app })}`, { signal: AbortSignal.timeout(15_000) })
     if (!answer.ok || !on()) return 0
@@ -149,8 +149,10 @@ export async function sendSamples(run: Run, said: { app: string; build: string; 
   // ponytail: a server from before the count of the true places answers none, and these then go first in the count of their kind.
   for (const sample of [...run.samples.filter(placed), ...run.samples.filter((s) => !placed(s))]) {
     const count = placed(sample) && (want.placed ?? 0) > 0 ? 'placed' : lost(sample) ? 'failed' : 'found'
-    if (!(want[count]! > 0)) continue
+    const alone = count === 'found' && sample.fields.x === undefined
+    if (!(want[count]! > 0) || (alone && want.alone === 0)) continue
     want[count] = want[count]! - 1
+    if (alone && want.alone) want.alone--
     if (sent) await new Promise((next) => setTimeout(next, every))
     if (!on()) break
     try {

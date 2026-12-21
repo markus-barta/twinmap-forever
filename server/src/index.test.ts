@@ -125,7 +125,7 @@ test('a sample is kept under its day and its run, with what it says', async () =
   const kept = samples.kept.get(`${today}/0123456789abcdef/07.png`)!
   assert.deepEqual(kept.value, png(238))
   assert.deepEqual(kept.options, { httpMetadata: { contentType: 'image/png' }, customMetadata: said })
-  assert.deepEqual(count(samples), { all: 1, logs: 0, errors: 0, maps: { '36': [1, 0] }, bytes: png(238).length, apps: { '0.13.0': 1 }, refused: {} })
+  assert.deepEqual(count(samples), { all: 1, logs: 0, errors: 0, maps: { '36': [1, 0] }, alone: { '36': 1 }, bytes: png(238).length, apps: { '0.13.0': 1 }, refused: {} })
 })
 
 test('what is not a sample is refused, and nothing is kept', async () => {
@@ -181,6 +181,25 @@ test('the samples with the true place fresh have a count of their own, and the o
   ] as const) assert.equal((await send(sample(said), e)).response.status, status, said.n)
   assert.deepEqual((count(samples) as { maps: unknown }).maps, { '36': [1, 1, 2] })
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 0, failed: 0, placed: 0 } })
+})
+
+test('of the places found, those with no true place beside them have a limit, past which one is let go and the app goes on sending', async () => {
+  const samples = bucket(), e = { ...env(true, samples, '3'), DAILY: '100', MAP_ALONE: '1' }
+  const found = { ...SAID, u: '1', v: '2', score: '0.9' }
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 3, failed: 3, alone: 1 } })
+  for (const [said, kept] of [
+    [{ ...found, n: '0' }, true],
+    [{ ...found, n: '1' }, false], // the second alone
+    [{ ...found, ...FAR_SAID, n: '2' }, true], // the true place, of an app that does not say how old it is
+    [{ ...SAID, n: '3' }, true], // not found
+    [{ ...found, n: '4', map: '48' }, true], // another dungeon
+  ] as const) {
+    assert.equal((await send(sample(said), e)).response.status, 201, said.n)
+    assert.equal(samples.kept.has(`${today}/0123456789abcdef/0${said.n}.png`), kept, said.n)
+  }
+  const { maps, alone, refused } = count(samples) as Record<string, unknown>
+  assert.deepEqual({ maps, alone, refused }, { maps: { '36': [2, 1], '48': [1, 0] }, alone: { '36': 1, '48': 1 }, refused: { alone: 1 } })
+  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 2, alone: 0 } })
 })
 
 test('past the day\'s count, and in a burst from one address, a sample is refused', async () => {
@@ -249,7 +268,7 @@ test('the rules in the bucket switch a kind off, leave a dungeon out and ask for
   assert.equal(await taken(), 503)
   assert.deepEqual(await mini(want('36', e, '0.13.1')), { minimap: { found: 1, failed: 1 } })
   assert.equal(await taken({ ...SAID, n: '8', app: '1.2.0' }), 201)
-  assert.deepEqual(count(samples), { all: 2, logs: 0, errors: 0, maps: { '48': [0, 1], '36': [0, 1] }, bytes: 2 * png(238).length, apps: { '0.13.0': 1, '1.2.0': 1 }, refused: { off: 5, map: 1, app: 1 } })
+  assert.deepEqual(count(samples), { all: 2, logs: 0, errors: 0, maps: { '48': [0, 1], '36': [0, 1] }, alone: {}, bytes: 2 * png(238).length, apps: { '0.13.0': 1, '1.2.0': 1 }, refused: { off: 5, map: 1, app: 1 } })
   // Past the count of the day a refusal is counted too, with the next thing taken.
   assert.equal(await taken({ ...SAID, n: '9', app: '1.2.0' }), 503)
   assert.equal((await send(logOf(), e)).response.status, 201)
@@ -332,7 +351,7 @@ test('a session of the log is kept under its day, written anew, and counted apar
   const kept = samples.kept.get(`${today}/log/fedcba9876543210.json`)!
   assert.deepEqual(JSON.parse(String(kept.value)), SESSION)
   assert.deepEqual(kept.options, { httpMetadata: { contentType: 'application/json' }, customMetadata: GAME })
-  assert.deepEqual(count(samples), { all: 0, logs: 1, errors: 0, maps: {}, bytes: JSON.stringify(SESSION).length, apps: { '0.14.0': 1 }, refused: {} })
+  assert.deepEqual(count(samples), { all: 0, logs: 1, errors: 0, maps: {}, alone: {}, bytes: JSON.stringify(SESSION).length, apps: { '0.14.0': 1 }, refused: {} })
   // With a dungeon in the asking, both kinds are answered for; the samples have their room whole.
   assert.deepEqual(await wantLog(e, 'map=36&app=0.14.0'), { minimap: { found: 2, failed: 2 }, log: { sessions: 1 }, errors: { reports: 0 } })
   // The same session again (its answer lost on the way) is kept and counted once; past the count of the day, refused.
@@ -508,7 +527,7 @@ test('V6: the count is written after what it counts, a send repeated is counted 
   samples.failing.clear()
   // Kept, then sent again after a lost answer: one picture, counted once.
   for (let i = 0; i < 3; i++) assert.equal((await send(sample(), e)).response.status, 201)
-  assert.deepEqual((count(samples) as { all: number; maps: unknown; apps: unknown }), { all: 1, logs: 0, errors: 0, maps: { '36': [0, 1] }, bytes: png(238).length, apps: { '0.13.0': 1 }, refused: {} })
+  assert.deepEqual((count(samples) as { all: number; maps: unknown; apps: unknown }), { all: 1, logs: 0, errors: 0, maps: { '36': [0, 1] }, alone: {}, bytes: png(238).length, apps: { '0.13.0': 1 }, refused: {} })
   // Refusals write nothing: they are counted with the next thing taken.
   samples.kept.set('rules', { value: '{"app":"9.0.0"}' })
   forget(samples)
