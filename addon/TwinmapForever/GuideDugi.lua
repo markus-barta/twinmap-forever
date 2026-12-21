@@ -47,18 +47,18 @@ local function Title(title) return Text(Try(D().GetFormattedTitle, D(), title)) 
 
 local function State(i)
   local s = U().QuestState[CurrentTitle .. ":" .. i]
-  if i == U().CurrentQuestIndex then return "c" end
-  if s == "C" then return "d" end
-  if s == "X" then return "s" end
-  return "n"
+  if i == U().CurrentQuestIndex then return "current" end
+  if s == "C" then return "done" end
+  if s == "X" then return "skipped" end
+  return "next"
 end
 
--- Where a step goes: the map of its Z tag, else the guide's, and the first coordinates of its note, as Dugi's arrow.
+-- Where a step goes: the map of its Z tag, else the guide's, and the first coordinates of its note (in percent), as Dugi's arrow.
 local function At(i)
   local xy = Try(D().getCoords, D(), i)
   local first = type(xy) == "table" and xy[1]
   local m = tonumber(Try(D().ReturnTag, D(), "Z", i)) or tonumber(CurrentTitle:match("^(%d+)%("))
-  if type(first) == "table" and Num(first[1]) and Num(first[2]) and m then return { m = m, x = first[1], y = first[2] } end
+  if type(first) == "table" and Num(first[1]) and Num(first[2]) and m then return { map = m, x = first[1] / 100, y = first[2] / 100 } end
 end
 
 -- The command that follows a mark, as Dugi's small frame does after its check box: to the next step not done.
@@ -97,9 +97,9 @@ ns.GuideSource({
   guide = function()
     local title = Open()
     if not title or Count() == 0 then return nil end
-    local shown = {}
-    for i = 1, Count() do shown[i] = i end
-    return { id = title, title = Title(title), group = Group(D().gtype[title]), shown = shown }
+    local steps = {}
+    for i = 1, Count() do steps[i] = i end
+    return { id = title, title = Title(title), group = Group(D().gtype[title]), steps = steps }
   end,
   -- One step as its row in Dugi's window: its name, and one line of its kind with the row's text.
   step = function(i)
@@ -107,24 +107,24 @@ ns.GuideSource({
     local name = Text(Try(d.TagFormat.ReplaceSpecialTags, d.quests1L[i], true, i, true)) or Text(d.quests1L[i])
     local note = Text(Try(d.GetQuestStepText, d, i))
     local q = Num(d.qid[i])
-    return { n = i, title = name or note or ("#" .. i), lines = { { k = KINDS[d.actions[i]] or "note", t = note or name, q = q and q > 0 and q or nil } }, at = At(i) }
+    return { n = i, title = name or note or ("#" .. i), lines = { { kind = KINDS[d.actions[i]] or "note", text = note or name, quest = q and q > 0 and q or nil } }, place = At(i) }
   end,
   live = function()
     local st, ln, cur, ahead = {}, {}, nil, 0
     for i = 1, Count() do
       local s = State(i)
       st[i] = s
-      if s == "c" then cur = i end
-      if s == "c" or (cur and s == "n" and ahead < 3) then
-        if s == "n" then ahead = ahead + 1 end
-        ln[#ln + 1] = { i, { 0 } }
+      if s == "current" then cur = i end
+      if s == "current" or (cur and s == "next" and ahead < 3) then
+        if s == "next" then ahead = ahead + 1 end
+        ln[i] = { {} }
       end
     end
-    local out = { cur = cur, st = table.concat(st), ln = ln }
+    local out = { current = cur, states = st, lines = ln }
     local w = DugisArrowGlobal and type(DugisArrowGlobal.waypoints) == "table" and DugisArrowGlobal.waypoints[1]
     if type(w) == "table" and Num(w.map) and Num(w.x) and Num(w.y) then
       local i = Num(w.guideIndex)
-      out.target = { m = w.map, x = w.x, y = w.y, label = Text(w.desc), k = i and KINDS[D().actions[i]] or nil, q = Num(w.questId) }
+      out.target = { map = w.map, x = w.x / 100, y = w.y / 100, label = Text(w.desc), kind = i and KINDS[D().actions[i]] or nil, quest = Num(w.questId) }
     end
     return out
   end,
@@ -140,8 +140,6 @@ ns.GuideSource({
     for _, g in ipairs(out) do g.lo = nil end
     return out
   end,
-  -- The window numbers the steps as they are kept.
-  index = function(n) if n >= 1 and n <= Count() then return n end end,
   -- No back: Dugi's own goes forward to the first step not done (M14-F1).
   can = function(c)
     local d = D()

@@ -242,4 +242,7 @@ export default {
     ring: '빛의 시간',
     ringTip: '끌어서 해를 옮깁니다. 클릭하면 게임 시간으로 돌아갑니다.',
   },
+  marks: {
+    many: '여기에 {count}개. 클릭하면 가까이 봅니다.',
+  },
 }

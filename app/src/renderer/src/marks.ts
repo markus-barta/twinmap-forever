@@ -127,5 +127,7 @@ export const GLYPHS = {
   star: 'M8 2.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9L8 11l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5Z',
   file: 'M4 2h5l3 3v9H4ZM9 2v3h3',
   lines: 'M3 4h10M3 8h10M3 12h7',
+  // A plug: what comes from another addon.
+  plug: 'M6 1.75v3M10 1.75v3M4 4.750h8v2.500a4 4 0 0 1-8 0ZM8 11.250v3',
 } as const
 export type GlyphName = keyof typeof GLYPHS

@@ -193,3 +193,16 @@ test('the addon is told the app runs: the part alive, its clock in seconds, at t
     expect(h.sent.slice(before).filter((s) => 'alive' in s)).toEqual([{ alive: Math.floor(Date.now() / 1000) }])
   }
 })
+
+test('the panels of other addons in sight are asked of the game, once it has heard the app start, and none an earlier run had open (M35)', async () => {
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(join(addon, 'TwinmapForever.toc'), '## Version: 1.5.0\n## X-Channel: 2\n')
+  await start()
+  await ask('set-workspaces', { version: 1, open: 0, spaces: [{ id: 'map', layout: { grid: {}, panels: { map: {}, 'ext:MyFarm:session': {} } } }] })
+  await ask('ext-sight', ['MyFarm:session', 'Nobody:here'])
+  await until(() => h.sent.some((s) => 'sync' in s))
+  expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ ext: false })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+})

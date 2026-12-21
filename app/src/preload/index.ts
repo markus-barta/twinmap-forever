@@ -23,6 +23,7 @@ import type { Optional, SetupStatus } from '../shared/setup'
 import type { TilesStatus } from '../shared/tiles-status'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
 import type { PlanAsk, PlanLeg } from '../shared/plan'
+import type { ExtTold } from '../shared/ext'
 
 contextBridge.exposeInMainWorld('twinmap', {
   onLink: (listener: (snapshot: LinkSnapshot) => void) => {
@@ -86,6 +87,16 @@ contextBridge.exposeInMainWorld('twinmap', {
   ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
+  // The panels of other addons, checked: told at load and at every change; those this window has in sight, for the game to
+  // send them, answered with what there is now (the window may have mounted after it was told); an addon turned on or off, and a
+  // feed chosen or not.
+  onExt: (listener: (told: ExtTold) => void) => {
+    ipcRenderer.on('ext', (_event, told: ExtTold) => listener(told))
+  },
+  extSight: (ids: string[], maps: number[] = []): Promise<ExtTold> => ipcRenderer.invoke('ext-sight', ids, maps),
+  extTurn: (addon: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-turn', addon, on),
+  extAct: (click: { id: string; k: string; on?: boolean }): Promise<{ seq: number; t: number } | { error: string }> => ipcRenderer.invoke('ext-act', click),
+  extChoose: (feed: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-choose', feed, on),
   onQuests: (listener: (status: QuestsStatus) => void) => {
     ipcRenderer.on('quests', (_event, status: QuestsStatus) => listener(status))
   },

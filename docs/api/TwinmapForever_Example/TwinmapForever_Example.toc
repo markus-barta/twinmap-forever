@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Example for Twinmap
+## Notes: Shows every part of TwinmapAPI.v1: two panels, a feed and a guide on Twinmap's second screen. For addon authors.
+## Author: Twinmap contributors
+## Version: 1.0
+## X-License: GPL-3.0-only
+## OptionalDeps: TwinmapForever
+
+Example.lua

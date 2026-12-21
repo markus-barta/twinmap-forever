@@ -169,6 +169,12 @@ export default {
     mapReady: 'Bereit, Spiel {version}',
   },
 
+  addons: {
+    title: 'Addons mit etwas für Twinmap',
+    error: 'Durch einen Fehler angehalten: Im Spiel nennt /twinmap api den Fehler.',
+    hint: 'Ihre Panels findet Ihr unter {edit} > {add}, ihre einzelnen Datenzeilen im Panel „{feeds}“. Was sie senden, bleibt auf Euren Geräten. Ein hier ausgeschaltetes Addon sendet nichts.',
+  },
+
   // Worded as settings.far in en/settings.ts. Flugmeister as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); Etage as map.corner.levels.
   far: {
     title: 'In Dungeons und Schlachtzügen',

@@ -4,6 +4,7 @@
 // In the live demo of the site (M31) demo.ts puts one there that plays a recorded session.
 import type { LinkSnapshot } from '../../shared/link'
 import type { Look } from '../../shared/themes'
+import type { ExtTold } from '../../shared/ext'
 import { feedbackLink } from '../../shared/feedback'
 import { pageOf } from '../../shared/setup'
 import { t } from '../../shared/i18n'
@@ -75,6 +76,15 @@ else if (!inApp) {
       listener(snapshot)
     })
   window.twinmap = {
+    onExt: (listener) =>
+      listen('ext', ({ data, lastEventId }) => {
+        ahead = Math.min(ahead, Date.now() - Number(lastEventId))
+        listener({ ...(JSON.parse(data) as ExtTold), ahead })
+      }),
+    extSight: call('ext-sight', null),
+    extTurn: call('ext-turn', undefined),
+    extAct: call('ext-act', unsent),
+    extChoose: call('ext-choose', undefined),
     onLink,
     onTiles: on('tiles'),
     onSetup: on('setup'),

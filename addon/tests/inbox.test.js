@@ -83,6 +83,36 @@ test('the setting far turned off is kept as a no, not as never told', () => {
   assert.equal(part(addon, 'tostring(parts.far)'), 'false');
 });
 
+test('the app says which panels of other addons are open: they go out while it runs, and no more once it is closed', () => {
+  const { addon } = world();
+  addon.lua(`PANEL = (...).Lane.Add("Their Addon:queue", function() return { { type = "text", text = "n " .. tostring(N) } } end)
+    CLOCK = 1000000; time = function() return CLOCK + math.floor(GetTime()) end`);
+  const lane = () => addon.plain().map(decodeStrip).filter((b) => b.section.startsWith('ext_')).map((b) => JSON.parse(b.text));
+  const now = () => Number(addon.lua('return time()'));
+  addon.run(12);
+  assert.deepEqual(lane(), [], 'nobody asked');
+  send({ ext: { open: { 'Their Addon:queue': 1, 'Not There:x': 1 } }, alive: now() });
+  addon.run(8);
+  assert.equal(lane().length, 1);
+  assert.equal(lane()[0].id, 'Their Addon:queue');
+  assert.deepEqual(lane()[0].w, [{ text: 'n nil', type: 'text' }]);
+  // The app closed: its word grows old, and a change stays here.
+  addon.run(200);
+  const before = lane().length;
+  addon.lua('N = 2; (...).Lane.Changed(PANEL)');
+  addon.run(10);
+  assert.equal(lane().length, before);
+  send({ alive: now() });
+  addon.run(8);
+  assert.deepEqual(lane().at(-1).w, [{ text: 'n 2', type: 'text' }], 'a panel this small goes whole: it is shorter than what changed');
+  send({ ext: { open: {} } });
+  addon.run(8);
+  const closed = lane().length;
+  addon.lua('N = 3; (...).Lane.Changed(PANEL)');
+  addon.run(10);
+  assert.equal(lane().length, closed);
+});
+
 const notices = (addon) => addon.printed().split('\n').filter((line) => line.includes('newer version'));
 
 test('a newer version told by the app is said in chat once, and spends no slot', () => {

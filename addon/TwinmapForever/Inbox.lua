@@ -93,6 +93,7 @@ local function Newer(a, b)
     if not n or m ~= n then return not n or m > n end
   end
 end
+ns.Newer = Newer -- Api.lua asks it of the app's version
 local announced = false
 ns.receivers.latest = function(version)
   -- Three numbers and nothing else: what comes from a file is never printed as it is.

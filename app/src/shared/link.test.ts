@@ -134,6 +134,8 @@ test('the window and the phones get the sections the window reads, and only thos
   const told = forWindow(link('open', { sections: all, updatedAt: { pos: 1, char: 2, sheet: 3, questie: 4, quests: 5, model: 6 } }))
   expect(Object.keys(told.state.sections).sort()).toEqual(['char', 'pos'])
   expect(told.state.sections.pos).toBe(all.pos)
+  // The panels of other addons go on their own, once checked (main/ext.ts): never with the snapshot.
+  expect(forWindow(link('open', { sections: all, ext: { 'A:q': { rev: 1, blocks: [], at: 1 } } })).state).not.toHaveProperty('ext')
   expect(told.state.updatedAt).toEqual({ pos: 1, char: 2, sheet: 3, questie: 4, quests: 5, model: 6 }) // when anything came: linkStatus
 })
 

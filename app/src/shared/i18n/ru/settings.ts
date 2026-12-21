@@ -167,6 +167,12 @@ export default {
     mapReady: 'Готова, версия игры {version}',
   },
 
+  addons: {
+    title: 'Аддоны с данными для Twinmap',
+    error: 'Остановлен из-за ошибки: какой именно, покажет команда /twinmap api в игре.',
+    hint: 'Их панели находятся здесь: {edit} > {add}, а отдельные строки данных в панели «{feeds}». Все, что они отправляют, остается на ваших устройствах. Выключенный здесь аддон ничего не отправляет.',
+  },
+
   // Worded as settings.far in en/settings.ts. Распорядитель полетов as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); этаж as map.corner.levels.
   far: {
     title: 'В подземельях и рейдах',

@@ -17,6 +17,8 @@
   let {
     title,
     item, // an item found: its picture from the player's game stands beside the name
+    file, // or a picture of the game by its file: a mark of another addon (M35-F10)
+    from, // a mark of another addon: its name, under the title with the plug
     notes = [], // what the point is, when it is a pin of the map: whose quest, what service
     where, // zone coordinates, or nothing
     way, // distance, direction and time from the character, when it is on this map
@@ -43,6 +45,8 @@
     title: string
     ring?: boolean
     item?: number
+    file?: number
+    from?: string
     notes?: string[]
     where: string
     way: { far: string; time: string } | null
@@ -125,8 +129,9 @@
   {#if saved}
     <input class="name" aria-label={t('map.label.pinName')} value={title} maxlength="60" spellcheck="false" onchange={(e) => onrename(e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
   {:else}
-    <h3>{#if item}<img class="pic" src="{TILES}/items/{item}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{/if}{title}</h3>
+    <h3>{#if item}<img class="pic" src="{TILES}/items/{item}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{:else if file}<img class="pic" src="{TILES}/pictures/{file}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{/if}{title}</h3>
   {/if}
+  {#if from}<p class="from"><Glyph name="plug" size={14} />{from}</p>{/if}
   {#each notes as note}<p>{note}</p>{/each}
   {#if where}<p class="dim">{where}</p>{/if}
   {#if way}<p>{t('map.label.far', { far: way.far, time: way.time })}</p>{/if}
@@ -231,6 +236,12 @@
     margin: 0;
   }
   .dim {
+    color: var(--text-dim);
+  }
+  .from {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     color: var(--text-dim);
   }
   /* Sending and Sent are shorter words: the button keeps its width, so the one beside it stays put. */

@@ -248,7 +248,8 @@ local function BuildPos()
     out.inst = inst
   end
   -- In a fight only this section goes out: the app says so, instead of showing the rest as fresh.
-  if Try(InCombatLockdown) then out.combat = true end
+  -- held: the panels of other addons with something new that waits for the end of it (Lane.lua).
+  if Try(InCombatLockdown) then out.combat, out.held = true, ns.Lane.Held() end
   local load = loading and GetTime() - loadingSince or Loaded() and loadedFor
   if load and load > 0 then out.load = Round(load, 0.1) end
   return out
@@ -527,15 +528,12 @@ local function Begin(cells)
   steps[1], steps[2] = { "plain", SHOWN }, { "negative", SHOWN }
 end
 
-local function Enqueue(s, json)
-  local name = s.name
-  for i = #queue, 1, -1 do
-    if queue[i].name == name then table.remove(queue, i) end
-  end
+-- The blocks a section's text is cut in, as long as the edge holds, each ready to be encoded.
+local function Cut(name, json, combat)
   version = version % 9999 + 1
-  local parts, pos = {}, 1
+  local parts, items, pos = {}, {}, 1
   local chunk = math.floor(RowCells() * 3 / 8) - RESERVED
-  if chunk < 1 then return end -- an edge of 109 cells or fewer holds no data: nothing to cut (a window being made or minimised)
+  if chunk < 1 then return items end -- an edge of 109 cells or fewer holds no data: nothing to cut (a window being made or minimised)
   while pos <= #json do
     local stop = math.min(pos + chunk - 1, #json)
     -- Never cut a UTF-8 character: each chunk is decoded on its own.
@@ -547,7 +545,17 @@ local function Enqueue(s, json)
     pos = stop + 1
   end
   for i, part in ipairs(parts) do
-    local item = { name = name, combat = s.combat, text = table.concat({ name, version, i, #parts, part }, US) }
+    items[i] = { name = name, combat = combat, text = table.concat({ name, version, i, #parts, part }, US) }
+  end
+  return items
+end
+ns.Cut = Cut
+
+local function Enqueue(s, json)
+  for i = #queue, 1, -1 do
+    if queue[i].name == s.name then table.remove(queue, i) end
+  end
+  for i, item in ipairs(Cut(s.name, json, s.combat)) do
     if s.first then table.insert(queue, i, item) else queue[#queue + 1] = item end
   end
 end
@@ -590,14 +598,16 @@ local function Tick(now, combat)
       end
     end
   end
-  return busy
+  -- The lane works only while nothing of ours waits to be drawn: its work would hold the drawing back.
+  return busy or (#queue == 0 and ns.Lane.Tick(now, combat))
 end
 
--- The next block to draw: in combat, the first one allowed there.
+-- The next block to draw: in combat, the first one allowed there. With none of ours waiting, one of the other addons'.
 local function Next(combat)
   for i, item in ipairs(queue) do
     if item.combat or not combat then return table.remove(queue, i) end
   end
+  if not combat then return ns.Lane.Take(GetTime()) end
 end
 
 -- The cells of the next block, if there is one.
@@ -611,6 +621,7 @@ end
 -- Everything is sent again, changed or not: asked for when someone new is reading the strip.
 function ns.ResendAll()
   for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end
+  ns.Lane.Reset()
 end
 
 -- The window changed size, or the strip its edge: the edge has another length and another pixel
@@ -619,7 +630,7 @@ local cutFor -- the edge the blocks in the queue were cut for
 local function Recut()
   sized, paintedCells = nil, nil
   queue, steps, ahead, timer = {}, {}, nil, 0
-  for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end
+  ns.ResendAll()
 end
 
 local driver = CreateFrame("Frame")
@@ -661,7 +672,7 @@ driver:SetScript("OnUpdate", function(_, elapsed)
   end
   if paused then -- back on: nothing went out meanwhile, so everything is sent again
     paused = false
-    for _, s in ipairs(SECTIONS) do s.nextAt, s.json = 0, nil end
+    ns.ResendAll()
   end
   local now = GetTime()
   if now < startAt then return end

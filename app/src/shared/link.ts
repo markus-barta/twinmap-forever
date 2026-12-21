@@ -37,11 +37,12 @@ export function keptSections(before: LinkSnapshot | null, next: LinkSnapshot): L
 /** The sections the window reads (App.svelte, and linkStatus): the only ones sent to it and to the phones. Main keeps the rest (sheet, questie, quests, objectives, model). */
 export const WINDOW_SECTIONS = ['bg', 'char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time', 'waypoint']
 
-/** The snapshot as the window and the phones get it: only the sections they read; when each section came stays whole, for linkStatus. */
+/** The snapshot as the window and the phones get it: only the sections they read, and nothing of other addons, whose panels
+ * go checked and on their own (main/ext.ts); when each section came stays whole, for linkStatus. */
 export function forWindow(link: LinkSnapshot): LinkSnapshot {
-  const all = link.state.sections, sections: GameState['sections'] = {}
+  const all = link.state.sections, sections: GameState['sections'] = {}, { ext: _, ...state } = link.state
   for (const name of WINDOW_SECTIONS) if (name in all) sections[name] = all[name]
-  return { ...link, state: { ...link.state, sections } }
+  return { ...link, state: { ...state, sections } }
 }
 
 /**

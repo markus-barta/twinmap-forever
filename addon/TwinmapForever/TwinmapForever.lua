@@ -1,7 +1,7 @@
 -- Twinmap Forever, the in-game half. It reads and draws; it never acts for the player.
 local _, ns = ...
 
-ns.VERSION = "1.9.1" -- same as the .toc; a test keeps the two in step
+ns.VERSION = "1.10.0" -- same as the .toc; a test keeps the two in step
 ns.PROTOCOL = 2 -- the app refuses a strip whose protocol it does not know; 2 since the app tells everything through the fonts, so that an app from before says to update itself
 
 -- For every file: a call to the game that may fail or be missing, and values the game may hide (issecretvalue).
@@ -51,6 +51,8 @@ SlashCmdList["TWINMAP"] = function(msg)
     ns.db.paused = not ns.db.paused
     ns.Say(ns.db.paused and "command.paused" or "command.on")
     if ns.linkPaused then ns.Say("command.appPausedToo") end
+  elseif word == "api" then
+    ns.ApiReport()
   else
     print(ns.T("status.version", { version = ns.VERSION, protocol = ns.PROTOCOL }))
     if ns.linkPaused then print(ns.L["status.appPaused"]) end

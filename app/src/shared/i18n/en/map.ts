@@ -343,4 +343,8 @@ export default {
     // Its tooltip: dragging the sun round the ring changes the hour of the light; a click follows the game's hour again.
     ringTip: "Drag to move the sun. Click to go back to the game's hour.",
   },
+  // The marks of other addons on the map (M35-F10): under a mark that stands for several lying close, in its tooltip. {count}: a number, 2 or more.
+  marks: {
+    many: '{count} here. Click to come closer.',
+  },
 }

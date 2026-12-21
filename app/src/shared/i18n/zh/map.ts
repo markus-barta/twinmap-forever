@@ -238,4 +238,7 @@ export default {
     ring: '光照时间',
     ringTip: '拖动以移动太阳。点击回到游戏时间。',
   },
+  marks: {
+    many: '此处 {count} 个。点击放大。',
+  },
 }

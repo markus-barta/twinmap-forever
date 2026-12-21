@@ -1,6 +1,7 @@
 // What the app knows about the character and about its link with the game: the one place.
 // It is fed the readings of the strip, one after the other, and nothing else changes it.
 import type { MinimapPlace } from './minimap'
+import { withMessage, type ExtPanel } from './ext'
 import { PROTOCOL, type Reading } from './strip'
 import { t } from './i18n'
 
@@ -27,6 +28,8 @@ export interface Position {
   load?: number
   /** True in a fight: only the position comes through, the rest waits for its end. */
   combat?: boolean
+  /** In a fight: the panels of other addons with something new that waits for its end, by the section each comes in. */
+  held?: string[]
 }
 
 /** Level and experience. At the level cap the game tells no experience. */
@@ -95,6 +98,10 @@ export interface GameState {
   sections: { pos?: Position; char?: Character; [name: string]: unknown }
   /** When each section last arrived whole, in milliseconds. */
   updatedAt: Record<string, number>
+  /** The panels of other addons, by id (ext.ts), not checked yet: main alone has them (main/ext.ts). Missing while none came. */
+  ext?: Record<string, ExtPanel>
+  /** When the game's interface last started over (a login, a /reload), or was first heard. */
+  since?: number
   /** Set while the addon speaks a protocol this app does not. */
   protocol: ProtocolMismatch | null
   /** Blocks read, blocks that went by unseen, and strips seen but unreadable. */
@@ -152,7 +159,8 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
     state.blocks++
     // The number restarts when the game's interface reloads: going down is not a loss.
     if (lastId !== null && reading.id > lastId) state.lost += reading.id - lastId - 1
-    if (lastId !== null && reading.id < lastId) since = now
+    if (lastId !== null && reading.id < lastId) state.since = since = now
+    state.since ??= now
     lastId = reading.id
 
     let section = pending.get(reading.section)
@@ -173,6 +181,11 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
     try {
       const data: unknown = JSON.parse(json)
       if (typeof data !== 'object' || data === null) throw new Error('not an object')
+      // A message of a panel of another addon, not a section: it says what changed, and each counts.
+      if (reading.section.startsWith('ext_')) {
+        state.ext = withMessage(state.ext ?? {}, data, now, reading.section)
+        return
+      }
       state.sections[reading.section] = data
       state.updatedAt[reading.section] = now
       texts.set(reading.section, json)
@@ -184,6 +197,7 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
             delete state.updatedAt[key]
             texts.delete(key)
           }
+      if (name !== undefined && who !== undefined && name !== who && state.ext) state.ext = Object.fromEntries(Object.entries(state.ext).filter(([, p]) => p.at >= since))
       if (name !== undefined) who = name
     } catch {
       state.corrupt++ // every block passed its checksum, yet the whole does not read: parts of two versions

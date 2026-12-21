@@ -2,6 +2,27 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.10.0 - 2026-12-21
+
+### New
+
+- **Other addons on your second screen.** Addons can now send their own data to Twinmap: panels for your workspaces (Edit layout > Add panel), one-line feeds in the new Feeds panel, guides in the Guide panel, marks on the map with a layer of their own in Filters, buttons in their panels and notices in Attention. Nothing shows until you add it, and Settings > Game and addons turns any addon off. Addons that already publish a LibDataBroker feed, such as gold per hour or free bag slots, can be picked in Feeds as they are.
+- **Choose where to install.** The Windows installer now asks for the folder, so Twinmap can go on another disk, and the map it builds from the game, near a gigabyte, goes with it. To move Twinmap, run the installer again and choose the new folder.
+
+### Changed
+
+- **Your arrow in more dungeons.** Twinmap finds your place more often in Stratholme, in the caves of Razorfen Kraul and in eleven other dungeons, among them The Temple of Atal'Hakkar, Lower Blackrock Spire, Blackmaw Hold, Scarlet Monastery and Shadowfang Keep. A place lost is found again sooner, also right after a door.
+- **One icon for each vein.** Where the game may put one of several ores, the map showed them all on top of each other, so Arathi Highlands looked full of Truesilver. Each place now has one icon, the common ore of the zone, and its tooltip names the others that may stand there.
+- **Your zoom is kept.** Coming out of a dungeon and opening Twinmap again, the map comes back as near as you had it, instead of showing the whole zone.
+- **"Connected" in a fight.** The state at the top stays "Connected" during a fight, instead of changing at every pull.
+
+### Fixed
+
+- **Quest objectives with Questie's own turned off.** With "Blizzard Objectives" chosen in Questie, or its objectives unticked, the map showed none. It now places them from your quest log.
+- **A black map in a dungeon.** Going into a dungeon from the 3D view could leave the map black. It now shows the whole dungeon, as from the 2D view.
+- **The phone stuck on its first screen.** The page on a phone or tablet could stay on its opening screen. It now opens every time.
+- **Add panel.** The last entries of Add panel could hide under the map and could not be clicked.
+
 ## 1.9.1 - 2026-12-19
 
 ### Changed

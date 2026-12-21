@@ -205,7 +205,7 @@
   @media (max-width: 760px) {
     .who {
       padding: 0 8px;
-      max-width: 40vw;
+      max-width: min(40vw, 100%);
     }
     .level,
     .seen {

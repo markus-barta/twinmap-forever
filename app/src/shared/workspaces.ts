@@ -5,8 +5,9 @@
 export const WORKSPACES_VERSION = 1
 
 /** The panels there are, by their id: a panel of a layout kept that is none of these is taken out, but for Items, which
- * became the four of the Character workspace (M20-F8), and the Auction House, which became its search (M20-F9). */
-export const PANELS = ['map', 'now', 'character', 'bags', 'bank', 'inventory', 'professions', 'spellbook', 'talents', 'search', 'item', 'mine', 'alerts', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide', 'web'] as const
+ * became the four of the Character workspace (M20-F8), and the Auction House, which became its search (M20-F9), and for the
+ * panels of other addons, whose ids extOf knows (ext.ts): one whose addon is not there today keeps its place. */
+export const PANELS = ['map', 'now', 'character', 'bags', 'bank', 'inventory', 'professions', 'spellbook', 'talents', 'search', 'item', 'mine', 'alerts', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide', 'web', 'feeds'] as const
 
 /** The panels of the Character workspace, in the order they are laid out at first. */
 export const CHARACTER = ['character', 'bags', 'bank', 'inventory'] as const

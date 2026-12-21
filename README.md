@@ -202,6 +202,10 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 
 > **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
 
+## For addon authors
+
+Your addon can put its own data on the second screen: panels, one-line feeds, guides, marks on the map and buttons. You describe them in Lua as plain data, and Twinmap draws them on the monitor and on phones, in the player's theme. Start with [the API documentation](docs/api.md); [an example addon](docs/api/TwinmapForever_Example) shows every part of it.
+
 ## Feedback
 
 Found a bug, or have an idea? In the app, **Feedback** sends us your message. You can also [open an issue](https://github.com/catubba/twinmap-forever/issues/new/choose) or write to dev@twinmap.app, in English or in Italian.

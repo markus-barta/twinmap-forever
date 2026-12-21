@@ -22,6 +22,7 @@
   import { savedFrom } from '../../shared/saved'
   import { kept as keptByApp } from './kept.svelte'
   import type { Alert } from '../../shared/ah'
+  import type { ExtNotice } from '../../shared/ext'
   import { coins } from '../../shared/items'
   import { distance, num, t } from '../../shared/i18n'
   import { add, frame, PART_DRAG, section, titleOf } from './frame.svelte'
@@ -46,6 +47,7 @@
     back, // dead: where to walk to live again, the corpse or the door of the dungeon it lies in
     met, // alerts on auction prices that were met (M18-F10), until they are removed
     onalerts, // a met alert was clicked: the Alerts of the auction house
+    notices = [], // the lines of other addons for Attention (M35-F12), with the name of their addon
     onpick,
     onpoint,
     onsent,
@@ -72,6 +74,7 @@
     back: (Place & { name: string; door: boolean }) | null
     met: Alert[]
     onalerts: () => void
+    notices?: (ExtNotice & { addon: string })[]
     onsent: (t: number) => void
     onarrive: () => void
     onend: () => void
@@ -194,6 +197,19 @@
   }
   // Attention: what wants doing first. Its one row for now: dead, the way back to life.
   const attention = $derived<NowRow[]>(back ? [{ key: 'death', name: back.name, kind: back.door ? t('app.now.entrance') : t('app.now.corpse'), tone: 'service', continent: back.continent, at: back.at }] : [])
+  // The lines of other addons: one with a place shows it on the map at a click; the x hides one until its addon changes its words.
+  let shut = $state<Record<string, string>>((() => {
+    try {
+      return JSON.parse(localStorage.getItem('notices-shut') ?? '{}') as Record<string, string>
+    } catch {
+      return {}
+    }
+  })())
+  const notes = $derived(notices.filter((n) => shut[n.id] !== n.text).map((n) => ({ n, spot: n.place ? whereIs(maps, n.place) : null })))
+  function hide(n: ExtNotice): void {
+    shut = { ...Object.fromEntries(Object.entries(shut).filter(([id]) => notices.some((x) => x.id === id))), [n.id]: n.text }
+    localStorage.setItem('notices-shut', JSON.stringify(shut))
+  }
   const toBack = feet(() => (me && back && back.continent === me.continent ? { continent: me.continent, from: me.at, to: [back.at], reach: FAR } : null), 20)
 </script>
 
@@ -250,7 +266,7 @@
   <div class="block-home"><div class="block surface" use:section={'attention'}>
   {@render handle('attention')}
   <Stops id="attention">
-  {#if (attention.length && me) || met.length}
+  {#if (attention.length && me) || met.length || notes.length}
     {@render title('attention', t('app.now.attention'))}
     {#if !folded.attention}<div class="rows attention">
       {#each met as a (a.t)}
@@ -259,6 +275,20 @@
           <span>{a.when === 'appears' ? t('app.now.onSale') : a.when === 'below' ? t('app.now.cheaper') : t('app.now.dearer')}</span>
           <span class="num">{a.at === null ? '' : coins(a.at).map(([n, c]) => `${n}${c}`).join(' ')}</span>
         </button>
+      {/each}
+      {#each notes as { n, spot } (n.id)}
+        {@const way = spot && me && spot.continent === me.continent ? wayOf(me.at, spot.at) : null}
+        {@const go = spot ? () => pick({ key: n.id, name: n.text, kind: n.addon, tone: 'service', continent: spot.continent, at: spot.at }) : undefined}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex: a button exactly when it has a place to go to -->
+        <div class="row note tone-{n.tone ?? ''}" class:go role={go ? 'button' : undefined} tabindex={go ? 0 : undefined} aria-current={n.id === chosen} onclick={go} onkeydown={(e) => go && e.key === 'Enter' && go()}>
+          <span title={n.text}>{n.text}</span>
+          <span class="whose" title={n.addon}><Glyph name="plug" size={12} /><span>{n.addon}</span></span>
+          <span class="num">{way ? distance(way.yards) : ''}</span>
+          <span class="end">
+            {#if way}<Glyph name="direction" size={12} turn={way.turn} />{/if}
+            <button class="x" aria-label="{t('common.close')}: {n.text}" title={t('common.close')} onclick={(e) => (e.stopPropagation(), hide(n))}><Glyph name="close" size={12} /></button>
+          </span>
+        </div>
       {/each}
       {#each me ? attention : [] as row (row.key)}
         {@const way = row.continent === me!.continent ? { ...wayOf(me!.at, row.at), ...(toBack.yards(row.at) === undefined ? {} : { yards: toBack.yards(row.at)! }) } : null}
@@ -494,6 +524,73 @@
   }
   .attention .row > :nth-child(2) {
     color: var(--text-dim);
+  }
+  /* A line of another addon: its words, whose it is with the plug, the way there when it has a place; the x on hover. */
+  .attention .note {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 60px 12px;
+    cursor: default;
+  }
+  .attention .note.go {
+    cursor: pointer;
+  }
+  .attention .whose {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 120px;
+    overflow: hidden;
+    font: var(--t-small);
+    white-space: nowrap;
+  }
+  .attention .whose > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .attention .note .end {
+    display: grid;
+    place-items: center;
+  }
+  .attention .note .end > :global(*) {
+    grid-area: 1 / 1;
+  }
+  .attention .x {
+    display: grid;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    visibility: hidden;
+  }
+  .attention .note:hover .x,
+  .attention .note:focus-within .x {
+    visibility: visible;
+  }
+  .attention .note:hover .end > :global(svg) {
+    visibility: hidden;
+  }
+  .attention .x:hover {
+    color: var(--text);
+  }
+  .attention .tone-good > :first-child {
+    color: var(--done);
+  }
+  .attention .tone-warn > :first-child {
+    color: var(--warn);
+  }
+  .attention .tone-bad > :first-child {
+    color: var(--objective);
+  }
+  .attention .tone-accent > :first-child {
+    color: var(--accent);
+  }
+  .attention .tone-dim > :first-child {
+    color: var(--text-dim);
+  }
+  @media (pointer: coarse) {
+    .attention .x {
+      visibility: visible;
+    }
   }
   .placeless .row:hover {
     background: none;

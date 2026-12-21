@@ -7,6 +7,7 @@ import { after, type SetupStatus } from '../shared/setup'
 import { ZOOMS } from '../shared/window'
 import { webKeptOf, type WebKept } from '../shared/web-pages'
 import { workspacesOf, type Workspaces } from '../shared/workspaces'
+import { extKeptOf, type ExtKept } from '../shared/ext'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
 import { GUIDE_FOLDERS } from '../shared/guide'
@@ -55,6 +56,8 @@ export interface Settings {
   accent?: string
   /** Compact rows (M29-F6); missing is normal. */
   density?: 'compact'
+  /** The other addons that have something for Twinmap (main/ext.ts): those turned off, and the names of what they offered. */
+  addons?: ExtKept
 }
 
 /** The settings as they were saved; nothing where the file is missing or is not ours. */
@@ -62,8 +65,8 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density } = read as Record<string, unknown>
-    const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density, addons } = read as Record<string, unknown>
+    const spaces = workspacesOf(workspaces), pages = webKeptOf(web), others = extKeptOf(addons)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
       ...(setupDone === true ? { setupDone } : {}),
@@ -83,6 +86,7 @@ export function readSettings(file: string): Settings {
       ...(themeOf(theme) !== DEFAULT_THEME ? { theme: themeOf(theme) } : {}),
       ...(accentOf(accent) !== 'theme' ? { accent: accentOf(accent) } : {}),
       ...(densityOf(density) === 'compact' ? { density: 'compact' as const } : {}),
+      ...(others.off.length || others.feeds.length || others.known.length ? { addons: others } : {}),
     }
   } catch {
     return {}

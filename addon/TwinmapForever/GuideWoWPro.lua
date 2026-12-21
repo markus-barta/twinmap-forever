@@ -49,7 +49,7 @@ local function Plain(s)
   return Text((s:gsub("\\n", " "):gsub("%[/?color[^%]]*%]", "")))
 end
 
--- Where a step goes: the first place of its map column, on its zone, else the guide's. "PLAYER" goes nowhere.
+-- Where a step goes: the first place of its map column (percent), on its zone, else the guide's. "PLAYER" goes nowhere.
 local function At(i)
   local x, y = tostring(W().map[i] or ""):match("^%s*([%d.]+)%s*,%s*([%d.]+)")
   x, y = tonumber(x), tonumber(y)
@@ -60,17 +60,17 @@ local function At(i)
     local ok, _, id = pcall(W().ValidZone, W(), zone, true)
     m = ok and tonumber(id) or nil
   end
-  if m then return { m = m, x = x, y = y } end
+  if m then return { map = m, x = x / 100, y = y / 100 } end
 end
 
 -- The step WoW-Pro says is on is current, even marked done a moment before WoW-Pro moves on.
 local function State(i, char, active)
-  if i == active then return "c" end
-  if char.completion and char.completion[i] then return "d" end
-  if char.skipped and char.skipped[i] then return "s" end
+  if i == active then return "current" end
+  if char.completion and char.completion[i] then return "done" end
+  if char.skipped and char.skipped[i] then return "skipped" end
   -- Passed over by WoW-Pro before the step on (not for now: level, prerequisite, optional); a sticky one stays shown.
-  if active and i < active and not W().sticky[i] then return "x" end
-  return "n"
+  if active and i < active and not W().sticky[i] then return "later" end
+  return "next"
 end
 
 ns.GuideSource({
@@ -110,16 +110,16 @@ ns.GuideSource({
     local gid = Open()
     if not gid or Count() == 0 then return nil end
     local g = W().Guides[gid]
-    local shown = {}
-    for i = 1, Count() do shown[i] = i end
-    return { id = gid, title = Text(g.name) or Text(g.nickname) or gid, group = Text(g.guidetype), shown = shown }
+    local steps = {}
+    for i = 1, Count() do steps[i] = i end
+    return { id = gid, title = Text(g.name) or Text(g.nickname) or gid, group = Text(g.guidetype), steps = steps }
   end,
   -- One step as its row in WoW-Pro's window: its name, and one line of its kind with the note under it.
   step = function(i)
     local w = W()
     local name, note = Plain(w.step[i]), Plain(w.note[i])
     local q = tonumber(tostring(w.QID[i] or ""):match("^%d+"))
-    return { n = i, title = name or note or ("#" .. i), lines = { { k = KINDS[w.action[i]] or "note", t = note or name, q = q } }, at = At(i) }
+    return { n = i, title = name or note or ("#" .. i), lines = { { kind = KINDS[w.action[i]] or "note", text = note or name, quest = q } }, place = At(i) }
   end,
   live = function()
     local char, active = Char(), W().ActiveStep
@@ -127,16 +127,15 @@ ns.GuideSource({
     for i = 1, Count() do
       local s = State(i, char, active)
       st[i] = s
-      if s == "c" then cur = i end
-      if s == "c" or (cur and s == "n" and ahead < 3) then
-        if s == "n" then ahead = ahead + 1 end
-        ln[#ln + 1] = { i, { 0 } }
+      if s == "current" then cur = i end
+      if s == "current" or (cur and s == "next" and ahead < 3) then
+        if s == "next" then ahead = ahead + 1 end
+        ln[i] = { {} }
       end
     end
-    return { id = Open(), cur = cur, st = table.concat(st), ln = ln, target = ns.TomTomTarget and ns.TomTomTarget("WoWPro") or nil }
+    local t = ns.TomTomTarget and ns.TomTomTarget("WoWPro")
+    return { id = Open(), current = cur, states = st, lines = ln, target = t and { map = t.m, x = t.x / 100, y = t.y / 100, label = t.label } }
   end,
-  -- The window numbers nothing: a step is its index.
-  index = function(n) if n >= 1 and n <= Count() then return n end end,
   can = function(c) return c == "skip" and type(W().SkipStep) == "function" end,
   commands = {
     skip = function() return W().SkipStep(W().ActiveStep) end,

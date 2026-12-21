@@ -24,7 +24,8 @@
   import { DUNGEON_PINS } from '../../shared/dungeon-pins'
   import { gameName, setGameNames } from '../../shared/game-names'
   import { NEW_DUNGEON_PINS } from '../../shared/new-dungeon-pins'
-  import { wayOf, zonesByArea } from '../../shared/now'
+  import { wayOf, whereIs, zonesByArea } from '../../shared/now'
+  import type { ExtTold } from '../../shared/ext'
   import { MORE_BOSS_PINS } from '../../shared/more-boss-pins'
   import { PIN_HEIGHTS } from '../../shared/pin-heights'
   import { DUNGEON_ROUTES } from '../../shared/dungeon-routes'
@@ -62,7 +63,7 @@
   import { kept as keptByApp } from './kept.svelte'
   import { pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, type SavedPin } from '../../shared/saved'
   import { markPart, sendState, type GameMark, type Inbox, type Pin } from '../../shared/send'
-  import { companionPin, pin, pinSize, playerPin } from './marks'
+  import { companionPin, GLYPHS, pin, pinSize, playerPin } from './marks'
   import { mapLook, objectives, questPin } from './packs.svelte'
   import { COLOURS } from './look'
   import { ZONE_LEVELS, zoneDifficulty } from '../../shared/zone-levels'
@@ -71,7 +72,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -156,7 +157,7 @@
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
   // pin: the same point as the game names it, a zone map and a place on it; none where no zone is.
-  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead } | null>(null)
+  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead; from?: string; file?: number } | null>(null)
   // A vendor or a trainer labelled: its panel opens at the top of the side panel (NpcPanel.svelte).
   // A trainer inside a dungeon clicked or found (dungeon-trainers.ts): its panel opens as for a pin of the world map, with no label.
   let insideNpc = $state<FixedPin | null>(null)
@@ -1918,8 +1919,8 @@
   const fixedCanvas = new FixedCanvas({ padding: 0.5 })
   const pictures = new Map<string, HTMLImageElement>()
   let pictureCame = false
-  function pictureOf(name: string): HTMLImageElement {
-    let picture = pictures.get(name)
+  function pictureOf(name: string, folder = 'icons'): HTMLImageElement {
+    let picture = pictures.get(`${folder}/${name}`)
     if (!picture) {
       picture = new Image()
       // The pins already painted plain are painted again, once for all the pictures of a frame.
@@ -1931,8 +1932,8 @@
           drawFixed()
         })
       }
-      picture.src = `${TILES}/icons/${name}.png`
-      pictures.set(name, picture)
+      picture.src = `${TILES}/${folder}/${name}.png`
+      pictures.set(`${folder}/${name}`, picture)
     }
     return picture
   }
@@ -1941,11 +1942,11 @@
   // read while Leaflet paints, inside whatever effect moved the map, a state would tie that effect to the 3D view.
   let hidden2d = false
   const FixedPinMark = L.CircleMarker.extend({
-    _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement; size?: number; count?: number } }) {
+    _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement; size?: number; count?: number; ring?: string } }) {
       if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
-  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number }) => L.CircleMarker
+  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }) => L.CircleMarker
   const fixedGroup = L.layerGroup()
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
@@ -1957,7 +1958,7 @@
     })
   })
   // The label is open on a pin of the map: a ring around the pin instead of the dot, which would hide it.
-  const onPin = $derived(!!labelled && labelled.continent === continent && !inside && laid.some((l) => at(labelled!.units).equals(l.at, 1e-6)))
+  const onPin = $derived(!!labelled && labelled.continent === continent && !inside && (!!labelled.from || laid.some((l) => at(labelled!.units).equals(l.at, 1e-6))))
   // What is drawn now: more than the view, so that the map can move a little (it does all the time
   // while it follows the character) without the pins being made again.
   let drawnFor: { view: L.LatLngBounds; far: number } | null = null
@@ -1967,7 +1968,7 @@
   function drawFixed(): void {
     fixedGroup.clearLayers()
     drawnFor = null
-    if (!map || inside) return void fixedGroup.remove()
+    if (!map || inside) return void (fixedGroup.remove(), sightOfMarks(null))
     fixedGroup.addTo(map)
     const view = map.getBounds().pad(threeD ? 2 : 0.5), far = map.getZoom() // the 3D view sees farther, to the fog
     drawnFor = { view, far }
@@ -2023,11 +2024,91 @@
           .addTo(fixedGroup)
       }
     }
+    drawMarks(view, far)
   }
   $effect(() => {
-    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, skills, marked, flights, travel, ext, marksOff]
     drawFixed()
   })
+
+  // The marks of other addons (TwinmapAPI.v1, M35-F10): a set of them is a layer of Filters, on until the player turns it
+  // off; the game is asked for the sets on and the zones in sight (sightOfMarks), and builds them for those. Painted on the
+  // canvas of the services, the game's picture in a lavender ring; those that would lie on each other within GATHER_MARKS
+  // pixels are one, with how many. Their titles and notes are the addon's words: written as text, never as markup.
+  const GATHER_MARKS = 28, MAPS_ASKED = 12
+  const markSets = $derived((ext?.addons ?? []).filter((a) => a.here && !ext!.off.includes(a.id)).flatMap((a) => (a.marks ?? []).filter((m) => !m.off).map((m) => ({ ...m, addon: a.title }))))
+  const marksOffKept = localStorage.getItem('marks-off')
+  let marksOff = $state<string[]>(((): string[] => {
+    try {
+      const read: unknown = JSON.parse(marksOffKept ?? '[]')
+      return Array.isArray(read) ? read.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })())
+  function setMarks(ids: string[], on: boolean): void {
+    marksOff = on ? marksOff.filter((id) => !ids.includes(id)) : [...new Set([...marksOff, ...ids])]
+    localStorage.setItem('marks-off', JSON.stringify(marksOff))
+  }
+  let sightSaid = ''
+  /** Tells which sets of marks are on, and the zones the map has in sight, nearest the middle first; nothing while none is on. */
+  function sightOfMarks(view: L.LatLngBounds | null): void {
+    const ids = markSets.filter((m) => !marksOff.includes(m.id)).map((m) => m.id), middle = view?.getCenter()
+    // ponytail: the zones of the continent only; a dungeon's own map is not asked, until an addon has marks to put in one.
+    const zones = !ids.length || !view || !middle || inside ? [] : [...zonesByArea(maps, continent).values()].flatMap((z) => {
+      if (!z.rect) return []
+      const [a, b] = unitsOfRect(z.rect), box = L.latLngBounds(at(a), at(b)), c = box.getCenter()
+      return box.intersects(view) ? [{ id: z.id, far: Math.hypot(c.lat - middle.lat, c.lng - middle.lng) }] : []
+    }).sort((a, b) => a.far - b.far).slice(0, MAPS_ASKED).map((z) => z.id)
+    const said = `${ids.join()}|${zones.join()}`
+    if (said === sightSaid) return
+    sightSaid = said
+    untrack(() => onmarks?.(ids, zones))
+  }
+  const PLUG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${GLYPHS.plug}"/></svg>`
+  /** A line with the plug and the addon's name, as beside the title of its panels. */
+  const fromLine = (addon: string): HTMLElement => {
+    const line = Object.assign(document.createElement('span'), { className: 'from' })
+    line.innerHTML = PLUG // ours: the addon's name goes in as text below
+    line.append(` ${addon}`)
+    return line
+  }
+  function drawMarks(view: L.LatLngBounds, far: number): void {
+    sightOfMarks(view)
+    const points = markSets.filter((set) => !marksOff.includes(set.id)).flatMap((set) =>
+      (ext?.panels[set.id]?.marks ?? []).flatMap((m) => {
+        const where = whereIs(maps, m)
+        if (!where || where.continent !== continent) return []
+        const ll = at(where.at)
+        if (!view.contains(ll)) return []
+        const p = map!.project(ll, far)
+        return [{ x: p.x, y: p.y, ll, m, set, zone: where.zone }]
+      }),
+    )
+    for (const group of gathered(points, GATHER_MARKS)) {
+      const { m, set, zone, ll: alone } = group.of[0]!, many = group.of.length > 1
+      const where = many ? map!.unproject([group.x, group.y], far) : alone
+      const title = m.title ?? set.title
+      new FixedPinMark(where, { renderer: fixedCanvas, radius: 9, lozenge: false, ring: COLOURS.addon, size: 22, picture: pictureOf(String(m.icon ?? set.icon), 'pictures'), bubblingMouseEvents: false, ...(many && { count: group.of.length }) })
+        .bindTooltip(
+          () => {
+            const tip = document.createElement('span')
+            tip.append(Object.assign(document.createElement('b'), { textContent: many ? set.title : title }), document.createElement('br'), fromLine(set.addon))
+            if (many) tip.append(document.createElement('br'), t('map.marks.many', { count: group.of.length }))
+            else if (m.note) tip.append(document.createElement('br'), m.note)
+            return tip
+          },
+          { direction: 'top', offset: [0, -11], className: 'tip' },
+        )
+        .on('click', () => {
+          // Many: the map comes closer, where they part.
+          if (many) return void map!.setView(where, Math.min(map!.getMaxZoom(), far + 2))
+          labelPin({ x: where.lng, y: -where.lat }, title, m.note ? [m.note] : [], { zone, place: { x: m.x, y: m.y } })
+          if (labelled) (labelled.from = set.addon), (labelled.file = m.icon ?? set.icon)
+        })
+        .addTo(fixedGroup)
+    }
+  }
 
   // The doors of the dungeons and the flight routes of the character's side, from the game's own tables.
   let travel = $state.raw<Travel>({ doors: [], nodes: [], routes: [] })
@@ -2622,6 +2703,8 @@
     <PointLabel
       title={savedIndex >= 0 ? pointName : labelled.title}
       item={labelled.item}
+      file={labelled.file}
+      from={labelled.from}
       notes={labelled.notes}
       where={labelled.where}
       {way}
@@ -2750,6 +2833,17 @@
           {/each}
         {/if}
       {/each}
+      <!-- The marks of other addons (M35-F10): one group, as in Add panel; each set with its picture and its addon. -->
+      {#if markSets.length}
+        {@const all = markSets.map((m) => m.id)}
+        {@const on = all.every((id) => !marksOff.includes(id))}
+        <button class="group" aria-pressed={on} title={on ? t('map.layers.hideAll', { group: t('app.ext.fromAddons') }) : t('map.layers.showAll', { group: t('app.ext.fromAddons') })} onclick={() => setMarks(all, !on)}>{t('app.ext.fromAddons')}</button>
+        {#each markSets as set (set.id)}
+          <label class="item" title={set.about}>
+            <input type="checkbox" class="check" checked={!marksOff.includes(set.id)} onchange={(e) => setMarks([set.id], e.currentTarget.checked)} /><img class="ico" src="{TILES}/pictures/{set.icon}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{set.title}<span class="num addon">{set.addon}</span>
+          </label>
+        {/each}
+      {/if}
     </div>
     </div>
   {/if}
@@ -3060,6 +3154,22 @@
   }
   .layers .num {
     font: var(--t-small);
+  }
+  /* A set of marks of another addon: its picture, and the addon's name at the right, cut short when long. */
+  .layers .ico {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--map-edge);
+  }
+  .layers .addon {
+    margin-left: auto;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-dim);
   }
   /* The arrow that opens the kinds, pointing to where they open. */
   .more {
@@ -3410,6 +3520,13 @@
   }
   .map :global(.tip::before) {
     display: none;
+  }
+  /* Whose a mark is: the plug and the addon's name, as beside the title of its panels. */
+  .map :global(.tip .from) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-dim);
   }
   .map :global(.tip .reward) {
     color: var(--text-dim);

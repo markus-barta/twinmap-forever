@@ -237,4 +237,7 @@ export default {
     ring: 'Heure de la lumière',
     ringTip: "Faites glisser pour déplacer le soleil. Cliquez pour revenir à l'heure du jeu.",
   },
+  marks: {
+    many: '{count} ici. Cliquez pour vous rapprocher.',
+  },
 }

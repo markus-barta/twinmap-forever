@@ -14,7 +14,7 @@
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
   import { kept } from './kept.svelte'
-  import { inApp } from './web'
+  import { demo, inApp } from './web'
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
@@ -30,7 +30,7 @@
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
   import Glyph from './Glyph.svelte'
-  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
+  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, name as nameExt, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
   import { CHARACTER, MOST, NAME_MOST } from '../../shared/workspaces'
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
@@ -42,6 +42,9 @@
   import Spellbook from './Spellbook.svelte'
   import Talents from './Talents.svelte'
   import Web from './Web.svelte'
+  import Ext, { isFolded } from './Ext.svelte'
+  import Feeds from './Feeds.svelte'
+  import { addonOf, extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
   import Auction from './Auction.svelte'
   import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
@@ -108,6 +111,38 @@
     if (npcs.length && !shopVendors.length) reach('map')
     shopVendors = npcs
   }
+  // The panels of other addons (M35, Ext.svelte): what they show, checked by the app; the titles of their tabs; and which are
+  // in sight here, for the game to send those and no other. On a phone, which has the first workspaces only, they are a
+  // section of their own: those in the workspaces of the computer, one under the other, after the panel Feeds. A feed is
+  // asked of the game while the panel is in sight, and every one there is while the list to choose them from is open.
+  let ext = $state.raw<ExtTold | null>(null)
+  window.twinmap.onExt((told) => {
+    ext = keptPanels(ext, told)
+  })
+  const PHONE_SAYS = 15_000 // ms, under LINGER (main/ext.ts)
+  const phone = !inApp && !demo
+  let onAddons = $state(false)
+  const extHere = $derived(!!ext && (ext.open.length > 0 || ext.feedsOpen))
+  const addonsShown = $derived(phone && onAddons && extHere)
+  let choosing = $state(false), feedsFolded = $state(false)
+  const feedsSeen = $derived(phone ? addonsShown && !!ext?.feedsOpen && !feedsFolded : frame.ext.feeds)
+  const feedsWanted = $derived(choosing ? (ext?.addons ?? []).flatMap((a) => a.feeds.map((f) => f.id)) : feedsSeen ? (ext?.feeds ?? []) : [])
+  $effect(() => {
+    const titles = Object.fromEntries((ext?.addons ?? []).flatMap((a) => a.panels.map((p) => [layoutId(p.id), p.title])))
+    untrack(() => nameExt(titles))
+  })
+  // The sets of marks on in Filters and the zones the map shows (Map.svelte): the game builds those marks for those zones.
+  let marksWanted = $state.raw<{ ids: string[]; maps: number[] }>({ ids: [], maps: [] })
+  const inSight = $derived([...(phone ? (addonsShown ? (ext?.open ?? []).filter((id) => !isFolded(id)) : []) : frame.ext.seen.flatMap((id) => extOf(id) ?? [])), ...feedsWanted, ...marksWanted.ids].join('\n'))
+  $effect(() => {
+    const ids = inSight ? inSight.split('\n') : [], maps = marksWanted.maps
+    void window.twinmap.extSight(ids, maps).then((told) => (ext ??= told))
+    if (!phone || !ids.length) return
+    const again = setInterval(() => void window.twinmap.extSight(ids, maps), PHONE_SAYS)
+    return () => clearInterval(again)
+  })
+  // Those Add panel offers: of the addons that are on, for this character, and not in the open workspace.
+  const offered = $derived((inApp ? (ext?.addons ?? []) : []).filter((a) => a.here && !ext?.off.includes(a.id)).flatMap((a) => a.panels.filter((p) => !p.off && !frame.ext.here.includes(layoutId(p.id))).map((p) => ({ ...p, addon: a.title }))))
   // Tiles and setup come with every snapshot: taken only when they say something else.
   let tiles = $state.raw<TilesStatus | null>(null)
   window.twinmap.onTiles((status) => {
@@ -435,7 +470,7 @@
 {/if}
 
 <!-- The top row is the window's title bar too: it drags the window, a double click maximizes it. -->
-<header class="top" class:editing={frame.editing}>
+<header class="top" class:editing={frame.editing} class:full={phone && extHere}>
   {#if onSetup === false}
     <Picker known={characters} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
   {/if}
@@ -459,7 +494,7 @@
             class:after={landing?.at === i && landing.after}
             title={name}
             aria-label={name}
-            aria-current={frame.open === i ? 'page' : undefined}
+            aria-current={frame.open === i && !addonsShown ? 'page' : undefined}
             draggable={frame.editing}
             ondragstart={(e) => spaceDrag(e, i)}
             ondragover={(e) => spaceOver(e, i)}
@@ -467,7 +502,7 @@
             ondrop={spaceDrop}
             ondragend={() => (dragged = landing = null)}
             ondblclick={() => frame.editing && (naming = space.id)}
-            onclick={() => ((onSettings = false), openSpace(i))}
+            onclick={() => ((onSettings = onAddons = false), openSpace(i))}
             >{#if glyph}<Glyph name={glyph} size={18} />{:else}<span class="letter" aria-hidden="true">{letterOf(name)}</span>{/if}{#if space.id === 'ah' && !space.name}<span class="word long">{t('app.top.auctionHouse')}</span><span class="word short">{t('app.top.auctionHouseShort')}</span>{:else}<span class="word">{name}</span>{/if}</button
           >
         {/if}
@@ -475,6 +510,9 @@
           <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((sure = adding = false), (deleting = space.id))}><Glyph name="close" size={12} /></button>
         {/if}
       {/each}
+      {#if phone && extHere}
+        <button class="tab" title={t('app.ext.tab')} aria-label={t('app.ext.tab')} aria-current={addonsShown ? 'page' : undefined} onclick={() => ((onSettings = false), (onAddons = true), edit(false))}><Glyph name="plug" size={18} /><span class="word">{t('app.ext.tab')}</span></button>
+      {/if}
       {#if frame.editing}
         {@const most = frame.spaces.length >= MOST}
         {@const say = most ? t('app.layout.spacesMost', { most: MOST }) : t('app.layout.newSpace')}
@@ -532,7 +570,7 @@
 {/if}
 <!-- Settings is a window over what is on screen: the map, Items or the Auction House stay under it. -->
 {#if onSettings && setup && onSetup === false}
-  <Settings {setup} {tiles} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
+  <Settings {setup} {tiles} {ext} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
 {/if}
 {#if onSetup === false}
 <!-- The workspaces; the sections made once, in the stash until a panel of the open workspace takes them (frame.svelte.ts). -->
@@ -551,12 +589,18 @@
     {:else}
       <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
       <span class="adding">
-        <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
-        {#if adding && frame.missing.length}
+        <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
+        {#if adding && (frame.missing.length || offered.length)}
           <ul class="menu" in:fly={drop()}>
             {#each frame.missing as id (id)}
               <li><button class="item" onclick={() => ((adding = false), addPanel(id))}>{titleOf(id)}</button></li>
             {/each}
+            {#if offered.length}
+              <li class="group">{t('app.ext.fromAddons')}</li>
+              {#each offered as p (p.id)}
+                <li><button class="item two" onclick={() => ((adding = false), addPanel(layoutId(p.id)))}><span><span>{p.title}</span><small>{p.addon}{p.about ? `: ${p.about}` : ''}</small></span></button></li>
+              {/each}
+            {/if}
           </ul>
         {/if}
       </span>
@@ -567,10 +611,19 @@
   </div>
 {/if}
 <div class="work" class:editing={frame.editing} class:shut={nowShut} class:map-right={layout.mapRight} in:fade={screen} style:--peek="{peek}px" bind:this={frameBox}></div>
+{#snippet other(id: string, seen: boolean)}
+  <Ext {id} told={ext!} title={titleOf(layoutId(id))} who={char?.name && firstName(char.name)} {live} {seen} {pos} ready={mapReady} folds={phone} onplace={(to) => ((onAddons = false), reach('map'), mapView?.goTo(to))} />
+{/snippet}
+{#if addonsShown}
+  <main class="addons" in:fade={screen}>
+    {#if ext!.feedsOpen}<Stops id="feeds"><Feeds told={ext!} who={char?.name && firstName(char.name)} {live} seen={feedsSeen} ready={mapReady} folds bind:folded={feedsFolded} bind:choosing onplace={(to) => ((onAddons = false), reach('map'), mapView?.goTo(to))} /></Stops>{/if}
+    {#each ext!.open as id (id)}<Stops id="ext" title={titleOf(layoutId(id))}>{@render other(id, true)}</Stops>{/each}
+  </main>
+{/if}
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -652,6 +705,7 @@
       journey={journey ?? planned}
       back={death ? back : null}
       met={alerts.filter((a) => a.met)}
+      notices={(ext?.notices ?? []).map((n) => ({ ...n, addon: ext?.addons.find((a) => a.id === addonOf(n.id))?.title ?? addonOf(n.id) }))}
       onalerts={() => ((onSettings = false), reach('alerts') || reach('search'), showAlerts++)}
       onsent={(t) => setRoute({ ...route, sent: true, t })}
       onskip={skip}
@@ -695,6 +749,10 @@
   <div class="sec" use:section={'professions'}><Stops id="professions"><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></Stops></div>
   <div class="sec" use:section={'spellbook'}><Stops id="spellbook"><Spellbook {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'web'}><Stops id="web"><Web kept={setup?.web} ready={!!setup} /></Stops></div>
+  <div class="sec" use:section={'feeds'}>{#if ext && inApp}<Stops id="feeds"><Feeds told={ext} who={char?.name && firstName(char.name)} {live} seen={feedsSeen} ready={mapReady} bind:choosing onplace={(to) => (reach('map'), mapView?.goTo(to))} /></Stops>{/if}</div>
+  {#each frame.ext.all as panel (panel)}
+    <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
+  {/each}
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>
@@ -973,6 +1031,7 @@
   }
   .editbar {
     position: absolute;
+    z-index: 2100; /* its menu lies over the workspace, a map included */
     inset: 46px 0 auto;
     height: 40px;
     display: flex;
@@ -1028,6 +1087,36 @@
     top: calc(100% + 6px);
     left: 0;
     z-index: 2100;
+    max-height: calc(100vh - 100px); /* all the panels can be more than the window is high */
+    overflow-y: auto;
+  }
+  /* A panel of another addon: its name, and under it whose it is and what it is for. */
+  .editbar .menu:has(.two) {
+    width: 310px;
+  }
+  .menu .item.two {
+    height: auto;
+    padding: 4px 12px;
+  }
+  .item.two > span {
+    min-width: 0;
+  }
+  .item.two > span > * {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item.two small {
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
+  /* On a phone, the panels of other addons one under the other, over the workspaces. */
+  .addons {
+    position: absolute;
+    inset: 46px 0 0;
+    z-index: 1400;
+    overflow-y: auto;
+    background: var(--stone-900);
   }
   .work.editing {
     top: 86px;
@@ -1581,6 +1670,16 @@
     }
     .status {
       height: 33px; /* the light alone keeps the line of the words it stands for */
+    }
+    /* With the tab of the other addons too, the name of the character leaves its room to the search. */
+    .top.full :global(.picker) {
+      flex: none;
+    }
+    .top.full :global(.picker .name) {
+      display: none;
+    }
+    .top.full .tab {
+      padding: 0 6px;
     }
   }
   /* A phone on its side: the panel stands on the left, as wide as on a desk, and nothing is lifted. */

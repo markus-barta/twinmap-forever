@@ -9,6 +9,7 @@ export const COLOURS = {
   objective: '#ff5a4d',
   areas: ['#ffd166', '#ef476f', '#06d6a0', '#4cc9f0', '#f78c6b', '#c77dff', '#8ac926', '#ff9f1c'], // objectives as areas: a colour each quest (M21-F5)
   service: '#7fc8ff',
+  addon: '#b48cff', // the ring of a mark of another addon (M35-F10): lavender, the colour of no pin of ours
   resource: '#d9a066',
   boss: '#a3201a',
   slain: '#3a3431',

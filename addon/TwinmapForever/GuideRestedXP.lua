@@ -24,7 +24,7 @@ end
 local function Id(g) return tostring(g.group) .. "||" .. tostring(g.name) end
 
 -- A step's lines as its window lists them: the first is its title. A count ("Water: 5/10", "0/10 Kobold Vermin slain")
--- leaves the text and goes to c.
+-- leaves the text and goes to progress.
 local function Lines(step)
   local out = {}
   for _, e in ipairs(type(step.elements) == "table" and step.elements or {}) do
@@ -32,9 +32,9 @@ local function Lines(step)
     if text then
       local name, have, need = text:match("^(.-):?%s*(%d+)/(%d+)$")
       if not have then have, need, name = text:match("^(%d+)/(%d+)%s+(.+)$") end
-      local line = { k = KINDS[e.tag] or (not e.tag and text:match("^Talk to ") and "talk") or "note", t = Text(name) or text, q = Num(e.questId), d = (e.completed or e.skip) and 1 or nil }
+      local line = { kind = KINDS[e.tag] or (not e.tag and text:match("^Talk to ") and "talk") or "note", text = Text(name) or text, quest = Num(e.questId), done = (e.completed or e.skip) and true or nil }
       have, need = tonumber(have), tonumber(need)
-      if need and need > 1 then line.c = { have, need } end
+      if need and need > 1 then line.progress = { have, need } end
       out[#out + 1] = line
     end
   end
@@ -45,13 +45,13 @@ end
 local function Read(step)
   local lines = Lines(step)
   local first = lines[1]
-  if first and not first.c then table.remove(lines, 1) end
-  return first and first.t or ("#" .. tostring(step.index)), lines
+  if first and not first.progress then table.remove(lines, 1) end
+  return first and first.text or ("#" .. tostring(step.index)), lines
 end
 
 local function Round(v) return math.floor(v * 100 + 0.5) / 100 end
 local function Place(e)
-  if type(e) == "table" and Num(e.zone) and Num(e.x) and Num(e.y) then return { m = e.zone, x = Round(e.x), y = Round(e.y) } end
+  if type(e) == "table" and Num(e.zone) and Num(e.x) and Num(e.y) then return { map = e.zone, x = Round(e.x) / 100, y = Round(e.y) / 100 } end
 end
 
 -- Where a step goes: its first goto not reached yet, else its first.
@@ -89,10 +89,10 @@ end
 
 -- Each step as the window shades it: done behind the step it is on, done or skipped by RestedXP, a level still to reach.
 local function State(s, i, on, first, at, level)
-  if on[i] then return i == first and "c" or "n" end
-  if s.completed or (RXPCData.stepSkip and RXPCData.stepSkip[i]) or (not s.sticky and at > i) then return "d" end
-  if Num(s.level) and s.level > level then return "x" end
-  return "n"
+  if on[i] then return i == first and "current" or "next" end
+  if s.completed or (RXPCData.stepSkip and RXPCData.stepSkip[i]) or (not s.sticky and at > i) then return "done" end
+  if Num(s.level) and s.level > level then return "later" end
+  return "next"
 end
 
 local function First() -- the first active step, the one skip acts on
@@ -129,14 +129,14 @@ ns.GuideSource({
   guide = function()
     local g = Guide()
     if not g then return nil end
-    local shown = {}
-    for _, i in ipairs(Shown(g)) do shown[#shown + 1] = { i = i } end
-    return { id = Id(g), title = Text(g.displayName) or Text(g.name) or Id(g), group = Text(g.group), shown = shown }
+    local steps = {}
+    for _, i in ipairs(Shown(g)) do steps[#steps + 1] = { i = i } end
+    return { id = Id(g), title = Text(g.displayName) or Text(g.name) or Id(g), group = Text(g.group), steps = steps }
   end,
   step = function(e)
     local s = Guide().steps[e.i]
     local title, lines = Read(s)
-    return { n = e.i, title = title, lines = lines, at = At(s) }
+    return { n = e.i, title = title, lines = lines, place = At(s) }
   end,
   live = function()
     local g = Guide()
@@ -150,21 +150,21 @@ ns.GuideSource({
       local state = State(s, i, on, first, at, level)
       st[#st + 1] = state
       -- The current step and the three after it still to do: their lines as they stand.
-      if state == "c" or (i > first and state == "n" and ahead < 3) then
-        if state == "n" then ahead = ahead + 1 end
+      if state == "current" or (i > first and state == "next" and ahead < 3) then
+        if state == "next" then ahead = ahead + 1 end
         local _, lines = Read(s)
-        local row = { i }
-        for _, l in ipairs(lines) do row[#row + 1] = l.c and { l.d or 0, l.c[1], l.c[2] } or { l.d or 0 } end
-        ln[#ln + 1] = row
+        local now = {}
+        for j, l in ipairs(lines) do now[j] = { done = l.done, progress = l.progress } end
+        ln[i] = now
       end
     end
-    local out = { cur = on[first] and first or nil, st = table.concat(st), ln = ln }
+    local out = { current = on[first] and first or nil, states = st, lines = ln }
     local e = RXP.arrowFrame.element
     local p = not RXP.hideArrow and Place(e)
     if p then
       local step = type(e.step) == "table" and e.step
       p.label = Text(e.text) or (step and type(step.elements) == "table" and (Read(step)))
-      p.k = "go"
+      p.kind = "go"
       out.target = p
     end
     return out
@@ -178,12 +178,6 @@ ns.GuideSource({
     end
     table.sort(out, function(a, b) return a.id < b.id end)
     return out
-  end,
-  -- The window's number is RestedXP's index.
-  index = function(n)
-    local g = Guide()
-    local s = g and g.steps[n]
-    return type(s) == "table" and not s.hidewindow and n or nil
   end,
   can = function(c)
     local name = ({ ["next"] = "NextStep", skip = "SetElementComplete", ["goto"] = "SetStep", guide = "LoadGuideTable" })[c]
@@ -199,7 +193,8 @@ ns.GuideSource({
         if type(e) == "table" and not e.completed and not e.textOnly then return RXP.SetElementComplete(e) end
       end
     end,
-    ["goto"] = function(i) return RXP.SetStep(i) end,
+    -- The window's number is RestedXP's index.
+    ["goto"] = function(n) return RXP.SetStep(n) end,
     -- Only a guide RestedXP has: another key would open its empty "pick a guide" window.
     guide = function(id)
       local group, name = id:match("^(.-)||(.+)$")

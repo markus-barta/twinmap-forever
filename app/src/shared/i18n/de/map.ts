@@ -237,4 +237,7 @@ export default {
     ring: 'Uhrzeit des Lichts',
     ringTip: 'Ziehen, um die Sonne zu verschieben. Klicken, um zur Spielzeit zurückzukehren.',
   },
+  marks: {
+    many: '{count} hier. Klicken zum Heranzoomen.',
+  },
 }

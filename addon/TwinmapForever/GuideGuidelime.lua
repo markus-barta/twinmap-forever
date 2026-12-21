@@ -60,13 +60,13 @@ local function Lines(step)
   for _, e in ipairs(type(step.elements) == "table" and step.elements or {}) do
     local k = type(e) == "table" and KINDS[e.t]
     local t = k and Text(QUEST[e.t] and QuestName(e) or e.title or (GetItemInfo and Try(GetItemInfo, e.itemId)))
-    if t then out[#out + 1] = { k = k, t = t, q = Num(e.questId), d = e.completed == true and 1 or nil } end
+    if t then out[#out + 1] = { kind = k, text = t, quest = Num(e.questId), done = e.completed == true } end
   end
   return out
 end
 
--- Where a step goes, in percent of its map: its first place not reached yet, else its first.
-local function Place(e) return { m = e.mapID, x = math.floor(e.x * 100 + 0.5) / 100, y = math.floor(e.y * 100 + 0.5) / 100 } end
+-- Where a step goes, its map and 0 to 1 (Guidelime has percent): its first place not reached yet, else its first.
+local function Place(e) return { map = e.mapID, x = math.floor(e.x * 100 + 0.5) / 10000, y = math.floor(e.y * 100 + 0.5) / 10000 } end
 local function At(step)
   local first
   for _, e in ipairs(type(step.elements) == "table" and step.elements or {}) do
@@ -87,11 +87,11 @@ local function CurIndex(g)
 end
 
 local function State(step, i, cur)
-  if step.completed then return "d" end
-  if step.skip then return "s" end
-  if i == cur then return "c" end
-  if step.available == false then return "x" end
-  return "n"
+  if step.completed then return "done" end
+  if step.skip then return "skipped" end
+  if i == cur then return "current" end
+  if step.available == false then return "later" end
+  return "next"
 end
 
 local function ArrowStep()
@@ -107,7 +107,7 @@ local function Target()
   if step and A() then
     t.label = Title(step)
     for _, x in ipairs(type(step.elements) == "table" and step.elements or {}) do
-      if type(x) == "table" and QUEST[x.t] then t.k, t.q = KINDS[x.t], Num(x.questId) break end
+      if type(x) == "table" and QUEST[x.t] then t.kind, t.quest = KINDS[x.t], Num(x.questId) break end
     end
   end
   return t
@@ -119,16 +119,16 @@ local function Live()
   local cur = CurIndex(g)
   local st, ln, ahead = {}, {}, 0
   for i, s in ipairs(g.steps) do
-    local state = type(s) == "table" and State(s, i, cur) or "n"
+    local state = type(s) == "table" and State(s, i, cur) or "next"
     st[i] = state
-    if type(s) == "table" and (state == "c" or (i > (cur or math.huge) and state == "n" and ahead < 3)) then
-      if state == "n" then ahead = ahead + 1 end
-      local row = { i }
-      for _, l in ipairs(Lines(s)) do row[#row + 1] = { l.d or 0 } end
-      ln[#ln + 1] = row
+    if type(s) == "table" and (state == "current" or (i > (cur or math.huge) and state == "next" and ahead < 3)) then
+      if state == "next" then ahead = ahead + 1 end
+      local now = {}
+      for j, l in ipairs(Lines(s)) do now[j] = { done = l.done } end
+      ln[i] = now
     end
   end
-  return { id = g.name, cur = cur, st = table.concat(st), ln = ln, target = Target() }
+  return { id = g.name, current = cur, states = st, lines = ln, target = Target() }
 end
 
 -- What the app is told changed, by a look: the guide open, and the states with the arrow.
@@ -137,7 +137,7 @@ local function Look()
   local e = ArrowStep()
   local live = Live()
   local arrow = e and table.concat({ tostring(e.mapID), tostring(e.x), tostring(e.y) }, ",") or ""
-  return g and g.name or "", tostring(live.cur) .. (live.st or "") .. arrow
+  return g and g.name or "", tostring(live.current) .. table.concat(live.states or {}) .. arrow
 end
 
 ns.GuideSource({
@@ -184,14 +184,14 @@ ns.GuideSource({
     local g = Current()
     if not g then return nil end
     local info = type(A().guides[g.name]) == "table" and A().guides[g.name] or {}
-    local shown = {}
-    for i = 1, #g.steps do shown[i] = i end
-    return { id = g.name, title = Text(info.title or g.title) or g.name, group = Text(g.group or info.group), shown = shown }
+    local steps = {}
+    for i = 1, #g.steps do steps[i] = i end
+    return { id = g.name, title = Text(info.title or g.title) or g.name, group = Text(g.group or info.group), steps = steps }
   end,
   step = function(i)
     local s = Current().steps[i]
     if type(s) ~= "table" then return nil end
-    return { n = i, title = Title(s) or Text(s.text) or ("#" .. i), note = Text(A().MW and Try(A().MW.getStepNoteText, s)), lines = Lines(s), at = At(s) }
+    return { n = i, title = Title(s) or Text(s.text) or ("#" .. i), note = Text(A().MW and Try(A().MW.getStepNoteText, s)), lines = Lines(s), place = At(s) }
   end,
   live = Live,
   guides = function()
@@ -208,9 +208,9 @@ ns.GuideSource({
       if (a.lo or 0) ~= (b.lo or 0) then return (a.lo or 0) < (b.lo or 0) end
       return a.id < b.id
     end)
+    for _, g in ipairs(out) do g.levels, g.lo, g.hi = { g.lo, g.hi }, nil, nil end
     return out
   end,
-  index = function(n) return n end,
   -- Skip and complete as its slash command gives them; the choice of a guide with its own loader (Guides.lua:148).
   can = function(c)
     if c == "guide" then return A() ~= nil and type(A().G) == "table" and type(A().G.loadGuide) == "function" end

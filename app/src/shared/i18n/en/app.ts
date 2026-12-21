@@ -154,6 +154,76 @@ export default {
     again: 'Try again',
   },
 
+  // The panel of the single lines of live data of other addons (Feeds.svelte), the feeds, from TwinmapAPI.v1 and LibDataBroker.
+  feeds: {
+    // Its title: on its tab, in Add panel, in Settings. Short.
+    title: 'Feeds',
+    // A small button on its title: opens the list of every feed there is, each with a box.
+    choose: 'Choose',
+    // In the panel, with none chosen: a heading and a line under it. {choose}: the button (choose).
+    none: 'No feeds chosen',
+    noneLine: 'A feed is one line of live data from an addon: gold an hour, free bag slots. Press {choose}.',
+    // In the list of Choose, when no addon has one.
+    nobody: 'None of your addons has a feed now.',
+  },
+
+  // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
+  ext: {
+    // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.
+    tab: 'Addons',
+    // In the list of Add panel, over the panels of other addons, in small capitals.
+    fromAddons: 'From your addons',
+    // In place of what a panel shows, a heading and a line under it. {addon}: its name.
+    waiting: 'Waiting for {addon}',
+    waitingLine: 'Its first data is on the way. During a fight it comes right after.',
+    waitingGame: 'Its data comes once the game is connected.',
+    // In a panel or a list with nothing in it, when its addon says nothing better.
+    empty: 'Nothing here now.',
+    // A heading; the addon says why under it, in its own words. {name}: the first name of the character in game.
+    notFor: 'Not for {name}',
+    // {edit}: the name of Edit layout (app.layout.editKey).
+    notRunning: '{addon} is not running on {name}',
+    notRunningLine: "Turn it on in the game's list of addons, or close this panel in {edit}.",
+    // {settings} and {game}: the names of Settings (app.top.settings) and of its page (settings.categories.game). turnOn: a button, short.
+    off: '{addon} is off',
+    offLine: 'You turned it off in {settings} > {game}.',
+    turnOn: 'Turn on',
+    // /twinmap api is a command typed in the game: as it is.
+    stopped: '{addon} stopped with an error',
+    stoppedLine: 'In the game, /twinmap api says which.',
+    // One line under the title of a panel whose data is old, and why. {time}: 40 s, 4 min, 1 h 12 min (app.journey).
+    fromLink: 'From {time} ago: the game is not connected.',
+    fromError: 'From {time} ago: {addon} stopped with an error.',
+    fromFight: 'From {time} ago: it goes on after the fight.',
+    // At the foot of a panel: a list or a table longer than a panel may hold; then the same of its other parts (blocks, columns, figures).
+    cutRows: 'Cut: {shown} of {of} rows are shown. {addon} sends more than a panel holds.',
+    cutParts: 'Cut: {shown} of {of} parts are shown. {addon} sends more than a panel holds.',
+    // At the foot of a panel: parts of a kind this Twinmap does not know.
+    missing: { one: 'One part is not shown: it needs a newer Twinmap.', other: '{count} parts are not shown: they need a newer Twinmap.' },
+    // A whole number of hours in a time, with no minutes: app.journey.hours without them.
+    hours: '{hours} h',
+    // After a value, so much of it in each: 18g 45s / h. Short.
+    per: { second: '/ s', minute: '/ min', hour: '/ h', day: '/ day' },
+    // A quest, an NPC, an object of the world (a chest, a vein) an addon gave only the number of.
+    quest: 'Quest {id}',
+    npc: 'NPC {id}',
+    object: 'Object {id}',
+    // Under the buttons and boxes of a panel, what a click is doing: the game reads what the app sends every 5 seconds, and
+    // does nothing of it in a fight. {label}: the words of the button or the box, as the addon wrote them.
+    actSent: 'Sent. The game reads it within 5 seconds.',
+    actFightWait: 'Waiting for the fight to end.',
+    actDone: '{label}: done.',
+    // {why}: one of the lines below, or nothing.
+    actNotDone: '{label}: not done. {why}',
+    // {say}: the reason the addon gave, in its own words.
+    actSays: '{addon} says: {say}',
+    actError: '{addon} stopped with an error.',
+    actFight: 'The fight lasted over a minute.',
+    actGone: 'It is no longer in the panel.',
+    actProtected: 'The game allows that only from its own buttons.',
+    actNoAnswer: 'No answer from the game.',
+  },
+
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).
   elsewhere: {
     title: 'Finish the setup on your computer',

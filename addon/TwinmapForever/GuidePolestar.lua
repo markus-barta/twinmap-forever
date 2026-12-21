@@ -23,17 +23,17 @@ local NEEDED = {
   { "On", function() return P().On end },
 }
 
--- A place of Polestar's in the live frame of its map, in percent: points marked "e" are in the frame of the era's
--- map, which Forever moved for some zones; Polestar's own Nav.LiveCoords puts them right.
+-- A place of Polestar's (in percent) in the live frame of its map, 0 to 1 as the API has it: points marked "e" are in
+-- the frame of the era's map, which Forever moved for some zones; Polestar's own Nav.LiveCoords puts them right.
 local function Place(p)
   if type(p) ~= "table" or not (Num(p.map) and Num(p.x) and Num(p.y)) then return nil end
   if p.f ~= nil then
     local nav = P().Nav
     local map, x, y = Try(nav and nav.LiveCoords, { map = p.map, x = p.x, y = p.y, f = p.f })
     if not (Num(map) and Num(x) and Num(y)) then return nil end
-    return { m = map, x = math.floor(x * 100 + 0.5) / 100, y = math.floor(y * 100 + 0.5) / 100 }
+    return { map = map, x = math.floor(x * 100 + 0.5) / 10000, y = math.floor(y * 100 + 0.5) / 10000 }
   end
-  return { m = p.map, x = p.x, y = p.y }
+  return { map = p.map, x = p.x / 100, y = p.y / 100 }
 end
 
 -- The steps the window shows, by Polestar's own index: those hidden for this character (another class, along the way)
@@ -54,9 +54,9 @@ local function Lines(view)
     if type(g) == "table" and g.status ~= "na" and not g.folded and not g.header then
       local text = Text(g.text) or Text(g.verb and g.subject and (g.verb .. " " .. g.subject))
       if text then
-        local line = { k = KINDS[g.t] or "note", t = text, q = Num(g.quest), d = (g.status == "done" or g.status == "skipped") and 1 or nil }
+        local line = { kind = KINDS[g.t] or "note", text = text, quest = Num(g.quest), done = g.status == "done" or g.status == "skipped" }
         local p = g.progress
-        if type(p) == "table" and Num(p.max) and p.max > 1 and Num(p.cur) then line.c = { p.cur, p.max } end
+        if type(p) == "table" and Num(p.max) and p.max > 1 and Num(p.cur) then line.progress = { p.cur, p.max } end
         out[#out + 1] = line
       end
     end
@@ -76,11 +76,18 @@ local function At(view)
 end
 
 local function State(view)
-  if view.skipped then return "s" end
-  if view.status == "done" then return "d" end
-  if view.status == "current" then return "c" end
-  if view.status == "na" then return "x" end
-  return "n"
+  if view.skipped then return "skipped" end
+  if view.status == "done" then return "done" end
+  if view.status == "current" then return "current" end
+  if view.status == "na" then return "later" end
+  return "next"
+end
+
+-- The step by the number the window shows, as Polestar indexes it.
+local function Index(n)
+  for _, s in ipairs(Shown()) do
+    if s.n == n then return s.i end
+  end
 end
 
 ns.GuideSource({
@@ -117,12 +124,12 @@ ns.GuideSource({
     for _, h in ipairs(not group and Try(P().Guides and P().Guides.List) or {}) do
       if type(h) == "table" and h.id == g.id then group = Text(h.category) break end
     end
-    return { id = tostring(g.id), title = Text(g.title) or tostring(g.id), group = group, shown = Shown() }
+    return { id = tostring(g.id), title = Text(g.title) or tostring(g.id), group = group, steps = Shown() }
   end,
   step = function(s)
     local view = Try(E().GetStepView, s.i, true)
     if type(view) == "table" then
-      return { n = s.n, title = Text(view.title) or ("#" .. s.n), note = Text(view.note), why = view.status == "na" and Text(view.why) or nil, lines = Lines(view), at = At(view) }
+      return { n = s.n, title = Text(view.title) or ("#" .. s.n), note = Text(view.note), why = view.status == "na" and Text(view.why) or nil, lines = Lines(view), place = At(view) }
     end
   end,
   live = function()
@@ -132,22 +139,22 @@ ns.GuideSource({
     local curN
     for _, s in ipairs(Shown()) do
       local view = Try(e.GetStepView, s.i, true)
-      local state = type(view) == "table" and State(view) or "n"
-      if s.i == cur then state, curN = "c", s.n end
+      local state = type(view) == "table" and State(view) or "next"
+      if s.i == cur then state, curN = "current", s.n end
       st[#st + 1] = state
       -- The current step and the three after it that are still to do: their lines as they stand.
-      if type(view) == "table" and (state == "c" or (curN and state == "n" and ahead < 3)) then
-        if state == "n" then ahead = ahead + 1 end
-        local row = { s.n }
-        for _, l in ipairs(Lines(view)) do row[#row + 1] = l.c and { l.d or 0, l.c[1], l.c[2] } or { l.d or 0 } end
-        ln[#ln + 1] = row
+      if type(view) == "table" and (state == "current" or (curN and state == "next" and ahead < 3)) then
+        if state == "next" then ahead = ahead + 1 end
+        local now = {}
+        for i, l in ipairs(Lines(view)) do now[i] = { done = l.done, progress = l.progress } end
+        ln[s.n] = now
       end
     end
-    local out = { cur = curN, st = table.concat(st), ln = ln }
+    local out = { current = curN, states = st, lines = ln }
     local nav = P().Nav and P().Nav.API
     local t = type(nav) == "table" and Try(nav.Target)
     if type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y) then
-      out.target = { m = t.map, x = math.floor(t.x * 10000 + 0.5) / 100, y = math.floor(t.y * 10000 + 0.5) / 100, label = Text(t.title), k = KINDS[t.kind] or nil, q = Num(t.quest) }
+      out.target = { map = t.map, x = t.x, y = t.y, label = Text(t.title), kind = KINDS[t.kind] or nil, quest = Num(t.quest) }
     end
     return out
   end,
@@ -155,16 +162,10 @@ ns.GuideSource({
     local out = {}
     for _, h in ipairs(Try(P().Guides and P().Guides.List) or {}) do
       if type(h) == "table" and h.id ~= nil then
-        out[#out + 1] = { id = tostring(h.id), title = Text(h.title) or tostring(h.id), group = Text(h.category), lo = Num(h.minLevel), hi = Num(h.maxLevel) }
+        out[#out + 1] = { id = tostring(h.id), title = Text(h.title) or tostring(h.id), group = Text(h.category), levels = { Num(h.minLevel), Num(h.maxLevel) } }
       end
     end
     return out
-  end,
-  -- The step by the number the window shows, as Polestar indexes it.
-  index = function(n)
-    for _, s in ipairs(Shown()) do
-      if s.n == n then return s.i end
-    end
   end,
   -- Only the commands this Polestar has.
   can = function(c)
@@ -175,8 +176,8 @@ ns.GuideSource({
     prev = function() return E().Prev() end,
     next = function() return E().Next() end,
     skip = function() return E().Skip() end,
-    unskip = function(i) return E().Unskip(i) end,
-    ["goto"] = function(i) return E().Goto(i) end,
+    unskip = function(n) local i = Index(n) if i then return E().Unskip(i) end end,
+    ["goto"] = function(n) local i = Index(n) if i then return E().Goto(i) end end,
     guide = function(id) return E().SetGuide(id) end,
   },
 })

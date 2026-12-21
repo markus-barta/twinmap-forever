@@ -167,6 +167,12 @@ export default {
     mapReady: '已就绪，游戏版本{version}',
   },
 
+  addons: {
+    title: '可向Twinmap提供内容的插件',
+    error: '因错误而停止：在游戏中输入/twinmap api可查看具体错误。',
+    hint: '它们的面板位于{edit} > {add}，单行数据位于{feeds}面板。它们发送的内容只保留在你的设备上。在此处关闭的插件不会发送任何内容。',
+  },
+
   // Worded as settings.far in en/settings.ts. 飞行管理员 as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); 层 as map.corner.levels.
   far: {
     title: '地下城和团队副本',

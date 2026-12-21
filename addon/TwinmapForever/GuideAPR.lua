@@ -61,7 +61,7 @@ local function Kind(s)
   if s.Grind then return "kill" end
 end
 
--- APR keeps a place as the game's world yards, { x = west, y = north }: on its map, in percent.
+-- APR keeps a place as the game's world yards, { x = west, y = north }: on its map, 0 to 1.
 local continents = {}
 local function At(s)
   local coord, m = Try(APR.GetStepCoord, APR, s)
@@ -70,7 +70,7 @@ local function At(s)
   local pos = continents[m] and select(2, Try(C_Map.GetMapPosFromWorldPos, continents[m], CreateVector2D(coord.y, coord.x), m))
   if not pos then return nil end
   local x, y = pos:GetXY()
-  return { m = m, x = math.floor(x * 10000 + 0.5) / 100, y = math.floor(y * 10000 + 0.5) / 100 }
+  return { map = m, x = math.floor(x * 10000 + 0.5) / 10000, y = math.floor(y * 10000 + 0.5) / 10000 }
 end
 
 -- The steps shown when the guide was read, by APR's index: those its window shows, and the step on.
@@ -123,14 +123,14 @@ ns.GuideSource({
     end
     local route = APR.ActiveRoute
     local r = APR.RouteQuestStepList[route]
-    return { id = route, title = Text(type(r) == "table" and r.label) or route, shown = list }
+    return { id = route, title = Text(type(r) == "table" and r.label) or route, steps = list }
   end,
   step = function(e)
     local s = Steps()[e.i]
     local lines = {}
-    for _, q in ipairs(Quests(s)) do lines[#lines + 1] = { k = q[1], t = QuestName(q[2]), q = q[2] } end
+    for _, q in ipairs(Quests(s)) do lines[#lines + 1] = { kind = q[1], text = QuestName(q[2]), quest = q[2] } end
     local title = Text(Try(APR.GetStepString, APR, s))
-    return { n = e.n, title = title and title:gsub(":$", "") or ("#" .. e.n), lines = lines, at = At(s) }
+    return { n = e.n, title = title and title:gsub(":$", "") or ("#" .. e.n), lines = lines, place = At(s) }
   end,
   live = function()
     local steps = Steps()
@@ -138,30 +138,30 @@ ns.GuideSource({
     local on = Progress()
     local st, ln, cur, ahead = {}, {}, nil, 0
     for n, i in ipairs(shown) do
-      local state = i < on and "d" or i == on and "c" or "n"
+      local state = i < on and "done" or i == on and "current" or "next"
       st[n] = state
-      if state == "c" then cur = n end
+      if state == "current" then cur = n end
       -- The step on and the three after it: their quests as they stand.
-      if steps[i] and (state == "c" or (cur and ahead < 3)) then
-        if state == "n" then ahead = ahead + 1 end
-        local row = { n }
+      if steps[i] and (state == "current" or (cur and ahead < 3)) then
+        if state == "next" then ahead = ahead + 1 end
+        local now = {}
         for _, q in ipairs(Quests(steps[i])) do
           local d, have, need = Done(q[1], q[2], q[3])
-          row[#row + 1] = need and { d, have or 0, need } or { d }
+          now[#now + 1] = { done = d == 1, progress = need and { have or 0, need } }
         end
-        ln[#ln + 1] = row
+        ln[n] = now
       end
     end
-    local out = { cur = cur, st = table.concat(st), ln = ln }
+    local out = { current = cur, states = st, lines = ln }
     -- APR's arrow goes to the step on.
     local s = steps[on]
     local p = s and At(s)
     if p then
       local title = Text(Try(APR.GetStepString, APR, s))
       p.label = title and title:gsub(":$", "")
-      p.k = Kind(s)
+      p.kind = Kind(s)
       local q = Quests(s)[1]
-      p.q = q and q[2]
+      p.quest = q and q[2]
       out.target = p
     end
     return out

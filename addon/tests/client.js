@@ -465,7 +465,24 @@ const STUB = `
   C_EncodingUtil = { DeserializeJSON = function(text) return load(T_jsonAsLua(text))() end }
   -- The slots the app wrote, loaded as the game does: once each, until the interface is reloaded.
   C_AddOns = {
-    IsAddOnLoaded = function(name) return slots[name] == true end,
+    IsAddOnLoaded = function(name) return slots[name] == true or GAME.addons ~= nil and GAME.addons[name] ~= nil and not (GAME.off and GAME.off[name]) end,
+    -- GAME.addons[folder] = the title in its .toc: the addons there are, by their folder or their place. GAME.off[folder]: not loaded.
+    GetNumAddOns = function()
+      local n = 0
+      for _ in pairs(GAME.addons or {}) do n = n + 1 end
+      return n
+    end,
+    GetAddOnInfo = function(name)
+      if type(name) == "number" then
+        local all = {}
+        for folder in pairs(GAME.addons or {}) do all[#all + 1] = folder end
+        table.sort(all)
+        name = all[name]
+      end
+      local title = GAME.addons and GAME.addons[name]
+      if not title then return name, nil, nil, false, "MISSING" end
+      return name, title, "", true, ""
+    end,
     LoadAddOn = function(name)
       local source = not GAME.slotsOff and T_slotSource(name)
       if not source then return false, "MISSING" end

@@ -12,7 +12,7 @@ import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
 type Sorted = { markers: L.Marker[]; marks: L.CircleMarker[]; lines: L.Polyline[] }
-type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number; size?: number; count?: number }
+type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }
 /** A line that is a flight: on the 3D view an arc through the air from end to end, not a line along the ground. */
 export const ARC = { arc: true } as L.PolylineOptions
 /** A flight route of the net, not of the journey: an arc too, and gone in the distance as the pins are, a little farther. */
@@ -35,12 +35,47 @@ function atSize(picture: HTMLImageElement, pixels: number): HTMLCanvasElement {
   return made
 }
 
+// A mark of another addon (M35-F10): its picture on a disc in a ring of its colour, made once for its size, as atSize does.
+const ringedAt = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>()
+function ringed(picture: HTMLImageElement, pixels: number, ring: string): HTMLCanvasElement {
+  let sizes = ringedAt.get(picture)
+  if (!sizes) ringedAt.set(picture, (sizes = new Map()))
+  let made = sizes.get(`${pixels} ${ring}`)
+  if (!made) {
+    made = Object.assign(document.createElement('canvas'), { width: pixels, height: pixels })
+    const g = made.getContext('2d')!, r = pixels / 2, unit = pixels / 22
+    const disc = (radius: number, fill: string): void => {
+      g.beginPath()
+      g.arc(r, r, radius, 0, Math.PI * 2)
+      g.fillStyle = fill
+      g.fill()
+    }
+    disc(r, COLOURS.edge)
+    disc(r - unit, ring)
+    disc(r - 3.5 * unit, COLOURS.edge)
+    g.beginPath()
+    g.arc(r, r, r - 4 * unit, 0, Math.PI * 2)
+    g.clip()
+    g.imageSmoothingQuality = 'high'
+    if (picture.naturalWidth) g.drawImage(picture, 1.5 * unit, 1.5 * unit, pixels - 3 * unit, pixels - 3 * unit)
+    // Made again once the picture comes: until then the dark disc alone.
+    if (picture.naturalWidth) sizes.set(`${pixels} ${ring}`, made)
+  }
+  return made
+}
+
 /**
  * A pin of a service, of ore, herbs or fishing: the game's own picture, or our shape where the game gave none (marks.ts).
  * For the 2D map and the 3D view alike. size: of the picture, where not the usual; count: a number at its foot (the fish
  * caught at a place), from 2.
  */
-export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement; alpha?: number; size?: number; count?: number }, scale = ctx.getTransform().a): void {
+export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, o: { lozenge: boolean; fillColor?: string; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }, scale = ctx.getTransform().a): void {
+  if (o.ring) {
+    const size = o.size ?? 22
+    ctx.drawImage(ringed(o.picture, Math.round(size * scale), o.ring), x - size / 2, y - size / 2, size, size)
+    if ((o.count ?? 0) > 1) countAt(ctx, x + size / 2 + 6, y + size / 2 + 2, o.count!)
+    return
+  }
   if (o.picture.naturalWidth) {
     const size = o.size ?? (o.lozenge ? 20 : 24), before = ctx.globalAlpha
     ctx.globalAlpha = before * (o.alpha ?? 1) // a flight master the character has not learned is faded
@@ -394,7 +429,7 @@ export class Pins3d {
     if (!shows || s.x < -30 || s.y < -30 || s.x > w + 30 || s.y > h + 30) return
     ctx.globalAlpha = shows
     if (o.picture) {
-      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha, size: o.size, count: o.count }, ratio)
+      paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha, size: o.size, count: o.count, ring: o.ring }, ratio)
       this.painted.push({ layer: mark, x: s.x, y: s.y, r: 10 })
       return
     }

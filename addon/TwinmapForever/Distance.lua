@@ -403,6 +403,8 @@ local function HearsApp()
   return Num(alive) ~= nil and now ~= nil and now - alive >= -ALIVE_AHEAD and now - alive <= ALIVE_FOR
 end
 
+ns.AppRuns = HearsApp -- Lane.lua: nothing of the other addons goes out to nobody
+
 local function Wanted()
   if broken or not Allowed() or not HearsApp() or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
   if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and (C_Navigation.GetDistance or C_Navigation.GetFrame)) then return false end

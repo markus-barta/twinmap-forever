@@ -5,6 +5,7 @@
   import { onMount } from 'svelte'
   import { thirdParties } from '../../shared/licences'
   import type { SetupStatus } from '../../shared/setup'
+  import type { ExtTold } from '../../shared/ext'
   import type { TilesStatus } from '../../shared/tiles-status'
   import Glyph from './Glyph.svelte'
   import Logo from './Logo.svelte'
@@ -22,7 +23,7 @@
   import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
   import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
-  let { setup, tiles, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
+  let { setup, tiles, ext, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
@@ -83,6 +84,8 @@
     showLook(whole())
     void window.twinmap.setDensity(density)
   }
+
+  const others = $derived((ext?.addons ?? []).filter((a) => a.panels.length || a.feeds.length || a.guides?.length || a.marks?.length))
 
   const parties = thirdParties(licences)
   // The licence of each, by its name where the text says it.
@@ -300,6 +303,23 @@
           </div>
         </dl>
       </div>
+      <!-- The other addons with panels for Twinmap (M35): a box each, what it offers on the right. -->
+      {#if others.length}
+        <div class="setting">
+          <h3 class="sub">{t('settings.addons.title')}</h3>
+          <dl class="found">
+            {#each others as a (a.id)}
+              {@const all = [...a.panels, ...a.feeds, ...(a.guides ?? []), ...(a.marks ?? [])]}
+              {@const err = all.find((p) => p.err)?.err}
+              <div>
+                <dt><label class="choice other"><input type="checkbox" class="check" checked={!ext?.off.includes(a.id)} onchange={(e) => void window.twinmap.extTurn(a.id, e.currentTarget.checked)} /><span>{a.title}{#if err}<small class="err" title={err}>{t('settings.addons.error')}</small>{/if}</span></label></dt>
+                <dd>{all.map((p) => p.title).join(', ')}</dd>
+              </div>
+            {/each}
+          </dl>
+          <p class="hint">{t('settings.addons.hint', { edit: t('app.layout.editKey'), add: t('app.layout.addPanel'), feeds: t('app.feeds.title') })}</p>
+        </div>
+      {/if}
       <div class="setting">
         <h3 class="sub">{t('settings.far.title')}</h3>
         <label class="choice"><input type="checkbox" class="check" checked={setup.far !== false} onchange={(e) => window.twinmap.setFar(e.currentTarget.checked)} />{t('settings.far.on')}</label>
@@ -702,6 +722,18 @@
   .found small {
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  /* An addon by its box; under its name, that it stopped. */
+  .found .other {
+    height: auto;
+    min-height: 26px;
+  }
+  .found .other > span {
+    overflow-wrap: anywhere;
+  }
+  .found small.err {
+    display: block;
+    color: var(--warn);
   }
   .found dd {
     color: var(--text-dim);

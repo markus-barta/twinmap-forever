@@ -81,7 +81,7 @@ test("WoW-Pro's guide goes out whole, every step by its index, with the place of
   });
   assert.deepEqual(section(addon, 'guidelive'), {
     id: GID, cur: 5, st: 'ddnscnn', ln: [[5, [0]], [6, [0]], [7, [0]]],
-    target: { m: 1429, x: 54.6, y: 41.9, label: 'Brotherhood of Thieves', from: 'WoWPro' },
+    target: { m: 1429, x: 54.6, y: 41.9, label: 'Brotherhood of Thieves' },
   });
   assert.equal(section(addon, 'guides'), undefined); // no choice of the guide from outside (M14-F1)
 });
@@ -93,7 +93,7 @@ test("the step that moves in WoW-Pro and TomTom's arrow it moves go out; another
   addon.run(1);
   assert.deepEqual(section(addon, 'guidelive'), {
     id: GID, cur: 6, st: 'ddnsdcn', ln: [[6, [0]], [7, [0]]],
-    target: { m: 1429, x: 48.15, y: 42.95, label: 'Milly Osworth', from: 'WoWPro' },
+    target: { m: 1429, x: 48.15, y: 42.95, label: 'Milly Osworth' },
   });
   addon.lua('TOMTOM(1429, 0.5, 0.5, "Somewhere", "Questie")');
   addon.run(1);

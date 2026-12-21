@@ -3,7 +3,7 @@
 import { createGame, type GameState } from '../shared/game'
 import type { LinkSnapshot } from '../shared/link'
 import { decodeRow, readStrip, rowLooks, stretchAfter } from '../shared/strip'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
@@ -29,10 +29,21 @@ const BESIDE = ['dxgi.dll', 'd3d11.dll', 'd3d12.dll', 'opengl32.dll', 'ReShade.i
 
 // For trials without the game: TWINMAP_REPLAY names a file of recorded strips (a list of strings of
 // cells, one digit 0 to 7 a pixel, as addon/tests/record.js writes them). They go through the same
-// decoder as the pixels of the game's window, one every few seconds.
+// decoder as the pixels of the game's window, one every few seconds. A trial may write more of them while the app runs (a
+// stand-in game that answers what the app sends): the file is read again when it grew.
 function replayed(file: string): (() => Uint8Array | null) {
-  const strips = JSON.parse(readFileSync(file, 'utf8')) as string[], startedAt = Date.now()
+  let strips: string[] = [], size = -1, lookedAt = 0
+  const startedAt = Date.now()
   return () => {
+    if (Date.now() - lookedAt >= 250) {
+      lookedAt = Date.now()
+      try {
+        const now = statSync(file).size
+        if (now !== size) (strips = JSON.parse(readFileSync(file, 'utf8')) as string[]), (size = now)
+      } catch {
+        // written at this moment: read at the next look
+      }
+    }
     const cells = strips[Math.min(strips.length - 1, Math.floor((Date.now() - startedAt) / REPLAY_EVERY))]
     if (!cells) return null
     const row = new Uint8Array(cells.length * 4)

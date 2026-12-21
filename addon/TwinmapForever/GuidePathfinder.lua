@@ -130,6 +130,9 @@ local function Place(p)
   if not best or best[4] == best[2] or best[5] == best[3] then return nil end
   return { m = best[1], x = Round((x - best[2]) / (best[4] - best[2]) * 100), y = Round((y - best[3]) / (best[5] - best[3]) * 100) }
 end
+-- A place as the API has it: 0 to 1.
+local function Unit(p) return p and { map = p.m, x = p.x / 100, y = p.y / 100 } end
+local WORDS = { d = "done", c = "current", n = "next" }
 local function Places(t)
   local links = Of(ForeverPathfinderLinks)
   local l = links and links[t[4]]
@@ -186,20 +189,22 @@ ns.GuideSource({
       shown[n] = { n = n, t = t, ch = ch ~= chapter and ch or nil }
       chapter = ch
     end
-    return { id = key .. "/" .. name, title = Text(g.name) or key, group = Text(v.build), shown = shown }
+    return { id = key .. "/" .. name, title = Text(g.name) or key, group = Text(v.build), steps = shown }
   end,
   step = function(e)
     local title, note = Split(Words(e.t) or ("#" .. e.n))
     local at
     for _, p in ipairs(Places(e.t)) do at = at or Place(p) end
-    return { n = e.n, title = title, note = note, ch = e.ch, lv = Num(e.t[1]), at = at }
+    return { n = e.n, title = title, note = note, chapter = e.ch, level = Num(e.t[1]), place = Unit(at) }
   end,
   live = function()
     local _, key, v = Open()
     if not v then return nil end
     local shown = Shown(v)
     local st, cur = States(key, shown)
-    local out = { cur = cur, st = st }
+    local states = {}
+    for i = 1, #st do states[i] = WORDS[st:sub(i, i)] end
+    local out = { current = cur, states = states }
     -- The game's pin, when it is by a place of the entry to do now: that is where Pathfinder put it.
     local pin = cur and ns.MapPin and ns.MapPin()
     if pin then
@@ -207,7 +212,7 @@ ns.GuideSource({
         local at = Place(p)
         if at and at.m == pin.m and math.abs(at.x - pin.x) <= NEAR and math.abs(at.y - pin.y) <= NEAR then
           local words = Words(shown[cur])
-          out.target = { m = pin.m, x = pin.x, y = pin.y, label = words and (Split(words)) }
+          out.target = { map = pin.m, x = pin.x / 100, y = pin.y / 100, label = words and (Split(words)) }
           break
         end
       end

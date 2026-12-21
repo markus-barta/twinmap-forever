@@ -238,6 +238,16 @@ export default {
     mapReady: 'Ready, game {version}',
   },
 
+  // In Game and addons, after what was found in the game folder: the other addons that have panels for Twinmap.
+  addons: {
+    // Over the list, a checkbox for each addon, and on the right the names of its panels.
+    title: 'Addons with something for Twinmap',
+    // Small, under the name of an addon. /twinmap api is a command typed in the game: as it is.
+    error: 'Stopped with an error: /twinmap api in the game says which.',
+    // Under the list. {edit} and {add}: the names of Edit layout and Add panel (app.layout); {feeds}: of the panel Feeds (app.feeds.title).
+    hint: 'Their panels are in {edit} > {add}, their single lines of data in the panel {feeds}. What they send stays on your devices. An addon turned off here sends nothing.',
+  },
+
   // In Game and addons, after what was found in the game folder: the place inside dungeons and raids from the flight masters (M2-F21).
   far: {
     title: 'In dungeons and raids',

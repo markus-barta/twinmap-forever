@@ -97,19 +97,19 @@ local function Lines(step)
         if seen then
           local t = Text(seen.main)
           if t then
-            lines[#lines + 1] = { k = KINDS[kind] or "note", t = t, q = Num(task.accept or task.turnin or task.complete or task.questid), d = Done(task) }
+            lines[#lines + 1] = { kind = KINDS[kind] or "note", text = t, quest = Num(task.accept or task.turnin or task.complete or task.questid), done = Done(task) == 1 }
             rows[#rows + 1] = task
           end
           for i = 1, #seen.details do
             local d = Text(seen.details[i])
-            if d then lines[#lines + 1] = { k = "note", t = d } rows[#rows + 1] = false end
+            if d then lines[#lines + 1] = { kind = "note", text = d } rows[#rows + 1] = false end
           end
         end
       end
     end
   end
   -- Joana's steps have no title: their first line is one.
-  local title = lines[1] and lines[1].t
+  local title = lines[1] and lines[1].text
   if title then
     table.remove(lines, 1)
     table.remove(rows, 1)
@@ -118,11 +118,11 @@ local function Lines(step)
   return title, lines
 end
 
--- Where a step goes: its first place for this character, map and percent.
+-- Where a step goes: its first place for this character, its map and 0 to 1 (Joana's has percent).
 local function At(step)
   for _, loc in ipairs(type(step.locations) == "table" and step.locations or {}) do
     if type(loc) == "table" and Num(loc.map) and Num(loc.x) and Num(loc.y) and Try(P().CheckCondition, loc) then
-      return { m = loc.map, x = loc.x, y = loc.y }
+      return { map = loc.map, x = loc.x / 100, y = loc.y / 100 }
     end
   end
 end
@@ -172,11 +172,11 @@ ns.GuideSource({
     shownNow = Signature(shown)
     for _, s in ipairs(shown) do s.step = g[s.i] end
     local info = type(g.info) == "table" and g.info or {}
-    return { id = tostring(g.id), title = Text(info.description) or tostring(g.id), group = Text(info.group), shown = shown }
+    return { id = tostring(g.id), title = Text(info.description) or tostring(g.id), group = Text(info.group), steps = shown }
   end,
   step = function(s)
     local title, lines = Lines(s.step)
-    return { n = s.n, title = title or ("#" .. s.n), lines = lines, at = At(s.step) }
+    return { n = s.n, title = title or ("#" .. s.n), lines = lines, place = At(s.step) }
   end,
   live = function()
     local nav = Nav()
@@ -188,22 +188,22 @@ ns.GuideSource({
     local curI = type(cur) == "table" and Num(cur.idx)
     local st, ln, curN, ahead = {}, {}, nil, 0
     for _, s in ipairs(shown) do
-      local state = (curI and s.i < curI) and "d" or (s.i == curI and "c" or "n")
-      if state == "c" then curN = s.n end
+      local state = (curI and s.i < curI) and "done" or (s.i == curI and "current" or "next")
+      if state == "current" then curN = s.n end
       st[#st + 1] = state
       -- The current step and the three after it: their lines as they stand.
       local rows = rowsOf[g[s.i]]
-      if rows and (state == "c" or (curN and state == "n" and ahead < 3)) then
-        if state == "n" then ahead = ahead + 1 end
-        local row = { s.n }
-        for _, task in ipairs(rows) do row[#row + 1] = { task and Done(task) or 0 } end
-        ln[#ln + 1] = row
+      if rows and (state == "current" or (curN and state == "next" and ahead < 3)) then
+        if state == "next" then ahead = ahead + 1 end
+        local now = {}
+        for j, task in ipairs(rows) do now[j] = { done = task and Done(task) == 1 } end
+        ln[s.n] = now
       end
     end
-    local out = { cur = curN, st = table.concat(st), ln = ln }
+    local out = { current = curN, states = st, lines = ln }
     local loc = Try(P().LocationsService.GetActiveLocation)
     if type(loc) == "table" and Num(loc.map) and Num(loc.x) and Num(loc.y) then
-      out.target = { m = loc.map, x = loc.x, y = loc.y, label = Text(Try(loc.GetTooltipLabel, loc)), k = loc.npc and "talk" or nil }
+      out.target = { map = loc.map, x = loc.x / 100, y = loc.y / 100, label = Text(Try(loc.GetTooltipLabel, loc)), kind = loc.npc and "talk" or nil }
     end
     return out
   end,
@@ -214,7 +214,7 @@ ns.GuideSource({
     for _, info in ipairs(Try(catalog.GetGuideInfos) or {}) do
       if type(info) == "table" and info.guideID ~= nil and Try(P().CheckCondition, info) and (not installed or Try(installed, info.guideID)) then
         local lo, hi = Levels(info.levels)
-        out[#out + 1] = { id = tostring(info.guideID), title = Text(info.description) or tostring(info.guideID), group = Text(info.group), lo = lo, hi = hi }
+        out[#out + 1] = { id = tostring(info.guideID), title = Text(info.description) or tostring(info.guideID), group = Text(info.group), levels = { lo, hi } }
       end
     end
     return out

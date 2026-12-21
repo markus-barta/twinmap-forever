@@ -7,15 +7,17 @@
   import { titleOf } from './frame.svelte'
   import { t } from '../../shared/i18n'
 
-  let { id, children }: { id: string; children: Snippet } = $props()
-  const said = (error: unknown): void => console.error(`Uncaught (in ${id}) ${error instanceof Error ? error.message : String(error)}`)
+  // title: of a panel of another addon, which is "ext" here: neither its name nor the words of the error, which may be the
+  // addon's, go to the console and from there into a report.
+  let { id, title, children }: { id: string; title?: string; children: Snippet } = $props()
+  const said = (error: unknown): void => console.error(`Uncaught (in ${id}) ${title !== undefined ? (error instanceof Error ? error.name : 'error') : error instanceof Error ? error.message : String(error)}`)
 </script>
 
 <svelte:boundary onerror={said}>
   {@render children()}
   {#snippet failed(_error, reset)}
     <div class="stopped" role="alert">
-      <h2>{t('app.stopped.title', { panel: titleOf(id) })}</h2>
+      <h2>{t('app.stopped.title', { panel: title ?? titleOf(id) })}</h2>
       <p>{t('app.stopped.line')}</p>
       <button class="btn" onclick={reset}>{t('app.stopped.again')}</button>
     </div>

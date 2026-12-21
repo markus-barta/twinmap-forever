@@ -8,12 +8,16 @@
 // There too the workspaces themselves are made, renamed, moved and deleted, up to six (MOST).
 // The blocks of Now (PARTS) are sections too, whose home is their place in the column: a block a panel of the open
 // workspace holds is drawn there and not in the column; its panel closed, or another workspace opened, it goes back.
+// The panels of other addons (M35) are not in the list: a workspace keeps every one it was given, there or not, and
+// App.svelte makes a section for each of frame.ext.all.
 import type { DockviewComponent as Dock, DockviewGroupPanel, IContentRenderer, SerializedDockview } from 'dockview-core'
 // The build with its styles in: the package's own entry has none, and there is no CSS file beside it.
 // @ts-expect-error no declaration for the UMD build
 import * as built from 'dockview-core/dist/dockview-core.js'
 import { untrack } from 'svelte'
+import { extOf } from '../../shared/ext'
 import { t } from '../../shared/i18n'
+import { inApp } from './web'
 import { AUCTION, CHARACTER, MOST, NAME_MOST, PANELS, WORKSPACES_VERSION, type Workspaces } from '../../shared/workspaces'
 
 const { DockviewComponent, positionToDirection } = built as typeof import('dockview-core')
@@ -30,8 +34,9 @@ export type Space = { id: string; name?: string }
 /** The workspaces in the order of the tabs; the one open, by its place among them; Edit layout on; the panels the open
  * workspace has not (Add panel); whether it lays the map and Now side by side and nothing else, the shape the map's side
  * and Now over the map need; a count that goes up each time the open workspace is laid out or shows another tab, for what
- * must follow where a panel is (the page of the Web panel, M28). */
-export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true, laid: 0 })
+ * must follow where a panel is (the page of the Web panel, M28); the panels of other addons by their id in the layout: in
+ * any workspace, in the open one, and in sight there (not behind another tab), and whether the panel of their feeds is. */
+export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true, laid: 0, ext: { all: [] as string[], here: [] as string[], seen: [] as string[], feeds: false } })
 
 /** Where the map stands beside the panel of Now (the M key, Settings > Appearance, the button on the panel), and whether
  * a workspace has them side by side as at first, where that choice holds. */
@@ -60,9 +65,20 @@ const TITLES: Record<string, () => string> = {
   shopping: () => t('items.shopping.title'),
   guide: () => t('app.guide.title'),
   web: () => t('app.top.web'),
+  feeds: () => t('app.feeds.title'),
 }
+// The titles of the panels of other addons, as each addon gives its own; of one not told since the app started, the title
+// its tab had when the layout was kept.
+let given = $state.raw<Record<string, string>>({})
 /** The name of a panel, in the language spoken now (Add panel, its tab). */
-export const titleOf = (id: string): string => TITLES[id]?.() ?? id
+export const titleOf = (id: string): string => TITLES[id]?.() ?? given[id] ?? id.slice(id.lastIndexOf(':') + 1)
+const exists = (id: string): boolean => !!TITLES[id] || extOf(id) !== null
+
+/** The titles of the panels of other addons, by their id in the layout: the tabs follow. */
+export function name(titles: Record<string, string>): void {
+  given = { ...given, ...titles }
+  for (const { dock } of made) for (const panel of dock.panels) if (titles[panel.id] && panel.title !== titles[panel.id]) panel.api.setTitle(titles[panel.id]!)
+}
 
 /** The blocks of Now, each a panel of its own once taken out of the column. */
 const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
@@ -134,7 +150,9 @@ function paired(dock: Dock): boolean {
 
 // Panels offered only with something to show (M14: the Guide, with a guide addon in the game): while not, out of Add
 // panel and out of every workspace, those kept included.
-const off = new Set<string>()
+// Nor are the feeds of other addons (M35) a panel outside the app's window: on a phone they are in the section of the addons,
+// and the demo of the site has none.
+const off = new Set<string>(inApp ? [] : ['feeds'])
 
 /** A panel offered or not: taken out of every workspace when not; back in Add panel, and in its home, when it is. */
 export function offer(id: string, on: boolean): void {
@@ -151,6 +169,20 @@ export function offer(id: string, on: boolean): void {
   tell()
 }
 
+// Where the panels of other addons are. Set only when it changes: it decides what the game is asked to send.
+function sight(): void {
+  const dock = made[frame.open]?.dock
+  const ids = (all: { id: string }[]): string[] => [...new Set(all.map((p) => p.id).filter((id) => extOf(id) !== null))]
+  // One that stays keeps its place in the list: App.svelte makes their sections from it, and a section that changed place
+  // there would be taken out of its panel.
+  const all = ids(made.flatMap((m) => m.dock.panels)), was = untrack(() => frame.ext.all).filter((id) => all.includes(id))
+  const front = (dock?.groups ?? []).flatMap((g) => g.activePanel ?? [])
+  const ext = { all: [...was, ...all.filter((id) => !was.includes(id))], here: ids(dock?.panels ?? []), seen: ids(front), feeds: front.some((p) => p.id === 'feeds') }
+  untrack(() => {
+    if (JSON.stringify(ext) !== JSON.stringify(frame.ext)) frame.ext = ext
+  })
+}
+
 // What the open workspace has and has not, for the top row and Now.
 function tell(): void {
   const dock = made[frame.open]?.dock
@@ -159,6 +191,7 @@ function tell(): void {
   frame.missing = PANELS.filter((id) => !here.has(id) && !off.has(id))
   frame.paired = paired(dock)
   layout.sided = made.some((m) => paired(m.dock))
+  sight()
   // The last panel of a workspace is not closed: a workspace is never empty. A class, no change to the layout.
   dock.element.classList.toggle('last', dock.panels.length === 1)
   // Written without being read: tell() runs inside effects (offer), which must not come to depend on it.
@@ -315,10 +348,14 @@ function make(space: Space, kept?: unknown, right?: boolean, wide?: number): voi
       dock.addPanel({ id: 'search', component: 'search', title: TITLES.search!(), position: { referencePanel: 'ah', direction: 'within' } })
       dock.removePanel(dock.getGroupPanel('ah')!)
     }
-    // A panel this version has not: out. Titles in the language spoken now.
-    for (const panel of [...dock.panels]) if (!(PANELS as readonly string[]).includes(panel.id) || off.has(panel.id)) dock.removePanel(panel)
+    // A panel this version has not: out. So is, on a phone, one of another addon: there they are a section of their own
+    // (App.svelte). Titles in the language spoken now.
+    for (const panel of [...dock.panels]) if (!((PANELS as readonly string[]).includes(panel.id) || (inApp && extOf(panel.id))) || off.has(panel.id)) dock.removePanel(panel)
     if (!dock.panels.length) throw new Error('empty')
-    for (const panel of dock.panels) panel.api.setTitle(TITLES[panel.id]!())
+    for (const panel of dock.panels) {
+      if (extOf(panel.id) && panel.title && !given[panel.id]) given = { ...given, [panel.id]: panel.title }
+      panel.api.setTitle(titleOf(panel.id))
+    }
   } catch {
     dock.clear()
     me.width = lay0(dock, space.id, right, wide)
@@ -339,7 +376,7 @@ function make(space: Space, kept?: unknown, right?: boolean, wide?: number): voi
   })
   // Another tab shown in a group: what follows a panel looks again.
   dock.onDidActivePanelChange(() => {
-    if (made[frame.open] === me) untrack(() => frame.laid++)
+    if (made[frame.open] === me) (sight(), untrack(() => frame.laid++))
   })
   dock.onDidLayoutChange(() => {
     side()
@@ -443,12 +480,14 @@ export function edit(on: boolean): void {
   tell()
 }
 
-/** A panel the open workspace has not, on the right of it all, a third as wide; a block of Now under the column. */
+/** A panel the open workspace has not, on the right of it all, a third as wide; a block of Now under the column; a panel of
+ * another addon a tab beside Now, where there is one. */
 export function add(id: string): void {
   const dock = made[frame.open]?.dock
-  if (!dock || !TITLES[id] || has(dock, id)) return
-  if ((PARTS as readonly string[]).includes(id) && has(dock, 'now')) dock.addPanel({ id, component: id, title: TITLES[id]!(), position: { referencePanel: 'now', direction: 'below' } })
-  else dock.addPanel({ id, component: id, title: TITLES[id]!(), position: { direction: 'right' }, initialWidth: Math.round(dock.width / 3) })
+  if (!dock || !exists(id) || has(dock, id)) return
+  if (extOf(id) && has(dock, 'now')) dock.addPanel({ id, component: id, title: titleOf(id), position: { referencePanel: 'now', direction: 'within' } })
+  else if ((PARTS as readonly string[]).includes(id) && has(dock, 'now')) dock.addPanel({ id, component: id, title: TITLES[id]!(), position: { referencePanel: 'now', direction: 'below' } })
+  else dock.addPanel({ id, component: id, title: titleOf(id), position: { direction: 'right' }, initialWidth: Math.round(dock.width / 3) })
   dress(dock)
   lay()
   tell()

@@ -164,6 +164,12 @@ export default {
     mapReady: '준비 완료, 게임 버전 {version}',
   },
 
+  addons: {
+    title: 'Twinmap에 내용을 제공하는 애드온',
+    error: '오류로 멈춤: 어떤 오류인지는 게임에서 /twinmap api로 확인할 수 있습니다.',
+    hint: '패널은 {edit} > {add}에 있고, 한 줄짜리 데이터는 {feeds} 패널에 있습니다. 애드온이 보내는 내용은 내 기기에만 남습니다. 여기서 끈 애드온은 아무것도 보내지 않습니다.',
+  },
+
   // Worded as settings.far in en/settings.ts. 비행 조련사 as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); 층 as map.corner.levels.
   far: {
     title: '던전 및 공격대',
