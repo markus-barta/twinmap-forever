@@ -86,7 +86,7 @@ The AppImage updates itself in place, so your shortcuts to it keep working. Not 
 
 ## Uninstall
 
-**Windows.** Open **Settings > Apps > Installed apps**, find **Twinmap** and choose **Uninstall**. The map Twinmap built from your game goes with it. Your settings and the characters it saved stay in `%APPDATA%\Twinmap`, for when you install it again, and the last update it downloaded in `%LOCALAPPDATA%\twinmap-updater`: delete both folders to remove everything.
+**Windows.** Open **Settings > Apps > Installed apps**, find **Twinmap** and choose **Uninstall**. The map Twinmap built from your game, the last update it downloaded and its caches go with it. At the end it asks whether to delete your settings, the characters and the prices it saved, in `%APPDATA%\Twinmap`: choose No to keep them for when you install it again.
 
 **Mac.** Quit Twinmap and drag it from Applications to the Trash. Its settings, characters and map are in `~/Library/Application Support/Twinmap`.
 

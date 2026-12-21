@@ -79,6 +79,9 @@ Var pid
           !insertmacro DarkControl $1 "DarkMode_Explorer"
         ${endIf}
       ${loop}
+      ; Painted again whole: dressed once on the screen (the uninstaller's page of the files is dressed from its section),
+      ; the page keeps under its controls the light ground it had, a white box under the bar.
+      System::Call 'user32::RedrawWindow(p r0, p 0, p 0, i 0x185)' ; RDW_INVALIDATE, ERASE, ALLCHILDREN, UPDATENOW
     ${endIf}
     Pop $2
     Pop $1
@@ -147,16 +150,40 @@ Var dressed
   !insertmacro MoveMap "$LOCALAPPDATA\Twinmap" "$R8"
 !macroend
 
+; What Chromium keeps in a profile only to start faster: built again at need, nothing of the player's in it.
+!macro RemoveCaches PROFILE
+  RMDir /r "${PROFILE}\Cache"
+  RMDir /r "${PROFILE}\Code Cache"
+  RMDir /r "${PROFILE}\GPUCache"
+  RMDir /r "${PROFILE}\GPUPersistentCache"
+  RMDir /r "${PROFILE}\GrShaderCache"
+  RMDir /r "${PROFILE}\GraphiteDawnCache"
+  RMDir /r "${PROFILE}\DawnGraphiteCache"
+  RMDir /r "${PROFILE}\DawnWebGPUCache"
+  RMDir /r "${PROFILE}\ShaderCache"
+!macroend
+
 ; Taken away by the player (Settings > Apps, not an update, which uninstalls the old version too), Twinmap takes with it
-; the map it built from the game: near a gigabyte, built again at the next install. The settings and the characters in
-; %APPDATA%\Twinmap stay, for whoever installs it again (README, Uninstall).
+; the map it built from the game (near a gigabyte, built again at the next install), the last update it downloaded and
+; the caches of Chromium. The settings, the characters and the prices in %APPDATA%\Twinmap go only if the player says so:
+; they are there for whoever installs it again (README, Uninstall).
 !macro customUnInstall
   ${ifNot} ${Silent}
     Call un.dressPage
   ${endIf}
   ${ifNot} ${isUpdated}
+    DetailPrint "$(removingMap)"
+    SetDetailsPrint none ; one line, not one for each of the tens of thousands of tiles, which flickered by for minutes
     !insertmacro MapOf "$INSTDIR" $R8
     !insertmacro RemoveMap "$R8"
+    RMDir /r "$LOCALAPPDATA\twinmap-updater"
+    !insertmacro RemoveCaches "$APPDATA\Twinmap"
+    !insertmacro RemoveCaches "$APPDATA\Twinmap\Partitions\web"
+    ${if} ${FileExists} "$APPDATA\Twinmap\*.*"
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(removeSettings)" /SD IDNO IDNO +2
+      RMDir /r "$APPDATA\Twinmap"
+    ${endIf}
+    SetDetailsPrint both
   ${endIf}
 !macroend
 
@@ -295,6 +322,21 @@ Var dressed
 !macro customHeader
   !ifdef BUILD_UNINSTALLER
     !insertmacro Dress "un."
+    LangString removingMap ${LANG_ENGLISH} "Removing the map built from your game..."
+    LangString removingMap ${LANG_FRENCH} "Suppression de la carte créée à partir de votre jeu..."
+    LangString removingMap ${LANG_GERMAN} "Die aus den Spieldateien erstellte Karte wird entfernt..."
+    LangString removingMap ${LANG_SPANISHINTERNATIONAL} "Eliminando el mapa creado a partir del juego..."
+    LangString removingMap ${LANG_RUSSIAN} "Удаление карты, созданной из файлов игры..."
+    LangString removingMap ${LANG_KOREAN} "게임 파일로 만든 지도를 삭제하는 중..."
+    LangString removingMap ${LANG_SIMPCHINESE} "正在删除根据游戏文件生成的地图..."
+
+    LangString removeSettings ${LANG_ENGLISH} "Also delete your settings, characters and saved prices?$\r$\n$\r$\nChoose No to keep them for when you install Twinmap again."
+    LangString removeSettings ${LANG_FRENCH} "Supprimer aussi vos options, vos personnages et les prix enregistrés ?$\r$\n$\r$\nChoisissez Non pour les garder si vous réinstallez Twinmap."
+    LangString removeSettings ${LANG_GERMAN} "Auch die Optionen, Charaktere und gespeicherten Preise löschen?$\r$\n$\r$\nMit Nein bleiben sie für eine spätere Installation von Twinmap erhalten."
+    LangString removeSettings ${LANG_SPANISHINTERNATIONAL} "¿Eliminar también las opciones, los personajes y los precios guardados?$\r$\n$\r$\nCon No se conservan para cuando se vuelva a instalar Twinmap."
+    LangString removeSettings ${LANG_RUSSIAN} "Удалить также параметры, персонажей и сохранённые цены?$\r$\n$\r$\nВыберите «Нет», чтобы сохранить их на случай повторной установки Twinmap."
+    LangString removeSettings ${LANG_KOREAN} "설정, 캐릭터, 저장된 가격도 삭제할까요?$\r$\n$\r$\nTwinmap을 다시 설치할 때 쓰려면 아니요를 선택하세요."
+    LangString removeSettings ${LANG_SIMPCHINESE} "同时删除设置、角色和已保存的价格吗？$\r$\n$\r$\n选择“否”可保留它们，以便重新安装 Twinmap 时使用。"
   !else
     !insertmacro Dress ""
     LangString folderText ${LANG_ENGLISH} "$(^NameDA) gets a folder of its own in the one you choose. The map it builds from your game, about 1 GB, goes on the same disk."
