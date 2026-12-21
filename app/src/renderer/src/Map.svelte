@@ -34,7 +34,7 @@
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
@@ -874,7 +874,6 @@
   // wing: of a map with several, the one to put in view.
   function showInside(m: InteriorMap, wing?: string): void {
     if (!map) return
-    ground(m.ground ?? '', GROUND_INSIDE)
     labels.clearLayers()
     named = []
     pins.clearLayers()
@@ -883,10 +882,8 @@
     insideNpc = null
     showCities()
     showCaves()
-    const rooms = m.pieces.filter((p) => ofDungeon(m.id, p))
-    levels = Math.max(0, ...rooms.map((p) => p.level))
-    upTo = levels
-    showRooms(rooms)
+    levels = Math.max(0, ...m.pieces.filter((p) => ofDungeon(m.id, p)).map((p) => p.level))
+    showUpTo(levels)
     // The dungeons of this map: one, or its wings.
     const dungeons = [...DUNGEON_PINS, ...NEW_DUNGEON_PINS].filter((d) => d.map === m.id)
     const bossMarks: typeof bosses = []
@@ -946,17 +943,18 @@
   // The level the character is on shows by itself each time it changes; a level picked by hand stays until then.
   let onLevel: number | undefined
   $effect(() => {
-    const level = pos?.inst?.level
+    const level = levelShown(pos?.inst, levels)
     if (level === onLevel) return
     onLevel = level
     if (inside && !browsing && level !== undefined && level <= levels && level !== upTo) showUpTo(level)
   })
 
-  // Shows the rooms up to a level: the ones above are taken off, to see what they cover.
+  // Shows the rooms up to a level: the ones above are taken off, to see what they cover. The ground is dimmed under them, but not in the open air.
   function showUpTo(level: number): void {
     if (!inside) return
     upTo = level
-    showRooms(inside.pieces.filter((p) => p.level <= level && ofDungeon(inside!.id, p)))
+    ground(inside.ground ?? '', openAir(inside.id, level, levels) ? 1 : GROUND_INSIDE)
+    showRooms(roomsShown(inside.id, inside.pieces, level, levels))
   }
 
   /**
@@ -2851,7 +2849,7 @@
     <div class="line" role="group" aria-label={t('map.corner.levelsShown')}>
       <span class="tag">{t('map.corner.levels')}</span>
       {#each Array.from({ length: levels + 1 }, (_, i) => i) as level (level)}
-        <button class="btn" aria-pressed={upTo === level} title={level === levels ? t('map.corner.everyRoom') : t('map.corner.roomsUpTo', { level: level + 1 })} onclick={() => showUpTo(level)}>{level + 1}</button>
+        <button class="btn" aria-pressed={upTo === level} title={openAir(inside.id, level, levels) ? t('map.corner.overCaves') : level === levels ? t('map.corner.everyRoom') : t('map.corner.roomsUpTo', { level: level + 1 })} onclick={() => showUpTo(level)}>{level + 1}</button>
       {/each}
     </div>
   {/if}

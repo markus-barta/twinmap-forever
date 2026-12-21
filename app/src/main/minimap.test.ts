@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { levelsOf, locate, noMinimap, viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
-import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, mosaicsOf, roomsAlone, startInside } from './minimap'
+import { groundsOf, locateAlone, lotsOf, mosaicOfGround, mosaicOfPieces, mosaicsOf, roomsAlone, startInside } from './minimap'
 
 // The times here are told to look(), which adds how long it really took: on a slow computer a look would end after the next one is due.
 beforeEach(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
@@ -69,6 +69,30 @@ test('rooms spread over a land make no picture (Hyjal Summit, 21,600 by 21,900 y
   const room = (u: number, v: number): Piece => ({ file: 1, u, v, width: 8, height: 4, angle: 0, bottom: 0, top: 5, building: 0, room: 0, level: 0 })
   expect(mosaicOfPieces([room(500, 300), room(9000, 8000)], () => dxt)).not.toBeNull()
   expect(mosaicOfPieces([room(500, 300), room(21000, 21000)], () => dxt)).toBeNull()
+})
+
+test('rooms spread over a land are laid a lot at a time, a dungeon that fits one picture in one', () => {
+  const room = (u: number, v: number): Piece => ({ file: 1, u, v, width: 8, height: 4, angle: 0, bottom: 0, top: 5, building: 0, room: 0, level: 0 })
+  const cave = [room(500, 300), room(900, 700)], far = [room(21000, 21000)]
+  expect(lotsOf([...cave, ...far])).toEqual([far, cave])
+  expect(lotsOf([...cave, room(9000, 8000)])).toHaveLength(1)
+})
+
+test('a room alone on the black, and dark ground, are found around the last place, not in the whole dungeon', () => {
+  // A hut of 14 by 12 yards with two tables: 0.5% of the minimap.
+  const width = 700, height = 700, hut = { u0: 0, v0: 0, width, height, grey: new Uint8Array(width * height) }
+  for (let v = 0; v < 12; v++) for (let u = 0; u < 14; u++) hut.grey[(344 + v) * width + 360 + u] = u > 9 && v < 5 ? 200 : u < 3 ? 60 : 120
+  const alone = locate(levelsOf(hut), shown(hut, 340, 350), 0, { u: 336, v: 353 })!
+  expect(Math.hypot(alone.u - 340, alone.v - 350)).toBeLessThanOrEqual(2)
+  expect(locate(levelsOf(hut), shown(hut, 340, 350), 0)).toBeNull()
+  // A cove in the dark: the picture five times as bright as the minimap, which is all under LIT.
+  const cove = { ...hut, grey: twoLevels()[0]!.grey.slice(0, 600 * 600), width: 600, height: 600 }
+  for (let i = 0; i < cove.grey.length; i++) cove.grey[i] = 30 + cove.grey[i]! / 2
+  const dark = { ...cove, grey: cove.grey.map((g) => g / 5) }
+  const found = locate(levelsOf(cove), shown(dark, 300, 300), 0, { u: 310, v: 292 })!
+  expect(Math.hypot(found.u - 300, found.v - 300)).toBeLessThanOrEqual(2)
+  // Nothing but the black, or a plain grey an addon lays there: nothing to find.
+  for (const g of [0, 12]) expect(locate(levelsOf(cove), shown({ ...cove, grey: cove.grey.map(() => g) }, 300, 300), 0, { u: 300, v: 300 })).toBeNull()
 })
 
 test('a place is let go when a room the game always draws from there is not on the minimap', () => {
@@ -284,6 +308,15 @@ test('the open ground of a dungeon is laid on one picture, each block where the 
   expect(at(16100, 16700)).toBe(40)
   expect(at(16700, 16700)).toBe(200)
   expect(mosaicOfGround([], () => null)).toBeNull()
+})
+
+test('a place in the open near the edge of the ground is found where the ground goes on past it', () => {
+  let seed = 11
+  const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  const block = Uint8Array.from({ length: 64 * 64 }, () => 60 + next() * 190), rgb = new Uint8Array(64 * 64 * 3).map((_, i) => block[Math.floor(i / 3)]!)
+  const ground = mosaicOfGround([[30, 31]], () => rgb, 140)!, u = 16250, v = 16533 + 100
+  const found = locate(levelsOf(ground), shown(ground, u, v, 466.67), 0, undefined, 466.67)!
+  expect(Math.hypot(found.u - u, found.v - v)).toBeLessThanOrEqual(2)
 })
 
 test('open ground is kept by lots that touch, so a block far off leaves the rest a picture', () => {

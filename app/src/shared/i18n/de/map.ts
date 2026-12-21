@@ -79,6 +79,7 @@ export default {
     levelsShown: 'Angezeigte Etagen',
     everyRoom: 'Alle Räume',
     roomsUpTo: 'Räume bis Etage {level}',
+    overCaves: 'Das Gelände ohne die Höhlen darunter',
     parts: 'Teile',
     partTip: 'Teil {part}',
     route: 'Route',

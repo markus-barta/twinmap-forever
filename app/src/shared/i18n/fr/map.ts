@@ -78,6 +78,7 @@ export default {
     levelsShown: 'Étages affichés',
     everyRoom: 'Toutes les salles',
     roomsUpTo: 'Salles jusqu’à l’étage {level}',
+    overCaves: 'Le terrain, sans les grottes en dessous',
     parts: 'Parties',
     partTip: 'Partie {part}',
     route: 'Itinéraire',

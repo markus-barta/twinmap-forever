@@ -79,6 +79,7 @@ export default {
     levelsShown: 'Показанные этажи',
     everyRoom: 'Все комнаты',
     roomsUpTo: 'Комнаты до этажа {level}',
+    overCaves: 'Поверхность без пещер под ней',
     parts: 'Части',
     partTip: 'Часть {part}',
     route: 'Маршрут',

@@ -246,6 +246,35 @@ export const cellarOf = (map: number): number => CELLARS.get(map) ?? -Infinity
 
 /** Whether a piece of a dungeon's map is of the dungeon, and not of a city buried under where it is walked (CELLARS). */
 export const ofDungeon = (map: number, p: Piece): boolean => p.bottom >= cellarOf(map)
+
+/**
+ * Raids walked in the open air over caves of the same map, by the game's number of the map: the rooms (building.room)
+ * that lie under the ground one walks. The last of their levels is the open air: the ground at full light, without those
+ * rooms, which would cover it; the levels before it show them. Hyjal Summit: the great cave and its way in (26.3, 26.4),
+ * the shell round it, white from above (26.2), and the inside of the tree (73). The round hall of The Haunted (26.0,
+ * 26.1) is on both: that boss is fought in it, and most of it has no ground over it.
+ */
+const CAVES_UNDER: ReadonlyMap<number, ReadonlySet<string>> = new Map([[2981, new Set(['26.2', '26.3', '26.4', '73.0', '73.2'])]])
+
+/** Whether a dungeon's map with its levels shown up to upTo, of so many, shows the open air over its caves (CAVES_UNDER). */
+export const openAir = (map: number, upTo: number, levels: number): boolean => CAVES_UNDER.has(map) && upTo === levels
+
+/** The rooms the 2D map draws of a dungeon with its levels shown up to upTo, of so many: none of a buried city, none of the caves under the open air. */
+export function roomsShown(map: number, pieces: Piece[], upTo: number, levels: number): Piece[] {
+  const under = openAir(map, upTo, levels) ? CAVES_UNDER.get(map) : undefined
+  return pieces.filter((p) => p.level <= upTo && ofDungeon(map, p) && !under?.has(`${p.building}.${p.room}`))
+}
+
+/**
+ * The level to show for a character inside, from what the minimap told: its own; undefined where none is told, and the map
+ * keeps the one it shows. Over caves (CAVES_UNDER) the open ground is the last level, and rooms are never on it: the
+ * picture of every room is as like the minimap in a cave as the one of the caves alone.
+ */
+export function levelShown(inst: { id: number; level?: number; open?: boolean } | undefined, levels: number): number | undefined {
+  if (!inst || !CAVES_UNDER.has(inst.id)) return inst?.level
+  return inst.open ? levels : inst.level === undefined ? undefined : Math.min(inst.level, Math.max(0, levels - 1))
+}
+
 /** Yards a boss stands under the ground over it, at least, to be in the rock and not on the ground. */
 const UNDER_GROUND = 20
 /** The ground round a room in rock is cut this many yards over its floor, as a dungeon's buildings are round the character (buildings3d.ts, DUNGEON_CUT). */

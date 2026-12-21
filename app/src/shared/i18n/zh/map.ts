@@ -81,6 +81,7 @@ export default {
     levelsShown: '显示的层',
     everyRoom: '所有房间',
     roomsUpTo: '至第{level}层的房间',
+    overCaves: '地面，不含下方的洞穴',
     parts: '部分',
     partTip: '第{part}部分',
     route: '路线',

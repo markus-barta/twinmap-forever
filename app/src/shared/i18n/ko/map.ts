@@ -83,6 +83,7 @@ export default {
     levelsShown: '표시된 층',
     everyRoom: '모든 방',
     roomsUpTo: '{level}층까지의 방',
+    overCaves: '아래 동굴을 뺀 지상',
     parts: '구역',
     partTip: '{part}구역',
     route: '경로',

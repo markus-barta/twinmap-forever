@@ -78,6 +78,7 @@ export default {
     levelsShown: 'Pisos visibles',
     everyRoom: 'Todas las salas',
     roomsUpTo: 'Salas hasta el piso {level}',
+    overCaves: 'El terreno, sin las cuevas de debajo',
     parts: 'Partes',
     partTip: 'Parte {part}',
     route: 'Ruta',

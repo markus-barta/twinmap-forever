@@ -16,13 +16,16 @@ import { INTERIORS_FILE } from './interiors'
 
 const AROUND = 160 // yards of nothing kept around the rooms: the minimap sees that far past the last wall
 const MOST_GROUND = 36e6 // square yards of open ground kept as a picture: more is a whole land, not a dungeon
-// Rooms spread farther than this (Hyjal Summit's, over 21,600 by 21,900 yards) make no picture: 2 GB, a minute a look.
+// Rooms spread farther than this (Hyjal Summit's, over 21,600 by 21,900 yards) make no picture together (2 GB, a minute a look): one of each lot (lotsOf).
 const MOST_ROOMS = 150e6 // square yards; the largest dungeon after it, Nightmare Grove, takes 92 million
 // By dungeon, the room ("building.room") that is a shell around all the others, with the roots and the ground outside painted on it: under
 // a roof the game leaves it out of the minimap, so a picture with it under every room is unlike what the player sees. Measured on the
 // minimaps of the samples: lit in 3% of what only it covers in Razorfen Kraul, 10% in Razorfen Downs. No rule of shape tells one: in The
 // Hall of Thanes the room under all the others is the cave itself, lit in 96%.
 const SHELLS: Record<number, string> = { 47: '0.19', 129: '0.10' }
+// By dungeon, the yards its open ground goes on past the edge of its blocks: the minimap sees 233 yards there, and a place nearer than that to
+// the edge is on no picture. Of the three dungeons with places so near only Stratholme, in its northern streets, is found better so; each yard makes a look longer.
+const PAST_EDGE: Record<number, number> = { 329: 140 }
 
 /**
  * The rooms of a dungeon laid on one grey picture, a pixel a yard, each turned as its building stands.
@@ -73,13 +76,14 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
  * The open ground of a dungeon on one grey picture, a pixel a yard: what the minimap shows where
  * the character is under no roof (the streets of a city, a jungle, a courtyard). blocks: the blocks
  * of the map that have a picture, by column and row. pictureOf: red, green, blue of a block, square.
+ * past: how many yards the ground of the edge goes on around it.
  */
-export function mosaicOfGround(blocks: [number, number][], pictureOf: (column: number, row: number) => Uint8Array | null): Mosaic | null {
+export function mosaicOfGround(blocks: [number, number][], pictureOf: (column: number, row: number) => Uint8Array | null, past = 0): Mosaic | null {
   if (!blocks.length) return null
   const c0 = Math.min(...blocks.map((b) => b[0])), r0 = Math.min(...blocks.map((b) => b[1]))
-  const u0 = Math.floor(c0 * BLOCK_YARDS), v0 = Math.floor(r0 * BLOCK_YARDS)
-  const width = Math.ceil((Math.max(...blocks.map((b) => b[0])) + 1) * BLOCK_YARDS) - u0, height = Math.ceil((Math.max(...blocks.map((b) => b[1])) + 1) * BLOCK_YARDS) - v0
-  if (width * height > MOST_GROUND) return null
+  const u0 = Math.floor(c0 * BLOCK_YARDS) - past, v0 = Math.floor(r0 * BLOCK_YARDS) - past
+  const width = Math.ceil((Math.max(...blocks.map((b) => b[0])) + 1) * BLOCK_YARDS) + past - u0, height = Math.ceil((Math.max(...blocks.map((b) => b[1])) + 1) * BLOCK_YARDS) + past - v0
+  if ((width - 2 * past) * (height - 2 * past) > MOST_GROUND) return null
   const grey = new Uint8Array(width * height)
   for (const [column, row] of blocks) {
     const rgb = pictureOf(column, row)
@@ -91,6 +95,13 @@ export function mosaicOfGround(blocks: [number, number][], pictureOf: (column: n
         const i = (Math.min(size - 1, Math.floor((v + 0.5 - row * BLOCK_YARDS) * per)) * size + Math.min(size - 1, Math.floor((u + 0.5 - column * BLOCK_YARDS) * per))) * 3
         grey[(v - v0) * width + (u - u0)] = Math.round(rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114)
       }
+    }
+  }
+  // Not black there: a small room alone on the black would be like the corners of the land.
+  for (let v = 0; past && v < height; v++) {
+    for (let u = 0; u < width; u++) {
+      const x = Math.min(width - past - 1, Math.max(past, u)), y = Math.min(height - past - 1, Math.max(past, v))
+      if (x !== u || y !== v) grey[v * width + u] = grey[y * width + x]!
     }
   }
   return { u0, v0, width, height, grey }
@@ -112,6 +123,18 @@ export function groundsOf(blocks: [number, number][]): [number, number][][] {
     groups.push(group)
   }
   return groups
+}
+
+/** The rooms of a dungeon in one lot, or, when they are spread too far for one picture (MOST_ROOMS), in lots that lie apart. */
+export function lotsOf(pieces: Piece[]): Piece[][] {
+  const across = (at: (p: Piece) => number): number => Math.max(...pieces.map(at)) - Math.min(...pieces.map(at))
+  if (!pieces.length || across((p) => p.u) * across((p) => p.v) <= MOST_ROOMS) return [pieces]
+  const blockOf = (p: Piece): [number, number] => [Math.floor(p.u / BLOCK_YARDS), Math.floor(p.v / BLOCK_YARDS)]
+  const lots = groundsOf(pieces.map(blockOf)).map((group) => {
+    const own = new Set(group.map(String))
+    return pieces.filter((p) => own.has(String(blockOf(p))))
+  })
+  return lots.sort((a, b) => a.length - b.length) // the one with the most rooms last: the pictures of rooms are looked through from the last
 }
 
 /**
@@ -137,17 +160,19 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
     }
     return pictures.get(picture)!
   }
-  const out: Mosaic[] = [], pieces = (map.minimap ?? map.pieces).filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
-  if (pieces.length) {
-    const top = Math.max(0, ...pieces.map((p) => p.level))
+  const out: Mosaic[] = [], open: Mosaic[] = [], pieces = (map.minimap ?? map.pieces).filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
+  const lots = pieces.length ? lotsOf(pieces) : []
+  for (const lot of lots) {
+    const top = Math.max(0, ...lot.map((p) => p.level))
+    let every: Mosaic | null = null
     for (let level = 0; level <= top; level++) {
-      const mosaic = mosaicOfPieces(pieces.filter((p) => p.level <= level), pictureOf, level === top)
-      if (mosaic) out.push({ ...mosaic, level: top > 0 ? level : undefined })
+      const mosaic = mosaicOfPieces(lot.filter((p) => p.level <= level), pictureOf, level === top)
+      if (mosaic) out.push((every = { ...mosaic, level: top > 0 ? level : undefined }))
     }
-    const left = ROOM_LEFT[id], every = out.at(-1)
+    const left = ROOM_LEFT[id]
     if (left && every?.owner) {
       const own = new Map<string, Piece[]>(), rooms = new Map<string, Mosaic>()
-      for (const p of pieces) own.set(`${p.building}.${p.room}`, [...(own.get(`${p.building}.${p.room}`) ?? []), p])
+      for (const p of lot) own.set(`${p.building}.${p.room}`, [...(own.get(`${p.building}.${p.room}`) ?? []), p])
       for (const [name, list] of own) rooms.set(name, mosaicOfPieces(list, pictureOf)!)
       every.alone = roomsAlone(rooms, left)
     }
@@ -163,14 +188,15 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
           } catch {
             return null
           }
-        })
-        if (ground) out.push({ ...ground, open: true })
+        }, PAST_EDGE[id])
+        if (ground) open.push({ ...ground, open: true })
       }
     } catch {
       // no folder of blocks: the dungeon is followed under its roofs only
     }
   }
-  return out
+  // Rooms in lots are here and there on a land, where the character is mostly in the open and comes in so: the ground is looked through first.
+  return lots.length > 1 ? [...open, ...out] : [...out, ...open]
 }
 
 const EVERY = 500 // ms between two looks at the minimap
@@ -484,8 +510,9 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       }
     }
     if (!around) {
-      const turn = lostTries++ % (pictures * widths.length), rooms = floors.filter((f) => !f.mosaic.open).length
-      const order = [...floors.keys()].sort((a, b) => (a < rooms ? rooms - 1 - a : a) - (b < rooms ? rooms - 1 - b : b))
+      const turn = lostTries++ % (pictures * widths.length)
+      const rooms = [...floors.keys()].filter((i) => !floors[i]!.mosaic.open).reverse(), open = [...floors.keys()].filter((i) => floors[i]!.mosaic.open)
+      const order = floors[0]!.mosaic.open ? [...open, ...rooms] : [...rooms, ...open]
       // The picture and the width the character was last found on before any other: it is most likely still there.
       const was = last, first = was ? [was.picture, ...order.filter((i) => i !== was.picture)] : order
       if (alone.length) first.push(floors.length)

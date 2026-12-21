@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { boxOf, buildingsAt, inPiece, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Piece, buriedBuildings, inRock, rockCut, ROCK_CUT } from './inside'
+import { boxOf, buildingsAt, inPiece, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Piece, buriedBuildings, inRock, rockCut, ROCK_CUT, levelShown, openAir, roomsShown } from './inside'
 import { DUNGEON_PINS } from './dungeon-pins'
 import { YARDS_PER_UNIT } from './geo'
 import { MORE_BOSS_PINS } from './more-boss-pins'
@@ -39,6 +39,19 @@ test('the pieces of a part of the map, up to a level', () => {
   expect(piecesIn(pieces, [300, 0, 600, 200]).map((p) => p.file)).toEqual([2])
   // A piece just past the edge still counts if its corner may reach in.
   expect(piecesIn(pieces, [117, 0, 200, 200]).length).toBe(3)
+})
+
+test('over its caves Hyjal Summit shows the open ground on its last level, and the caves on the one before', () => {
+  const pieces = [piece({ building: 26, room: 1 }), piece({ building: 26, room: 3 }), piece({ building: 26, room: 2, level: 1 }), piece({ building: 9, room: 2 })]
+  const names = (map: number, upTo: number): string[] => roomsShown(map, pieces, upTo, 1).map((p) => `${p.building}.${p.room}`)
+  expect(names(2981, 1)).toEqual(['26.1', '9.2'])
+  expect(names(2981, 0)).toEqual(['26.1', '26.3', '9.2'])
+  expect(names(209, 1)).toEqual(['26.1', '26.3', '26.2', '9.2'])
+  expect([openAir(2981, 1, 1), openAir(2981, 0, 1), openAir(209, 1, 1)]).toEqual([true, false, false])
+  // The character's: the open ground is the last level, a room is never on it; elsewhere the level told, or none.
+  expect([{ open: true }, { level: 1 }, { level: 0 }, {}].map((at) => levelShown({ id: 2981, ...at }, 1))).toEqual([1, 0, 0, undefined])
+  expect([{ open: true }, { level: 1 }, {}].map((at) => levelShown({ id: 209, ...at }, 1))).toEqual([undefined, 1, undefined])
+  expect(levelShown(undefined, 1)).toBeUndefined()
 })
 
 test('the building under a place, and what holds every piece', () => {
