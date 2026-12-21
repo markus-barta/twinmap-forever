@@ -30,5 +30,6 @@ export const PIN_HEIGHTS: Record<number, Record<string, number>> = {
   389: { 'Oggleflint': -38.8, 'Taragaman the Hungerer': -18.7, 'Jergosh the Invoker': -21.8, 'Bazzalan': 7.8, 'Ragefire Chasm': -15.5 },
   429: { 'Zevrim Thornhoof': -37.9, 'Hydrospawn': -60, 'Lethtendris': 16.4, 'Pusillin': -12.6, 'Alzzin the Wildshaper': -120, "Guard Mol'dar": -24.6, 'Stomper Kreeg': -2.5, 'Guard Fengus': 11.7, "Guard Slip'kik": -25.3, 'Captain Kromcrush': 29.5, "Cho'Rush the Observer": 37.4, 'King Gordok': 37.4, 'Tendris Warpwood': -23.3, 'Illyanna Ravenoak': 28.6, 'Magister Kalendris': -4.3, "Immol'thar": -29.5, 'Prince Tortheldrin': -48.4, "Tsu'zee": -4.3 },
   2994: { 'Katerina the Cleaner': 5.8 },
+  2981: { 'Bandalar, Summit Guardian': 1194.5, 'Old Gloomlurker': 1067, 'Time-Lost Battalion': 1145.5, 'Ancient of Decay': 1124.5 }, // the ground they are killed on; under it are the cave and the tree
   2999: { 'The Baron': 61.5, 'Witherfang': 62.2, 'The Abandoned': 61.8, 'Bjork': 61.8, "Rath'mael": 61.8, 'Viktor the Vile': 61.5, 'Lordaeron Captain': 61.8 },
 }

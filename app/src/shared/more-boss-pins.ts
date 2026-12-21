@@ -8,7 +8,7 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [289, 'Ras Frostwhisper', 16925.4, 17091.8], // spawn
   [289, 'Darkmaster Gandling', 17072.1, 16885.9], // where the instance script summons him (scholomance.h)
   [329, 'Malor the Zealous', 20193.5, 13445.6], // spawn
-  [230, 'Ribbly Screwspigot', 17234.4, 16188.2], // spawn
+  [230, 'Ribbly Screwspigot', 17220.0, 16164.0], // the median of 87 kills, 28 yards from his spawn
   [109, 'Weaver', 17017.6, 17562.8], // 16 kills
   [109, 'Dreamscythe', 17030.5, 17574.4], // 16 kills
   [129, 'Plaguemaw the Rotting', 16112.4, 14492.2], // 27 kills
@@ -29,4 +29,14 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [3052, 'Amethrax', 17018.5, 16315.0], // 8 kills
   [3052, 'Khalith the Dreadspinner', 16786.0, 15863.0], // 7 kills
   [3052, 'Elder Tangleclaw', 17093.5, 16659.0], // 10 kills
+  // Hyjal Summit, the median too, named as the game names the fights. They stand on the ground, over the cave (pin-heights.ts).
+  [2981, 'Bandalar, Summit Guardian', 12181.3, 22106.3], // 5 kills
+  [2981, 'Old Gloomlurker', 12430.8, 21789.3], // 4 kills
+  [2981, 'Time-Lost Battalion', 12906.3, 22106.3], // 5 kills
+  [2981, 'Hippogryph Rider', 13196.3, 22101.3], // 5 kills
+  [2981, 'Priestess of the Eclipse', 12052.3, 22369.3], // 4 kills
+  [2981, 'Restoring the Polar God', 11919.3, 22702.3], // 3 kills
+  [2981, 'Ancient of Decay', 12559.8, 22123.3], // 6 kills
+  [2981, 'The Haunted', 13350.0, 22433.0], // 5 kills, in the middle of its round hall
+  [329, 'Crimson Hammersmith', 20063.0, 13484.0], // 5 kills
 ]

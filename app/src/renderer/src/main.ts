@@ -6,6 +6,9 @@ import { langTag, setLang, setMetres } from '../../shared/i18n'
 import { showLook } from './themes'
 import Kit from './Kit.svelte'
 import Update from './Update.svelte'
+import { tellErrors } from './errors'
+
+tellErrors()
 
 // Every text in the language of the app, and the theme (M29), asked together before anything is drawn (shared/i18n,
 // shared/themes): one wait only, since what the app tells as the page loads (the sheets) reaches only a page mounted by

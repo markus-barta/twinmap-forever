@@ -12,6 +12,7 @@
 // Slavecrusher Grox, Katerina the Cleaner, Bolt and Overseer Mugg do not stand where the addon has them, but in
 // the middle of the places where the players who share data killed them (MOVED in design/interiors/fdr-pins.ts).
 // Withermaw walks its cave: its skull is where most players kill it, at the east end (the median of 51 kills).
+// Var'Taka, Primeval Elemental and Zul'Alai stand at the median of 115, 99 and 106 kills, 25 to 40 yards from where the addon has them.
 
 import type { DungeonPins } from './dungeon-pins'
 
@@ -22,9 +23,9 @@ export const NEW_DUNGEON_PINS: DungeonPins[] = [
     bounds: [13706, 30068, 15097, 30779],
     entrance: [14846.2, 30322.6],
     bosses: [
-      ['Zul\'Alai', 14620.7, 30399],
-      ['Var\'Taka', 14264.9, 30611.9],
-      ['Primeval Elemental', 14459.8, 30526.6],
+      ['Zul\'Alai', 14605.3, 30379.3],
+      ['Var\'Taka', 14277.3, 30574.3],
+      ['Primeval Elemental', 14475, 30555],
       ['Captain Dreadrise', 14342.3, 30161.7],
       ['Deathless Guardians', 13994, 30390.8],
       ['Min\'loth the Serpent', 13746.1, 30395.6],

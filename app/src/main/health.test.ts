@@ -53,10 +53,24 @@ test('a report holds what was kept while the choice was on, and the server takes
 })
 
 test('an error of the page says the file and the line it came from, and nothing of the folders', () => {
-  const thrown = "Uncaught TypeError: Cannot read properties of undefined (reading 'clearRect')\n    at NewClass._clear (index.js:1:1)"
+  const thrown = "Uncaught TypeError: Cannot read properties of undefined (reading 'clearRect')"
   const line = pageError(thrown, 'file:///C:/Users/sebas/AppData/Local/Programs/twinmap/resources/app.asar/out/renderer/assets/index-ZTryeXik.js', 41027)
   expect(line).toBe("page: Uncaught TypeError: Cannot read properties of undefined (reading 'clearRect') (index-ZTryeXik.js:41027)")
   expect(clean(line, PLACES, NAMES)).toBe(line)
   expect(pageError('Uncaught Error: x', 'http://localhost:5173/src/Map.svelte?t=1', 12)).toBe('page: Uncaught Error: x (Map.svelte:12)')
   expect(pageError('Uncaught Error: x', '', 0)).toBe('page: Uncaught Error: x')
+})
+
+test('an error of the page that brings its stack says who called, with nothing of the folders', () => {
+  const at = 'file:///C:/Users/sebas/Program%20Files%20(x86)/Twinmap/resources/app.asar/out/renderer/assets'
+  const thrown = [
+    'Uncaught (in promise) Error: Attempted to load an infinite number of tiles',
+    `    at NewClass._update (${at}/index-C4W8PnxP.js:43843:13)`,
+    '    at Array.forEach (<anonymous>)',
+    `    at async Object.setView [as go] (${at}/index-C4W8PnxP.js:36200:5)`,
+    `    at ${at}/terrain3d-A1.js:12:3`,
+  ].join('\n')
+  const line = pageError(thrown, `${at}/index-C4W8PnxP.js`, 7)
+  expect(line).toBe('page: Uncaught (in promise) Error: Attempted to load an infinite number of tiles (index-C4W8PnxP.js:43843) in _update:43843 < setView:36200 < ?:terrain3d-A1.js:12')
+  expect(clean(line, PLACES, NAMES)).toBe(line)
 })

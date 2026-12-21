@@ -13,7 +13,7 @@ import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../sha
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
 import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
-import { NPC_PLACES } from '../shared/npc-places'
+import { NPC_ALSO, NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
 import { QUEST_STEPS } from '../shared/quest-steps'
 import { professionWords } from '../shared/trainers'
@@ -112,23 +112,24 @@ const TRANSLATED: Record<Kind, Record<number, number>> = { Quest: { [QUEST.name]
 /**
  * Opens the QuestieDB in a game folder; null when the player has none, or it is not one this app can read. The names of
  * quests, NPCs, objects and items come in the game's language (locale, its textLocale) where QuestieDB has them in it.
- * An NPC in standing (npc-places.ts) stands there alone, in that zone: no other spawn, no path.
+ * An NPC in standing (npc-places.ts) stands there alone, in that zone: no other spawn, no path. One in also stands
+ * there too, after QuestieDB's own places; none of these where the caller gives a standing of its own.
  */
-export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS', standing: typeof NPC_PLACES = NPC_PLACES): Questie | null {
+export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, also: typeof NPC_ALSO = standing === NPC_PLACES ? NPC_ALSO : {}): Questie | null {
   let text: string
   try {
     text = readFileSync(questieFile(gameFolder), 'utf8')
   } catch {
     return null
   }
-  return questieOf(text, locale, standing, (file) => readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...file), 'utf8'))
+  return questieOf(text, locale, standing, (file) => readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...file), 'utf8'), also)
 }
 
 /**
  * The same, from the text of QuestieDB's file as it is read: the live demo of the site (M31-F5) reads it in a browser.
  * beside: a file QuestieDB keeps beside its data (the XP of the quests), by its path in its folder; none without.
  */
-export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, beside?: (file: string[]) => string): Questie | null {
+export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, beside?: (file: string[]) => string, also: typeof NPC_ALSO = standing === NPC_PLACES ? NPC_ALSO : {}): Questie | null {
   const store = new Map<string, string>()
   const ids: Questie['ids'] = { Quest: [], Npc: [], Object: [], Item: [] }
   for (const m of text.matchAll(/^## X-(Quest|Npc|Object|Item)-(.+?): ?(.*)$/gm)) {
@@ -211,6 +212,7 @@ export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PL
       const first = spot(at(list(paths)[0], 1))
       if (first) out[zone] = [first]
     }
+    for (const [zone, x, y] of (kind === 'Npc' && also[id]) || []) (out[zone] ??= []).push([x, y])
     return out
   }
 
@@ -442,7 +444,7 @@ const ICONS_A_QUEST = 40
  */
 // ponytail: an objective of the game is matched to QuestieDB's by its kind and its place among
 // those of that kind, and the places of a target are thinned by distance, not gathered as Questie
-// does. Kill credits and spells have no icon. Take Questie's own matching if these show wrong.
+// does. Spells have no icon. Take Questie's own matching if these show wrong.
 const OBJECTIVE_KINDS: Record<number, ObjectiveKind> = { 1: 'slay', 2: 'object', 3: 'loot' } // by the game's kind of objective
 export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
   type Who = ['Npc' | 'Object', number]
@@ -466,20 +468,21 @@ export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
       icons.turnin.push(...spots)
     } else {
       const groups = db.get('Quest', quest.id, QUEST.objectives)
-      const entry = (kind: number, nth: number): number | undefined => numbers([at(list(at(groups, kind))[nth], 1)])[0]
+      // What each objective of a kind asks for, any of its numbers. A kill credit (the fifth group) is a creature to the game, after the others.
+      const asks = (kind: number): number[][] => [...list(at(groups, kind)).map((row) => numbers([at(row, 1)])), ...(kind === 1 ? list(at(groups, 5)).map((row) => numbers(at(row, 1))) : [])]
       const of = (kind: number, id: number): Who[] =>
         kind === 1 ? [['Npc', id]] : kind === 2 ? [['Object', id]] : [...numbers(db.get('Item', id, ITEM.npcDrops)).map((npc): Who => ['Npc', npc]), ...numbers(db.get('Item', id, ITEM.objectDrops)).map((object): Who => ['Object', object])]
       const seen = [0, 0, 0, 0]
       for (const objective of quest.objectives) {
         if (objective.kind < 1 || objective.kind > 3) continue
-        const id = entry(objective.kind, seen[objective.kind]!++)
-        if (id === undefined || objective.done) continue
-        const who = of(objective.kind, id)
+        const ids = asks(objective.kind)[seen[objective.kind]!++]
+        if (!ids || objective.done) continue
+        const who = ids.flatMap((id) => of(objective.kind, id))
         for (const [kind, target] of who) asked.set(`${kind}:${target}`, OBJECTIVE_KINDS[objective.kind]!)
         targets.push(...who)
       }
       // The game told no objective QuestieDB knows: everything the quest asks for is shown.
-      if (!quest.objectives.some((o) => o.kind >= 1 && o.kind <= 3)) for (const kind of [1, 2, 3]) for (const row of list(at(groups, kind))) for (const id of numbers([at(row, 1)])) targets.push(...of(kind, id))
+      if (!quest.objectives.some((o) => o.kind >= 1 && o.kind <= 3)) for (const kind of [1, 2, 3]) for (const id of asks(kind).flat()) targets.push(...of(kind, id))
       stand(targets)
       // A place to go to, for a quest that asks for nothing else.
       for (const [area, places] of keyed(at(db.get('Quest', quest.id, QUEST.triggerEnd), 2))) {

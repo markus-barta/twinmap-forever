@@ -122,6 +122,16 @@ test('an NPC in the places of npc-places.ts stands only there, in that zone, wha
   expect(openQuestie(game(LINES), 'enUS', {})!.places('Npc', 101)).toEqual({ 12: [[42.5, 65.25]], 40: [[10, 20]] })
 })
 
+test('an NPC with another place in npc-places.ts stands there too, after the places QuestieDB has', () => {
+  // The miller in a zone QuestieDB has and in one it lacks; the warden beside the start of the path; the rat untouched.
+  const db = openQuestie(game(LINES), 'enUS', {}, { 101: [[12, 70, 71], [99, 12.5, 34.25]], 103: [[40, 70, 80]] })!
+  expect(db.places('Npc', 101)).toEqual({ 12: [[42.5, 65.25], [70, 71]], 40: [[10, 20]], 99: [[12.5, 34.25]] })
+  expect(db.places('Npc', 103)).toEqual({ 40: [[33.5, 44.5], [70, 80]] })
+  expect(npcSpots(db, 103)).toEqual({ 40: [[33.5, 44.5], [70, 80], [33.5, 44.5], [34, 45]] })
+  expect(db.zoneIndex.Npc.get('99')).toEqual([101])
+  expect(db.places('Npc', 102)[12]).toHaveLength(40)
+})
+
 test('an icon of a quest on offer is a pin on the same spot, named after who stands there', () => {
   const db = openQuestie(game(LINES))!
   // Questie shows the miller in one of the two zones he stands in: so does the app, and no more.
@@ -507,6 +517,20 @@ test.skipIf(!real)('quests, NPCs, objects and items are named in the language of
   // What is not a name stays as it is.
   expect(russian.get('Npc', 448, NPC.spawns)).toEqual(english.get('Npc', 448, NPC.spawns))
 }, 120_000)
+
+test('a kill credit is a creature objective, after those of its own: any of its creatures counts', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Quest-21-S: ${b64({ [QUEST.name]: 'Wardens and Rats' })}`,
+    `## X-Quest-21-${QUEST.objectives}: ${b64({ 1: [[103, null, 0]], 5: [[[102, 101], 102, null, 1]] })}`,
+  ]))!
+  const targets = (o: number[]): string[] => shownFromLog(db, logFrom({ log: [{ id: 21, done: false, o }] })!).active[0]!.targets
+  expect(targets([1, 0, 1, 0])).toEqual(['m_103', 'm_102', 'm_101'])
+  expect(targets([1, 1, 1, 0]), 'the creature done').toEqual(['m_102', 'm_101'])
+  expect(targets([1, 0, 1, 1]), 'the credit done').toEqual(['m_103'])
+  expect(targets([]), 'no objectives told').toEqual(['m_103', 'm_102', 'm_101'])
+  expect(placed(db, 'quest', 21)).toBe(true)
+})
 
 test("what the addon's log need not send: a creature, an object or a quest QuestieDB has with a place", () => {
   const db = openQuestie(game([...LINES, `## X-Quest-11-S: ${b64({ [QUEST.name]: 'Cull the Rats' })}`, `## X-Quest-11-${QUEST.objectives}: ${b64([[[102]]])}`]))!

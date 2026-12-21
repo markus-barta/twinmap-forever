@@ -42,12 +42,22 @@ export function describe(e: unknown): string {
 }
 
 /**
- * An error the page did not catch, as its console tells it: the first line of the message, and the file of the page and
- * the line in it where it was thrown. The page's code is not minified, so the line says the function.
+ * An error the page did not catch, as its console tells it: the first line of the message, the file of the page and the
+ * line in it where it was thrown, and who called it, the nearest first, where the message brings its stack (tellErrors in
+ * renderer/src/errors.ts). A place in the same file as the first is its function and line alone, for more of them to fit
+ * in a line of the report. The page's code is not minified, so they say the functions.
  */
 export function pageError(message: string, source: string, line: number): string {
-  const file = source.split(/[\\/]/).at(-1)?.split(/[?#]/)[0]
-  return `page: ${message.split('\n')[0]}${file ? ` (${file}:${line})` : ''}`
+  const nameOf = (url: string): string => url.split(/[\\/]/).at(-1)!.split(/[?#]/)[0]!
+  const [first, ...stack] = message.split('\n')
+  // "at Map.setView (file:///.../index.js:12:3)", or with no function "at file:///.../index.js:12:3"
+  const places = stack.flatMap((l) => {
+    const [, by = '', url, at] = /^\s*at (?:(.*) \()?(.*):(\d+):\d+\)?$/.exec(l) ?? []
+    return url ? [{ by: by.replace(/ \[as .*/, '').split(/[ .]/).at(-1)!, file: nameOf(url), at }] : []
+  })
+  const thrown = places[0] ?? { file: nameOf(source), at: line }
+  const callers = places.map((p) => `${p.by || '?'}:${p.file === thrown.file ? '' : `${p.file}:`}${p.at}`)
+  return `page: ${first}${thrown.file ? ` (${thrown.file}:${thrown.at})` : ''}${callers.length ? ` in ${callers.join(' < ')}` : ''}`
 }
 
 /** A look at the minimap inside a dungeon that came to something new: how long it took, and whether it found the place. */
