@@ -697,6 +697,7 @@
       {fixed}
       side={char?.side}
       xpLevel={char ? (xp ? char.level : null) : undefined}
+      level={char?.level}
       ready={mapReady}
       live={!!live}
       {inbox}

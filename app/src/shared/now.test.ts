@@ -74,7 +74,7 @@ test("the log in groups, as the game's log heads them: the zone the character is
     { name: 'Nowhere', done: false }, // neither: in no group
   ]
   const rows = questRows(log, pins, MAPS, me.continent, me.at)
-  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', reward: { level: 5, xp: 300 } })
+  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', level: 5, reward: { level: 5, xp: 300 } })
   const groups = questGroups([...rows.placed, ...rows.placeless], me.zone.name)
   expect(groups.map((g) => `${g.name}: ${g.rows.map((r) => r.name).join(', ')}`)).toEqual([
     'Zone 1: Rats in the Cellar',
@@ -94,7 +94,7 @@ test('available here: the quests to take in the zone the character is in, each o
     quest('turnin', 12, 50, 50, 'Miller Odo', 'A Parcel'),
   ]
   const me = at(1, 50, 50), rows = availableRows(pins, MAPS, 12, me.at)
-  expect(rows.map((r) => `${r.key} ${r.name} ${r.kind} ${Math.round(wayOf(me.at, r.at).yards)} ${r.reward?.xp ?? '-'}`).sort()).toEqual(['q:[5] A Job A Job Quest 20 -', 'q:[7] Two Jobs Two Jobs Quest 100 -'])
+  expect(rows.map((r) => `${r.key} ${r.name} ${r.level} ${r.kind} ${Math.round(wayOf(me.at, r.at).yards)} ${r.reward?.xp ?? '-'}`).sort()).toEqual(['q:[5] A Job A Job 5 Quest 20 -', 'q:[7] Two Jobs Two Jobs 7 Quest 100 -'])
   expect(availableRows(pins, MAPS, 99, me.at), 'a zone the app has no map of').toEqual([])
 })
 

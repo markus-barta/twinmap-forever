@@ -22,6 +22,8 @@ export interface NowRow {
   group?: string
   /** A quest's XP, as QuestieDB has it. */
   reward?: QuestReward
+  /** A quest's level, shown before its name in the game's colour of difficulty for the character (Now.svelte). */
+  level?: number
 }
 
 /** Where the character is, in map units, from what the addon tells: the zone's map and a percent of it. */
@@ -54,9 +56,9 @@ export function questRows(log: LogQuest[], pins: QuestPin[], maps: GameMap[], co
   const zones = zonesByArea(maps), best = new Map<string, NowRow>()
   // A quest's group: its header in the game's log, else its zone in QuestieDB named as the game's maps name it.
   const groupOf = (quest: LogQuest): string | undefined => quest.head ?? (quest.zone ? (zones.get(quest.zone) ?? maps.find((m) => m.area === quest.zone))?.name : undefined)
-  const more = (quest: LogQuest): Pick<NowRow, 'group' | 'reward'> => {
+  const more = (quest: LogQuest): Pick<NowRow, 'group' | 'reward' | 'level'> => {
     const group = groupOf(quest)
-    return { ...(group && { group }), ...(quest.level && quest.xp && { reward: { level: quest.level, xp: quest.xp } }) }
+    return { ...(group && { group }), ...(quest.level && { level: quest.level }), ...(quest.level && quest.xp && { reward: { level: quest.level, xp: quest.xp } }) }
   }
   for (const pin of pins) {
     const zone = zones.get(pin.area)
@@ -100,9 +102,9 @@ export function availableRows(pins: QuestPin[], maps: GameMap[], area: number, f
     if (pin.type !== 'available' || pin.area !== area) continue
     const at = unitsOfPlace(zone.rect!, pin.x, pin.y)
     for (const quest of pin.quests) {
-      const reward = pin.rewards?.[quest], before = best.get(`q:${quest}`)
-      // The name without the level Questie puts before a quest to take: the XP after it says what matters, and the name keeps its room.
-      const row: NowRow = { key: `q:${quest}`, name: quest.replace(/^\[\d+\] /, ''), kind: t('app.now.quest'), tone: 'quest', continent: zone.continent!, at, ...(reward?.xp && { reward }) }
+      const reward = pin.rewards?.[quest], before = best.get(`q:${quest}`), level = Number(/^\[(\d+)\] /.exec(quest)?.[1]) || reward?.level
+      // The level Questie puts before a quest to take goes in a cell of its own, as for a quest in the log.
+      const row: NowRow = { key: `q:${quest}`, name: quest.replace(/^\[\d+\] /, ''), kind: t('app.now.quest'), tone: 'quest', continent: zone.continent!, at, ...(level && { level }), ...(reward?.xp && { reward }) }
       if (!before || far(from, row) < far(from, before)) best.set(row.key, row)
     }
   }

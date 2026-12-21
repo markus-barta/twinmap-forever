@@ -9,6 +9,8 @@
   import type { GameMap } from '../../shared/maps'
   import { availableRows, nearbyRows, nearest, questGroups, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
   import { questXp, xpDrop, type LogQuest, type QuestPin } from '../../shared/quests'
+  import { zoneDifficulty } from '../../shared/zone-levels'
+  import { COLOURS } from './look'
   import { bandOf, routeNews, type Route, type Stop } from '../../shared/route'
   import { sendState, type Inbox } from '../../shared/send'
   import type { FixedPin } from '../../shared/services'
@@ -38,6 +40,7 @@
     fixed,
     side,
     xpLevel, // the character's level, for XP: null at the level cap, undefined while it is not known
+    level, // the character's level, for the colour of each quest level: undefined while it is not known
     ready,
     live,
     inbox,
@@ -65,6 +68,7 @@
     fixed: FixedPin[]
     side?: string
     xpLevel?: number | null
+    level?: number
     ready: boolean
     live: boolean
     inbox: Inbox | null
@@ -235,11 +239,13 @@
   {#if frame.editing}<button class="block-pull" draggable="true" title={t('app.layout.pull')} aria-label="{t('app.layout.pull')}: {titleOf(part)}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, part)} onclick={() => add(part)}><Glyph name="layout" size={14} /></button>{/if}
 {/snippet}
 
-<!-- A quest's name, and after it its XP, never cut by the dots of a long name: in the purple of the XP bar when it drops
-     soon or has, and when, on hover over the row (dropSaid). -->
+<!-- A quest's name, before it its level in the game's colour of difficulty for the character, and after it its XP, neither
+     cut by the dots of a long name: the XP in the purple of the XP bar when it drops soon or has, and when, on hover over
+     the row (dropSaid). -->
 {#snippet named(row: PlacelessRow)}
   {@const xp = xpOf(row)}
-  {#if xp}<span class="named"><span>{row.name}</span><span class="qxp" class:drop={dropOf(row) !== null}>{t('map.pins.rewardXp', { xp: num(xp) })}</span></span>{:else}<span>{row.name}</span>{/if}
+  {@const q = row.level}
+  {#if xp || q}<span class="named">{#if q}<span class="qlevel" style:color={level ? COLOURS.levels[zoneDifficulty([q, q], level)] : undefined}>{q}</span>{/if}<span class="qname">{row.name}</span>{#if xp}<span class="qxp" class:drop={dropOf(row) !== null}>{t('map.pins.rewardXp', { xp: num(xp) })}</span>{/if}</span>{:else}<span>{row.name}</span>{/if}
 {/snippet}
 
 {#snippet place(row: NowRow)}
@@ -429,9 +435,15 @@
     align-items: baseline;
     gap: 6px;
   }
-  .named > :first-child {
+  .qname {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .qlevel {
+    flex: none;
+    min-width: 2ch;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
   }
   .qxp {
     flex: none;
