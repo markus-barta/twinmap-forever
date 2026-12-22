@@ -253,19 +253,22 @@ test('with the game in another language, ore and herbs are still told by their E
   ])
 })
 
-test('what a trainer teaches is told by its English title, also with the game in another language', () => {
+test('what a trainer teaches and a vendor sells is told by its English title, also with the game in another language', () => {
   const zipped = (v: unknown): string => deflateSync(enc(v)).toString('base64')
   const db = openQuestie(
     game([
       ...LINES,
       `## X-Npc-108-S: ${b64({ [NPC.name]: 'Brother Hale', [NPC.friendly]: 'A', [NPC.sub]: 'Paladin Trainer', [NPC.flags]: 16 })}`,
       `## X-Npc-108-${NPC.spawns}: ${b64({ 40: [[5, 5]] })}`,
-      `## X-Npc-IDS: ${zipped([108])}`,
-      `## X-l10n-frFR-Npc: ${zipped([['Frère Hale'], ['Maître des paladins']])}`,
+      `## X-Npc-109-S: ${b64({ [NPC.name]: 'Baker Hale', [NPC.friendly]: 'A', [NPC.sub]: 'Baker', [NPC.flags]: 4 })}`,
+      `## X-Npc-109-${NPC.spawns}: ${b64({ 40: [[6, 6]] })}`,
+      `## X-Npc-IDS: ${zipped([108, 109])}`,
+      `## X-l10n-frFR-Npc: ${zipped([['Frère Hale', 'Hale'], ['Maître des paladins', 'Boulanger']])}`,
     ]),
     'frFR',
   )!
   expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', npc: 108, trains: 'PALADIN' })
+  expect(fixedPins(db).find((p) => p.npc === 109)).toEqual({ area: 40, x: 6, y: 6, name: 'Hale', sub: 'Boulanger', layers: ['vendors'], side: 'A', npc: 109, goods: 'food' })
 })
 
 test('the search finds NPCs, quests and items by name, each on a place of the map', () => {

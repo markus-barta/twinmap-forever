@@ -9,7 +9,7 @@ import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, Quest
 import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
-import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
+import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
 import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
@@ -414,8 +414,9 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     if (!layers.length || typeof side !== 'string' || !side || typeof name !== 'string') continue
     const panel = layers.includes('vendors') || layers.includes('trainers'), inside = DUNGEON_TRAINERS[id]
     // Told by the English title, whatever the game's language.
-    const trains = layers.includes('trainers') ? trainerKind(id, String(db.get('Npc', id, NPC.sub, true) ?? '')) : undefined
-    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }) }
+    const title = String(db.get('Npc', id, NPC.sub, true) ?? '')
+    const trains = layers.includes('trainers') ? trainerKind(id, title) : undefined, goods = layers.includes('vendors') ? goodsOf(title) : undefined
+    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }), ...(goods && { goods }) }
     add('Npc', id, pin)
     // A trainer inside a dungeon, where QuestieDB has no place: on the map of the dungeon only.
     if (inside) pins.push({ area: 0, x: 0, y: 0, ...pin, inside })

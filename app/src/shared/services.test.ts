@@ -3,7 +3,7 @@ import { unitsOfPlace, unitsOfWorld } from './geo'
 import { deathPlaces } from './death'
 import type { GameMap } from './maps'
 import { dungeonsOf } from './search'
-import { gatherColour, iconOf, likeliestFirst, ORES, panelFor, resourceOf, serves, servicesOf, travel, TRAVEL_FORMAT, VESSELS, type FixedLayer, type FixedPin } from './services'
+import { gatherColour, goodsOf, iconOf, likeliestFirst, ORES, panelFor, resourceOf, serves, servicesOf, travel, TRAVEL_FORMAT, VESSELS, type FixedLayer, type FixedPin } from './services'
 import type { Row, Table } from './wdc5'
 
 // A table of the game, as far as these readers look at one: rows of columns, a column a value or a list.
@@ -218,12 +218,13 @@ test('a pin takes the picture of what it is', () => {
   expect(iconOf(pin('Dungar Longdrink', ['flight'], 'Gryphon Master'))).toBe('flight')
   // An innkeeper sells too: drawn as an inn, and as who sells food with the inns turned off.
   expect(iconOf(pin('Innkeeper Farley', ['vendors', 'inn'], 'Innkeeper'))).toBe('inn')
-  expect(iconOf(pin('Innkeeper Farley', ['vendors', 'inn'], 'Innkeeper'), (layer) => layer !== 'inn')).toBe('food')
-  // A trainer by what it teaches, not by its title, which is in the game's language.
+  expect(iconOf({ ...pin('Innkeeper Farley', ['vendors', 'inn'], 'Aubergiste'), goods: 'food' }, (layer) => layer !== 'inn')).toBe('food')
+  // A trainer by what it teaches and a vendor by what it sells, not by their titles, which are in the game's language.
   expect(iconOf({ ...pin('Wu Shen', ['trainers'], 'Maître des guerriers'), trains: 'WARRIOR' })).toBe('class')
   expect(iconOf({ ...pin('Tannysa', ['trainers'], 'Herbalism Trainer'), trains: 'Herbalism' })).toBe('profession')
   expect(iconOf(pin('Jasper Fel', ['vendors'], 'Shady Dealer'))).toBe('vendors')
-  expect(iconOf(pin('Lina Stover', ['vendors'], 'Bow & Arrow Merchant'))).toBe('ammunition')
+  expect(iconOf({ ...pin('Lina Stover', ['vendors'], "Marchand d'arcs et de flèches"), goods: 'ammunition' })).toBe('ammunition')
+  expect(['Innkeeper', 'Bow & Arrow Merchant', 'Reagent Vendor', 'Poison Supplier', 'Shady Dealer', ''].map(goodsOf)).toEqual(['food', 'ammunition', 'reagents', 'poisons', undefined, undefined])
   // A vein by its kind, not by its name, which is in the game's language.
   expect(iconOf({ layers: ['ore'], kind: 'copper' })).toBe('ore-copper')
   expect(iconOf({ layers: ['ore'], kind: 'dark-iron' })).toBe('ore-dark-iron')

@@ -97,6 +97,8 @@ export interface FixedPin {
   inside?: InsidePlace
   /** What a trainer teaches: a key of TRAINER_KINDS (trainers.ts). Missing for the few nothing tells. */
   trains?: string
+  /** What a vendor deals in, where its title says: the name of its icon (goodsOf). Missing for the others. */
+  goods?: string
 }
 
 /**
@@ -272,7 +274,7 @@ function vessels(pathNodes: Table, areas: Table): NonNullable<Travel['vessels']>
 }
 
 const ICON_ORDER = ['flight', 'inn', 'bank', 'auction', 'stable', 'repair', 'trainers', 'vendors', 'ore', 'herbs', 'fishing'] as const satisfies readonly FixedLayer[]
-// What is sold, told by what the game writes under the name of who sells it.
+// What is sold, told by what the game writes under the name of who sells it, in English.
 const SOLD: [RegExp, string][] = [
   [/reagent/i, 'reagents'],
   [/poison/i, 'poisons'],
@@ -280,14 +282,18 @@ const SOLD: [RegExp, string][] = [
   [/food|drink|baker|butcher|cook|fruit|fish|meat|cheese|bread|mushroom|bartender|barmaid|wine|innkeeper/i, 'food'],
 ]
 
+/** What a vendor deals in by its title in English: food, reagents, poisons or ammunition; none for anything else. */
+export const goodsOf = (title: string): string | undefined => SOLD.find(([told]) => told.test(title))?.[1]
+
 /**
  * The picture a pin is drawn with (icons.ts writes them): of the first of its layers that is
  * shown, in the order above, so that an innkeeper who also sells is drawn as an inn.
  */
-export function iconOf(pin: Pick<FixedPin, 'sub' | 'layers' | 'kind' | 'trains'>, shown: (layer: FixedLayer) => boolean = () => true): string {
+export function iconOf(pin: Pick<FixedPin, 'layers' | 'kind' | 'trains' | 'goods'>, shown: (layer: FixedLayer) => boolean = () => true): string {
   const layer = ICON_ORDER.find((l) => pin.layers.includes(l) && shown(l)) ?? pin.layers[0]
-  if (layer === 'trainers') return pin.trains && CLASS_IDS[pin.trains] ? 'class' : 'profession' // by what it teaches: its title is in the game's language
-  if (layer === 'vendors') return SOLD.find(([told]) => told.test(pin.sub ?? ''))?.[1] ?? 'vendors'
+  // By what they teach and sell: their titles are in the game's language.
+  if (layer === 'trainers') return pin.trains && CLASS_IDS[pin.trains] ? 'class' : 'profession'
+  if (layer === 'vendors') return pin.goods ?? 'vendors'
   if (layer === 'ore') return pin.kind ? `ore-${pin.kind}` : 'ore'
   if (layer === 'herbs') return pin.kind ? herbIcon(pin.kind) : 'herbs'
   if (layer === 'fishing') return pin.kind ? `pool-${pin.kind}` : 'fishing'
