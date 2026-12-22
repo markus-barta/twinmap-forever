@@ -503,4 +503,13 @@ export default {
     zoomed: 'De {from} à {to} : double-cliquez ou ⟲ pour tout voir.',
     peaks: { one: '{count} prix bien au-dessus des autres est tracé en haut (▲) : pointez-le pour le lire.', many: '{count} de prix bien au-dessus des autres sont tracés en haut (▲) : pointez-les pour les lire.', other: '{count} prix bien au-dessus des autres sont tracés en haut (▲) : pointez-les pour les lire.' },
   },
+
+  demo: {
+    noPrices: 'Pas de prix pour Castor',
+    noPricesWhy: 'Castor n’est pas un vrai personnage : il n’a donc pas d’hôtel des ventes. Écrivez le nom de votre personnage pour voir les prix du sien.',
+    write: 'Écrire votre personnage',
+    auctions: 'Blizzard ne partage pas les enchères d’un personnage. Dans l’application, elles viennent de votre jeu.',
+    checked: 'Vérification toutes les heures tant que cette page est ouverte.',
+    alertsNote: 'Les alertes sont vérifiées toutes les heures, à l’arrivée des nouveaux prix, seulement tant que cette page est ouverte. Une alerte atteinte s’affiche ici et dans Maintenant sous Attention.',
+  },
 }

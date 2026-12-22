@@ -39,6 +39,7 @@
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
   import { openWowhead } from './wowhead.svelte'
+  import { visitor } from './own-character.svelte'
   import { coins } from '../../shared/items'
   import { gatherColour, GATHER_SKILL, HERBS, iconOf, likeliestFirst, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
@@ -1098,6 +1099,13 @@
     browsing = null // back to the character, out of whatever was opened to look at
     place(true)
   }
+  // Another session of the live demo (M32-F6), in another zone: the map goes there with the arrow. Never in the app.
+  let run = visitor.run
+  $effect(() => {
+    if (visitor.run === run) return
+    run = visitor.run
+    if (!untrack(() => following)) untrack(follow)
+  })
 
   // The arrow goes to a new place, it does not jump there: at every frame it is put where the
   // character was a moment ago (glide.ts), and the map that follows is put under it.

@@ -22,6 +22,10 @@
 //
 // And the app's own reports of its health (/errors): the lines of its errors and how long its looks at
 // the minimap took, with no place and no name. A kind of data of its own too, "errors".
+//
+// And it answers the live demo of twinmap.app (/character): a character of WoW: Forever by its name, asked of Blizzard's
+// API (character.ts). Kept fifteen minutes in Cloudflare's cache and nowhere else, and its name never written to the log.
+import { characterOf, hash, whoFrom } from './character.ts'
 
 export interface Env {
   INBOX: string // owner/name of the private repository
@@ -36,6 +40,10 @@ export interface Env {
   LOG_DAILY: string // sessions of the addon's log taken in a day, from everyone; 0 takes none
   ERRORS_DAILY?: string // reports of the app's health taken in a day, from everyone; 0 or none takes none
   ADMIN_TOKEN?: string // a secret: who has it may list and read the bucket (/kept); without it nobody may
+  BNET_CLIENT_ID?: string // the client of Blizzard's API, both secrets; without them /character is off
+  BNET_CLIENT_SECRET?: string
+  DEMO_ORIGIN?: string // the site whose pages may ask for a character; without it none may
+  COUNTER?: { idFromName(name: string): unknown; get(id: any): { fetch(url: string, init: { method: string; body: string }): Promise<Response> } } // the one count of the characters asked of Blizzard
 }
 interface Limit {
   limit(options: { key: string }): Promise<{ success: boolean }>
@@ -126,6 +134,10 @@ interface Counts {
  * left out, switches nothing off and changes no number. A file or a part that cannot be read switches that part off
  * for everyone, and a number that is not a whole number from 0 up takes none: a slip of the hand while closing must
  * not leave it open. Read again once a minute at the most (FRESH): a change holds within a minute.
+ *
+ * "character" among off switches off the characters of the live demo (/character), and hidden is the list of those never
+ * given, each the SHA-256 in hex of "region/name-surname" in small letters ("eu/castor-twinmap"):
+ *   { "off": ["character"], "hidden": ["5f0c..."] }
  */
 interface Rules {
   off?: unknown
@@ -134,10 +146,11 @@ interface Rules {
   daily?: unknown
   each?: unknown
   address?: unknown
+  hidden?: unknown
 }
 /** A number of the day the rules give in place of the worker's own: none given, the worker's; not a whole number from 0 up, none taken. */
 const ruled = (given: unknown, own: number): number => (given === undefined ? own : Number.isInteger(given) && (given as number) >= 0 ? Math.min(given as number, MOST_A_DAY) : 0)
-type Kind = 'minimap' | 'log' | 'errors'
+type Kind = 'minimap' | 'log' | 'errors' | 'character'
 
 /** How long the rules, and the count of the day /want answers from, are taken as they were last read. */
 const FRESH = 60_000
@@ -488,6 +501,70 @@ async function want(request: Request, env: Env, address: string): Promise<Respon
   })
 }
 
+/** How long Cloudflare's cache keeps a character, a name not found, and a character with a part that failed: seconds. */
+const KEPT = { found: 900, none: 300, partly: 60 } as const
+/** Whoever asks, as the limits count: an address, and of an IPv6 one the network, since one visitor has all of it. */
+const visitorOf = (address: string): string => (address.includes(':') ? Array.from({ length: 4 }, (_, i) => address.split('::')[0]!.split(':')[i] || '0').join(':') : address)
+
+/**
+ * A character for the live demo, { "region": "eu", "name": "Castor Twinmap" } in the body: never in the address, which
+ * logs keep. Not found is said the same whether there is none, its player does not share it, or it is hidden here.
+ */
+async function character(request: Request, env: Env, address: string): Promise<Response> {
+  // This limit is loose and only keeps a flood away from the count below, which is exact and of what goes to Blizzard.
+  const { success } = await env.SAMPLE_LIMIT.limit({ key: `character ${address}` })
+  if (!success) return answer(429, 'too many characters, try again in a minute')
+  if (Number(request.headers.get('content-length')) > 1000) return answer(413, 'too long')
+  const text = await request.text()
+  if (text.length > 1000) return answer(413, 'too long')
+  let asked: unknown = null
+  try {
+    asked = JSON.parse(text)
+  } catch {
+    // not a character
+  }
+  const who = whoFrom(asked)
+  if (!who) return answer(400, 'not a character')
+  const rules = await rulesOf(env), hidden = rules.hidden ?? []
+  if (!env.BNET_CLIENT_ID || !env.BNET_CLIENT_SECRET || !env.COUNTER || !Array.isArray(hidden) || ruledOut({ off: rules.off }, 'character', null, '')) return answer(503, 'off')
+  const print = await hash(`${who.region}/${who.slug}`)
+  if (hidden.includes(print)) return answer(404, 'not found')
+
+  // The key says nothing of the name: a fingerprint nobody can make without the secret.
+  const cache = await caches.open('character'), key = `https://api.twinmap.app/character/${await hash(`${env.BNET_CLIENT_SECRET} ${print}`)}`
+  const told = (body: string): Response => (body === 'null' ? answer(404, 'not found') : new Response(body, { headers: { 'content-type': 'application/json' } }))
+  const kept = await cache.match(key)
+  if (kept) return told(await kept.text())
+
+  const visitor = (await hash(`${env.BNET_CLIENT_SECRET} ${visitorOf(address)}`)).slice(0, 16)
+  const over: unknown = await (await env.COUNTER.get(env.COUNTER.idFromName('all')).fetch('https://counter/', { method: 'POST', body: visitor })).json()
+  if (over === 'visitor') return answer(429, 'too many characters, try again later')
+  if (over !== null) return answer(503, 'try again later')
+
+  const found = await characterOf(env, who)
+  if (found === 'later') return answer(503, 'try again later')
+  if (found === 'failed') return answer(502, 'Blizzard did not answer')
+  const body = JSON.stringify(found.character), seconds = !found.character ? KEPT.none : found.whole ? KEPT.found : KEPT.partly
+  await cache.put(key, new Response(body, { headers: { 'cache-control': `max-age=${seconds}` } }))
+  return told(body)
+}
+/** /character as a browser asks for it: only the pages of DEMO_ORIGIN may, and the browser keeps nothing of the answer. */
+async function characterAsked(request: Request, env: Env, address: string): Promise<Response> {
+  const origin = request.headers.get('origin')
+  if (!env.DEMO_ORIGIN || origin !== env.DEMO_ORIGIN) return answer(403, 'not from here')
+  const headers = { 'access-control-allow-origin': origin, 'cache-control': 'no-store', vary: 'origin' }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } })
+  let response: Response
+  try {
+    response = request.method === 'POST' ? await character(request, env, address) : answer(405, 'POST only')
+  } catch (error) {
+    console.error(`character: ${(error as Error).name}`) // its message may hold the address asked, and so the name
+    response = answer(502, 'try again later')
+  }
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value)
+  return response
+}
+
 const same = (a: string, b: string): boolean => {
   let differ = a.length ^ b.length
   for (let i = 0; i < a.length; i++) differ |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1))
@@ -534,10 +611,12 @@ export default {
 }
 async function route(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname
-  if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/want' && path !== '/kept') return answer(404, 'not found')
+  if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/want' && path !== '/kept' && path !== '/character') return answer(404, 'not found')
   if (path === '/kept') return request.method === 'GET' || request.method === 'DELETE' ? kept(request, env) : answer(404, 'not found')
-  // The address is the key of the limits, kept in memory for the day (BY_ADDRESS) and not written anywhere.
+  // The address is the key of the limits, kept in memory for the day (BY_ADDRESS) and not written anywhere; the count of
+  // the characters keeps a fingerprint of it for an hour (Counter).
   const address = request.headers.get('cf-connecting-ip') ?? 'unknown'
+  if (path === '/character') return characterAsked(request, env, address)
   if (path === '/want') return request.method === 'GET' ? want(request, env, address) : answer(405, 'GET only')
   if (request.method !== 'POST') return answer(405, 'POST only')
   return path === '/sample' ? sample(request, env, address) : path === '/log' ? log(request, env, address) : path === '/errors' ? errorsReport(request, env, address) : feedback(request, env, address)

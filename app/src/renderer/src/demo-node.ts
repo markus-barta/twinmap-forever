@@ -1,7 +1,8 @@
-// What the app's own search and ways on foot (main/questie.ts, main/walk.ts) take from Node, for the worker of the live
-// demo (demo-worker.ts): the build of the demo points node:fs, node:path, node:zlib and the rest here
+// What the app's own search, ways on foot, prices and alerts (main/questie.ts, main/walk.ts, main/prices.ts, main/alerts.ts)
+// take from Node, for the live demo (demo-worker.ts, demo-auction.ts): the build of the demo points node:fs, node:path, node:zlib and the rest here
 // (demo.vite.config.ts). The worker gives those files their text itself, so nothing here reads a disk: a call that would
-// is a call the demo never makes, and it says so.
+// is a call the demo never makes, or one whose failure means nothing is kept there (main/prices.ts), and it says so.
+// Writing does nothing: what the app keeps on its disk the demo keeps in memory only.
 import { unzlibSync } from 'fflate'
 
 const never = (name: string) => (): never => {
@@ -69,6 +70,11 @@ export const readdirSync = (): string[] => []
 export const existsSync = (): boolean => false
 export const statSync = never('statSync')
 export const appendFileSync = (): void => {}
+export const writeFileSync = (): void => {}
+export const mkdirSync = (): void => {}
+export const rmSync = (): void => {}
+export const renameSync = (): void => {}
+export const randomBytes = (size: number): Bytes => new Bytes(size)
 export const homedir = (): string => ''
 export const execFileSync = never('execFileSync')
 export const parentPort = null

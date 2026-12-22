@@ -20,6 +20,7 @@
   import { statsOf } from '../../shared/stats'
   import { lowestOf, type Listing } from '../../shared/ah'
   import { itemTip } from './item-tip.svelte'
+  import { visitor } from './own-character.svelte'
   import { columns } from './columns'
   import { inApp, TILES } from './web'
 
@@ -49,7 +50,7 @@
   const worth = $derived(all.reduce((n, r) => n + r.value, 0))
   const auction = $derived(all.reduce((n, r) => n + r.auction, 0))
   const money = $derived(typeof sheet?.pieces.money === 'number' ? sheet.pieces.money : null)
-  const places = $derived(PLACES.map((p) => ({ p, n: all.filter((r) => r.place === p).length })).filter(({ p, n }) => n > 0 || p !== 'Keyring'))
+  const places = $derived(PLACES.map((p) => ({ p, n: all.filter((r) => r.place === p).length })).filter(({ p, n }) => n > 0 || (p !== 'Keyring' && !own)))
 
   const COLUMNS = $derived<[Column, string][]>([
     ['name', t('items.table.columns.item')],
@@ -72,6 +73,9 @@
   // The character's picture, taken off the game's character window (shared/portrait.ts): the address changes with each new one.
   const portrait = $derived(shown ? portraits.taken[shown.key] : undefined)
   const portraitUrl = $derived(shown && portrait ? `${TILES}/portraits/${encodeURIComponent(shown.key)}.png?${portrait.at}` : null)
+  // The visitor's own character in the live demo: its picture is Blizzard's, and what Blizzard does not share is said.
+  const own = $derived(visitor.own)
+  let failed = $state('') // the address of a picture that did not come
   // The statistics of the game's character window, as the addon read them last.
   const stats = $derived(statsOf(sheet?.pieces.stats))
   const when = $derived.by(() => {
@@ -145,7 +149,14 @@
         <div class="col">{#each WORN_LEFT as s (s[0])}{@render wornSlot(s)}{/each}</div>
         <div>
           <div class="picture" style:background-image={portraitUrl ? `url("${portraitUrl}")` : null}>
-            {#if portraits.retake === shown.key}
+            {#if own}
+              {#if own.portrait && own.portrait !== failed}
+                <img class="figure" src={own.portrait} alt={own.key} referrerpolicy="no-referrer" onerror={() => (failed = own.portrait ?? '')} />
+                <div class="under"><span class="when">{t('app.visitor.logout')}</span></div>
+              {:else}
+                <span>{t('app.visitor.noPicture', { name: own.key })}</span>
+              {/if}
+            {:else if portraits.retake === shown.key}
               <div class="wait">
                 <p>{t('items.doll.open')}<br />{KEY_HINT[0]}<kbd>C</kbd>{KEY_HINT[1]}</p>
                 <small>{t('items.doll.waitNote')}</small>
@@ -170,6 +181,7 @@
         </div>
         <div class="col">{#each WORN_RIGHT as s (s[0])}{@render wornSlot(s)}{/each}</div>
       </div>
+      {#if own?.missing.some((part) => part === 'equipment' || part === 'statistics')}<p class="note">{t('app.visitor.missing')}</p>{/if}
       {#if stats.length}
         <div class="stats">
           {#each stats as group (group.name)}
@@ -181,7 +193,10 @@
           {/each}
         </div>
       {/if}
+      {#if own}<p class="note source">{t('app.visitor.source')}</p>{/if}
     </section>
+  {:else if own && part !== 'inventory'}
+    <p class="empty"><b>{t('app.visitor.onlyApp')}</b>{t(part === 'bags' ? 'app.visitor.bags' : 'app.visitor.bank')}</p>
   {:else if part === 'bags'}
     <section aria-label={t('items.held.bags')}>
       <h2>{t('items.held.bags')}<span>{shown.live ? t('items.held.bagsNow') : t('items.held.bagsAsOf', { ago: ago(shown.seen, now) })}</span></h2>
@@ -209,17 +224,18 @@
       </div>
       <p class="sum">{WORTH[0]}{@render money_(worth)}{WORTH[1]}{#if listing}{' · '}{AUCTION[0]}{@render money_(auction)}{AUCTION[1]}{/if}{#if money !== null}{' · '}{MONEY[0]}{@render money_(money)}{MONEY[1]}{/if}</p>
     </div>
+    {#if own}<p class="note">{t('app.visitor.wears', { first: own.first })}</p>{/if}
     <table use:columns={'items-table'}>
       {@render heads(COLUMNS)}
       <tbody>
         {#each rows as r (r.place + r.id)}
           <tr use:itemTip={{ item: r.id, n: r.n }}><td>{@render item(r)}</td><td class="dim c-type">{r.type}</td><td class="c-place">{placeName(r.place)}</td><td class="num">{r.n}</td><td class="num c-value">{@render money_(r.value)}</td>{#if listing}<td class="num">{@render money_(r.auction)}</td>{/if}</tr>
         {:else}
-          <tr><td colspan={COLUMNS.length} class="none">{typed ? t('items.table.nothingLike', { name: shown.key, typed }) : t('items.table.nothing')}</td></tr>
+          <tr><td colspan={COLUMNS.length} class="none">{typed ? t('items.table.nothingLike', { name: shown.key, typed }) : own?.missing.includes('equipment') ? t('app.visitor.missing') : t('items.table.nothing')}</td></tr>
         {/each}
       </tbody>
     </table>
-    <p class="foot">{when}</p>
+    {#if !own}<p class="foot">{when}</p>{/if}
 
     {#if othersSorted.length}
       <h2>{t('items.others.title')}<span>{t('items.others.where')}</span></h2>
@@ -356,6 +372,14 @@
     color: var(--text-off);
     font: var(--t-small);
     text-align: center;
+  }
+  /* Blizzard's picture is wide and see-through, the figure in its middle: over the ground, as tall as the place. */
+  .picture .figure {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .picture .under {
     position: absolute;
@@ -627,6 +651,18 @@
     margin-left: 8px;
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  .note {
+    margin: 0 0 10px;
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
+  .doll .note {
+    margin: 14px 0 0;
+  }
+  .doll .source {
+    padding-top: 8px;
+    border-top: 1px solid var(--glint-14);
   }
   .foot {
     margin: 10px 0 0;

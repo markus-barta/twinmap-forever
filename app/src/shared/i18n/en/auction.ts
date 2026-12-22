@@ -729,4 +729,20 @@ export default {
     // At the end of the note, when prices far above the rest are drawn at the top. {count}: how many.
     peaks: { one: '{count} price far above the rest is drawn at the top (▲): point at it to read it.', other: '{count} prices far above the rest are drawn at the top (▲): point at them to read them.' },
   },
+
+  // The live demo on the site (M32-F7), where the auction house is the visitor's character's. Approved word for word in M32-F2
+  // (design/demo/m32-texts.md).
+  demo: {
+    // In place of the whole Auction House while the character is Castor of the recording (a name, not translated): title, reason,
+    // and the button that opens the box of app.visitor.
+    noPrices: 'No prices for Castor',
+    noPricesWhy: "Castor is not a real character, so it has no auction house. Write your own character's name to see the prices of its house.",
+    write: 'Write your character',
+    // My auctions with the visitor's own character, under the title app.visitor.onlyApp.
+    auctions: 'Blizzard does not share the auctions a character has up. In the app this comes from your game.',
+    // Under the button auction.page.setAlert, in place of auction.page.checked: the demo is a page of the browser.
+    checked: 'Checked every hour while this page is open.',
+    // Under the list of alerts, in place of auction.alerts.note. "Now" and "Attention" are the tab Now and its part Attention.
+    alertsNote: 'Alerts are checked each hour when new prices arrive, only while this page is open. A met alert shows here and in Now under Attention.',
+  },
 }

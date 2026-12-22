@@ -29,7 +29,37 @@
           <dt>What Twinmap does</dt>
           <dd>Twinmap has no account, no ads and no tracking. It connects to the internet in five cases only: to look for a newer version, on GitHub; to fetch auction prices from prices.twinmap.app: those of your auction house and of Blackwater about once an hour, those of the other faction's house when you ask for them, and the days before when a chart or a list needs them, sending nothing about you; when you press Send in the Feedback window; to show the pages you open in the Web panel, Wowhead's included: Twinmap loads them as a browser does, sends them nothing of its own, and keeps their cookies on your computer, apart from its own; and, if you turn on Help improve Twinmap, to send anonymous data about the world of Forever.</dd>
           <dt>This website</dt>
-          <dd>twinmap.app counts its visits with Umami, without cookies and without storing your IP address: which pages are opened, from which site you came, and the kind of browser and device. Nothing of it identifies you.</dd>
+          <dd>twinmap.app counts its visits with Umami, without cookies and without storing your IP address: which pages are opened, from which site you came, and the kind of browser and device. Nothing in that count identifies you. The live demo also sends the name of a character, if you write one: see <a href="#demo">Your character in the live demo</a>, below.</dd>
+        </dl>
+
+        <h2 class="band" id="demo">Your character in the live demo</h2>
+        <dl>
+          <dt>What it is</dt>
+          <dd>The live demo on twinmap.app plays a recorded session with a character of ours, Castor. If you write the name of a character of WoW: Forever, it shows that one instead. If you do not, nothing in this section happens.</dd>
+          <dt>What is sent</dt>
+          <dd>The name, the surname and the region you write. They go to our server at api.twinmap.app, which asks Blizzard Entertainment for the character. Blizzard receives the name and the region from our server, not your IP address. The name is never part of a page's address, and never goes into the count of visits.</dd>
+          <dt>What comes back</dt>
+          <dd>What Blizzard gives about the character through its Battle.net API: name, race, class, level, experience, faction and ruleset; what it wears; its statistics, talents, professions and recipes; the quests in its log and the ones it has completed; the addresses of its pictures. The data is given as is: it dates from the character's last logout, it can be incomplete or wrong, and Twinmap gives no warranty about it. Twinmap is not affiliated with or endorsed by Blizzard.</dd>
+          <dt>For how long</dt>
+          <dd>Our server keeps the answer for 15 minutes at most, in Cloudflare's cache, so as not to ask Blizzard again. It never writes the name or the character to a log or a database. Your browser keeps the character only while the demo is open.</dd>
+          <dt>Your IP address</dt>
+          <dd>Our server uses it only to limit how many characters one visitor can ask for. For this it keeps a coded fingerprint of the address, not the address itself and not the name you wrote, for two hours at most.</dd>
+          <dt>Pictures of the character</dt>
+          <dd>Your browser loads them directly from Blizzard, at render.worldofwarcraft.com. Blizzard therefore sees your IP address and what your browser says about itself, as any website does: see <a href="https://www.blizzard.com/en-us/legal/a4380ee5-5c8d-4e3b-83b7-ea26d01a9918/blizzard-entertainment-online-privacy-policy">Blizzard's privacy policy</a>.</dd>
+          <dt>Auction prices</dt>
+          <dd>When you open the Auction House with your character, your browser downloads the prices of its house from prices.twinmap.app, which runs on Cloudflare. Nothing about the character is sent, but the address of the file says which house it is: the region, the ruleset and the faction.</dd>
+          <dt>What stays in your browser</dt>
+          <dd>The name, only if you tick "Remember this name in this browser", and what you change in the demo, auction alerts included. "Back to Castor" deletes the name, and so does taking the tick away. Clearing the data of twinmap.app in your browser deletes everything.</dd>
+          <dt>A character that is not yours</dt>
+          <dd>The demo shows only what Blizzard gives to community sites about any character. If you do not want yours to be shown, you can stop it for every site in the Privacy section of your Battle.net account. To stop it on Twinmap only, write to <a href="mailto:dev@twinmap.app">dev@twinmap.app</a> with the character's name and region: we keep a coded fingerprint of the name, for as long as you want it hidden, and the demo answers as if the character did not exist.</dd>
+          <dt>Why</dt>
+          <dd>To show you the character you asked for, and to keep the service from being overloaded. The legal ground is our legitimate interest in giving visitors the demo they ask for (Article 6(1)(f) of the GDPR).</dd>
+          <dt>Where it goes</dt>
+          <dd>Our server runs on Cloudflare. Cloudflare and Blizzard are companies of the United States: the data may be handled outside the European Union. Cloudflare commits to safeguards for such transfers (the EU-US Data Privacy Framework or standard contractual clauses).</dd>
+          <dt>Your rights</dt>
+          <dd>You can ask to see, correct or delete data about you, and you can object to its use at any time: write to <a href="mailto:dev@twinmap.app">dev@twinmap.app</a>. After the times given above there is nothing left to find or delete, except a name you asked us to hide. You can also complain to your data protection authority; in Italy, the Garante per la protezione dei dati personali.</dd>
+          <dt>Who is responsible</dt>
+          <dd>The developer of Twinmap, Catubba, Italy. Contact: <a href="mailto:dev@twinmap.app">dev@twinmap.app</a>.</dd>
         </dl>
 
         <h2 class="band">Auction prices</h2>

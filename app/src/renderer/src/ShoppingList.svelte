@@ -20,6 +20,7 @@
   import { trainerReads, type TrainerFacts } from '../../shared/trainers'
   import { TRAINERS_SEEN } from '../../shared/trainers-seen'
   import { itemTip } from './item-tip.svelte'
+  import { visitor } from './own-character.svelte'
   import { TILES } from './web'
 
   // onvendors: the NPCs whose pins the map shows whatever its filters (none: the button is off); onroute: stops for the route.
@@ -248,7 +249,7 @@
           {#if onroute}<button class="btn" onclick={toRoute}>{t('items.shopping.toRoute')}</button>{/if}
         </p>
       {/if}
-      <p class="foot">{sheet?.at.bank ? t('items.npc.bankSeen', { ago: ago(sheet.at.bank, now), name: firstName(key) }) : t('items.npc.bankUnseen', { name: firstName(key) })}</p>
+      <p class="foot">{visitor.own ? t('app.visitor.wears', { first: visitor.own.first }) : sheet?.at.bank ? t('items.npc.bankSeen', { ago: ago(sheet.at.bank, now), name: firstName(key) }) : t('items.npc.bankUnseen', { name: firstName(key) })}</p>
     {/if}
   </section>
 {/if}

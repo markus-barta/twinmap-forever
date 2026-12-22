@@ -14,7 +14,8 @@ const AFTER_FAILURE = 5 * 60_000
 const WAIT = 30_000 // the longest one asking waits for
 const DAY_DONE = 2 * 3_600_000 // a day's file fetched this long after the day is over has all of it
 
-export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; dayLows: () => Promise<DayLows | null>; stop: () => void } {
+/** get: how a file is asked for. In the live demo of the site (renderer/src/demo-worker.ts) there is no disk: what is kept is kept in memory. */
+export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now, get: typeof fetch = fetch): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; dayLows: () => Promise<DayLows | null>; stop: () => void } {
   mkdirSync(folder, { recursive: true })
   for (const name of readdirSync(folder))
     try {
@@ -26,21 +27,23 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
   let told: PricesTold = { region: null, house: null, listing: null, checked: null, error: null }
   let timer: ReturnType<typeof setTimeout> | undefined
   let asking = 0 // which asking is the latest: an answer to an older one is thrown away
+  let last: { listing: Listing; tag: string } | null = null // the tag of the listing on show, for when no disk keeps it
   const fileOf = (region: string, house: number): string => join(folder, `${region.toLowerCase()}-${house}.json`)
   const say = (next: Partial<PricesTold>): void => tell((told = { ...told, ...next }))
 
   async function ask(region: string, house: number): Promise<void> {
     clearTimeout(timer)
     const mine = ++asking, file = fileOf(region, house)
-    let tag: string | null = null
-    try {
-      tag = readFileSync(`${file}.tag`, 'utf8')
-    } catch {
-      // never fetched
-    }
+    let tag = last && last.listing === told.listing ? last.tag : null
+    if (!tag)
+      try {
+        tag = readFileSync(`${file}.tag`, 'utf8')
+      } catch {
+        // never fetched
+      }
     let wait = AFTER_FAILURE
     try {
-      const answer = await fetch(`${base}/${region.toLowerCase()}/${house}.json`, { headers: tag && told.listing ? { 'if-none-match': tag } : {}, signal: AbortSignal.timeout(WAIT) })
+      const answer = await get(`${base}/${region.toLowerCase()}/${house}.json`, { headers: tag && told.listing ? { 'if-none-match': tag } : {}, signal: AbortSignal.timeout(WAIT) })
       if (mine !== asking) return
       if (answer.status === 304) say({ checked: now(), error: null })
       else if (!answer.ok) throw new Error(answer.status === 404 ? t('auction.errors.noHouse') : t('auction.errors.answered', { status: answer.status }))
@@ -48,9 +51,10 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
         const text = await answer.text(), listing = listingFrom(JSON.parse(text))
         if (mine !== asking) return
         if (!listing || listing.house !== house) throw new Error(t('auction.errors.notPrices'))
+        const etag = answer.headers.get('etag')
+        last = etag ? { listing, tag: etag } : null
         try {
           writeAtomic(file, text)
-          const etag = answer.headers.get('etag')
           if (etag) writeFileSync(`${file}.tag`, etag)
         } catch {
           // kept for this run only
@@ -61,7 +65,8 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
       wait = next > 0 ? next : AGAIN_SOON
     } catch (e) {
       if (mine !== asking) return
-      say({ error: e instanceof Error && !(e instanceof SyntaxError) && e.name !== 'TimeoutError' && !/fetch failed/i.test(e.message) ? e.message : t('auction.errors.unreachable') })
+      // A TypeError is the network, each with its own words: "fetch failed" in the app, "Failed to fetch" in a browser.
+      say({ error: e instanceof Error && !(e instanceof SyntaxError || e instanceof TypeError) && e.name !== 'TimeoutError' ? e.message : t('auction.errors.unreachable') })
     }
     timer = setTimeout(() => void ask(region, house), wait)
   }
@@ -86,7 +91,7 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
     if (going) return going
     const done = (async (): Promise<void> => {
       try {
-        const answer = await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(WAIT) })
+        const answer = await get(`${base}/${path}`, { signal: AbortSignal.timeout(WAIT) })
         if (!answer.ok && answer.status !== 404) return
         const text = answer.ok ? await answer.text() : JSON.stringify(none)
         files.set(name, { data: JSON.parse(text) as unknown, at: now() })

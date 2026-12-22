@@ -506,4 +506,13 @@ export default {
     zoomed: 'De {from} a {to}: haz doble clic o ⟲ para ver todo.',
     peaks: { one: '{count} precio muy por encima del resto está arriba (▲): señálalo para leerlo.', many: '{count} de precios muy por encima del resto están arriba (▲): señálalos para leerlos.', other: '{count} precios muy por encima del resto están arriba (▲): señálalos para leerlos.' },
   },
+
+  demo: {
+    noPrices: 'No hay precios para Castor',
+    noPricesWhy: 'Castor no es un personaje real, por eso no tiene casa de subastas. Escribe el nombre de tu personaje para ver los precios de la suya.',
+    write: 'Escribir tu personaje',
+    auctions: 'Blizzard no comparte las subastas que tiene un personaje. En la aplicación, esto viene de tu juego.',
+    checked: 'Se revisa cada hora mientras esta página esté abierta.',
+    alertsNote: 'Las alertas se revisan cada hora, cuando llegan los precios nuevos, solo mientras esta página esté abierta. Una alerta cumplida aparece aquí y en Ahora bajo Atención.',
+  },
 }

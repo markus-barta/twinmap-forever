@@ -23,7 +23,8 @@
   import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
   import { auctionsAt, myAuctions, standing } from '../../shared/ah-auctions'
-  import { TILES } from './web'
+  import { demo, TILES } from './web'
+  import { demoAh } from './demo-ah'
   import { around, clock, day, langTag, num, t, type Key } from '../../shared/i18n'
   import { frame, section } from './frame.svelte'
   import { chosen as clicked } from './item-tip.svelte'
@@ -36,7 +37,10 @@
   // listing: the prices of the house on show (App.svelte). homes: each character's own house, as the game told it.
   // alerts: of every character (M18-F10); showAlerts: a number new each time Now asks for the Alerts view.
   // besides: the houses shown beside it with their prices (M26-F3), Blackwater first; otherSide: the other side's among them, asked for.
-  let { house, besides, otherSide, onotherside, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose, lists }: { house: House | null; besides: { house: House; listing: Listing | null }[]; otherSide: boolean; onotherside: (on: boolean) => void; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void; lists: ShoppingLists } = $props()
+  // In the live demo of the site (M32-F7, demo) the house is the visitor's character's and no other: nothing beside it, nothing to choose.
+  let { house, besides: besidesTold, otherSide, onotherside, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose, lists }: { house: House | null; besides: { house: House; listing: Listing | null }[]; otherSide: boolean; onotherside: (on: boolean) => void; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void; lists: ShoppingLists } = $props()
+
+  const besides = $derived(demo ? [] : besidesTold)
 
   // What the game says of each item and the names of its categories and kinds, made beside the map.
   let facts = $state.raw<ItemFacts>({})
@@ -156,18 +160,9 @@
   const buyWant = $derived(Math.max(1, Number(buyText.replace(/\D/g, '')) || 1))
   const bought = $derived(pageKind ? buyN(pageKind.ladder, buyWant) : null)
 
-  // The history (M18-F9): the last 24 hours of the rows on show for their column, and the days too for the page's chart.
-  let sparks = $state.raw<{ snapshot: string; of: Record<string, History> }>({ snapshot: '', of: {} })
-  $effect(() => {
-    const snapshot = listing?.snapshot ?? '', keys = shown === 'list' ? found.slice(0, most).map((it) => it.kinds[0]!.key) : shown === 'deals' ? (deals ?? []).slice(0, most).map((d) => d.key) : []
-    if (!snapshot || !keys.length) return
-    let gone = false
-    void window.twinmap.ahHistory(keys, 0).then((of) => !gone && (sparks = { snapshot, of: sparks.snapshot === snapshot ? { ...sparks.of, ...of } : of }))
-    return () => (gone = true)
-  })
-  // The days of the chart: 30 fetched only once the chart shows them (M26-F11).
+  // The days of the chart: 30 fetched only once the chart shows them (M26-F11), in the demo the 7 too.
   let chartRange = $state<Range>('24h')
-  const chartDays = $derived(chartRange === '30d' ? 30 : 7)
+  const chartDays = $derived(chartRange === '30d' ? 30 : demo && chartRange === '24h' ? 0 : 7)
   let chartOf = $state.raw<{ key: string; snapshot: string; history: History | null } | null>(null)
   $effect(() => {
     const key = pageKind?.key, snapshot = listing?.snapshot, days = chartDays
@@ -227,13 +222,19 @@
     choosing = true
   }
   $effect(() => {
-    if (!house && !choosing) startChoosing()
+    if (!demo && !house && !choosing) startChoosing()
+  })
+  // The demo asks for the prices only once a panel of the auction is in sight.
+  $effect(() => {
+    if (!demo) return
+    const inSight = frame.laid > 0 && (out('search') || AUCTION.some(out)), h = house, name = who
+    untrack(() => demoAh.show(h, inSight, name))
   })
   // The house known and its prices here: the search shows its list, or the view chosen.
   const ready = $derived(!!house && !!listing && !choosing)
   // The line Blizzard's terms ask for, once in a workspace: at the foot of the search where it has it, else of the first
-  // part of the auction it has in a panel. The player may hide it for good (chosen by Catubba in M20-F9).
-  let sourceShut = $state(localStorage.getItem('ahSource') === 'shut')
+  // part of the auction it has in a panel. The player may hide it for good (chosen by Catubba in M20-F9), not in the demo.
+  let sourceShut = $state(!demo && localStorage.getItem('ahSource') === 'shut')
   const sourceAt = $derived(out('search') ? 'search' : AUCTION.find(out))
   const shutSource = (): void => {
     sourceShut = true
@@ -333,6 +334,18 @@
     if (shown !== 'mine' || !snapshot || !keys.length || (mineHistory?.snapshot === snapshot && keys.every((k) => k in mineHistory!.of))) return
     let gone = false
     void window.twinmap.ahHistory(keys, 7).then((of) => !gone && (mineHistory = { snapshot, of }))
+    return () => (gone = true)
+  })
+  // The history (M18-F9): the last 24 hours of the rows on show for their column, and the days too for the page's chart.
+  // In the demo the list waits for a chart, Deals or another view that asks for them: the hours are five times the listing.
+  let sparks = $state.raw<{ snapshot: string; of: Record<string, History> }>({ snapshot: '', of: {} })
+  const hoursHere = $derived(!demo || [chartOf, favHistory, mineHistory, lows].some((x) => x && x.snapshot === listing?.snapshot))
+  $effect(() => {
+    if (shown === 'list' && !hoursHere) return
+    const snapshot = listing?.snapshot ?? '', keys = shown === 'list' ? found.slice(0, most).map((it) => it.kinds[0]!.key) : shown === 'deals' ? (deals ?? []).slice(0, most).map((d) => d.key) : []
+    if (!snapshot || !keys.length) return
+    let gone = false
+    void window.twinmap.ahHistory(keys, 0).then((of) => !gone && (sparks = { snapshot, of: sparks.snapshot === snapshot ? { ...sparks.of, ...of } : of }))
     return () => (gone = true)
   })
   const mineDays = $derived(lows?.snapshot === listing?.snapshot ? lows?.of : null)
@@ -644,7 +657,7 @@
 
 <!-- In a panel of its own, a part shows the line Blizzard's terms ask for under what it shows. -->
 {#snippet shut()}
-  <button class="hide" aria-label={t('auction.foot.hide')} title={t('auction.foot.hide')} onclick={shutSource}><Glyph name="close" size={12} /></button>
+  {#if !demo}<button class="hide" aria-label={t('auction.foot.hide')} title={t('auction.foot.hide')} onclick={shutSource}><Glyph name="close" size={12} /></button>{/if}
 {/snippet}
 
 {#snippet source(id: string)}
@@ -785,14 +798,14 @@
             <div class="dim">{t('auction.page.appearsNote')}</div>
           {/if}
           <label class="opt"><input type="checkbox" bind:checked={alertKind} /> {t('auction.page.kindOnly', { kind: k.suffix || t('auction.page.plain') })}</label>
-          <label class="opt"><input type="checkbox" bind:checked={alertGame} /> {t('auction.page.inGame')}</label>
+          {#if !demo}<label class="opt"><input type="checkbox" bind:checked={alertGame} /> {t('auction.page.inGame')}</label>{/if}
           {#if alertSet === k.key}
             {@const [setBefore, setAfter] = around('auction.page.alertSet', 'see')}
             <div>{setBefore}<button class="link" onclick={() => ((view = 'alerts'), (from = null))}>{t('auction.page.seeAlerts')}</button>{setAfter}</div>
           {:else}
             <div><button class="btn" disabled={!who || !alertPriceOk} onclick={() => setAlert(it, k)}>{t('auction.page.setAlert')}</button></div>
           {/if}
-          <div class="note">{who ? t('auction.page.checked') : t('auction.page.playFirst')}</div>
+          <div class="note">{who ? t(demo ? 'auction.demo.checked' : 'auction.page.checked') : t('auction.page.playFirst')}</div>
         </div>
         {@render findIt(it.name, it.id)}
       </div>
@@ -871,6 +884,9 @@
 {/snippet}
 
 {#snippet auctionsPart()}
+  {#if demo}
+    <div class="main"><div class="tell"><h2>{t('app.visitor.onlyApp')}</h2><p>{t('auction.demo.auctions')}</p></div></div>
+  {:else}
   <div class="main">
     <div class="tot">
       <span class={undercutCount ? 'down' : 'up'}>{t('auction.auctions.undercutAt', { count: undercutCount, total: auctionRows.length, time: clock(snapshot) })}</span>
@@ -905,38 +921,39 @@
     </table>
     {#if !auctionRows.length}<p class="none">{t('auction.auctions.none')}</p>{/if}
   </div>
+  {/if}
 {/snippet}
 
 {#snippet alertsPart()}
   {#if house && listing}
       <div class="main">
         <table class="list" use:columns={'ah-alerts'}>
-          <thead><tr><th>{t('auction.alerts.item')}</th><th>{t('auction.alerts.whenLowest')}</th><th>{t('auction.alerts.now')}</th><th>{t('auction.alerts.state')}</th><th>{t('auction.alerts.inGame')}</th><th></th></tr></thead>
+          <thead><tr><th>{t('auction.alerts.item')}</th><th>{t('auction.alerts.whenLowest')}</th><th>{t('auction.alerts.now')}</th><th>{t('auction.alerts.state')}</th>{#if !demo}<th>{t('auction.alerts.inGame')}</th>{/if}<th></th></tr></thead>
           <tbody>
             {#each here as a, i (a.t)}
               {@const f = facts[a.item]}
               {@const lowest = alertLowest(a, listing)}
-              {#if a.who !== here[i - 1]?.who}<tr class="who"><td colspan="6" style:color={colorOf(a.who)}>{a.who}</td></tr>{/if}
+              {#if a.who !== here[i - 1]?.who}<tr class="who"><td colspan={demo ? 5 : 6} style:color={colorOf(a.who)}>{a.who}</td></tr>{/if}
               <tr data-alert={a.t} data-met={a.met ?? ''} class:item={lowest !== undefined} onclick={(e) => lowest !== undefined && !(e.target as Element).closest('button') && pick(a.item, a.key ?? items.find((it) => it.id === a.item)?.kinds[0]?.key ?? '', 'alerts')}>
                 <td><span class="nm">{@render icon(a.item)}<span class="n" style:color={QUALITY_COLORS[f?.[1] ?? 1]}>{a.name}</span>{#if a.key === null}<span class="more">{t('auction.alerts.anyKind')}</span>{/if}</span></td>
                 <td>{#if a.when === 'appears'}{t('auction.when.appears')}{:else}{@const [before, after] = around(`auction.alerts.${a.when}`, 'price')}{before}{@render money(a.price)}{after}{/if}</td>
                 <td>{#if lowest !== undefined}{@render money(lowest)}{:else}<span class="off">{t('auction.alerts.notOnSale')}</span>{/if}</td>
                 <td>{#if a.met}{@const time = clock(Date.parse(a.met))}{@const [before, after] = around('auction.alerts.metAt', 'price', { time })}<span class="met">● {#if a.at !== null}{before}{@render money(a.at)}{after}{:else}{t('auction.alerts.met', { time })}{/if}</span>{:else}<span class="dim">{t('auction.alerts.waiting')}</span>{/if}</td>
-                <td class="dim">{a.game ? (a.met ? t('auction.alerts.sent') : t('auction.alerts.on')) : t('auction.alerts.off')}</td>
+                {#if !demo}<td class="dim">{a.game ? (a.met ? t('auction.alerts.sent') : t('auction.alerts.on')) : t('auction.alerts.off')}</td>{/if}
                 <td><button class="btn small" onclick={() => window.twinmap.ahUnalert(a.t)}>{t('auction.alerts.remove')}</button></td>
               </tr>
             {/each}
           </tbody>
         </table>
         {#if !here.length}<p class="none">{t('auction.alerts.none')}</p>{/if}
-        <p class="note pad">{t('auction.alerts.note')}</p>
+        <p class="note pad">{t(demo ? 'auction.demo.alertsNote' : 'auction.alerts.note')}</p>
       </div>
   {:else}
     <p class="none">{t('auction.wait.noPrices')}</p>
   {/if}
 {/snippet}
 
-<main class="surface" class:shut={sourceShut}>
+<main class="surface" class:shut={sourceShut} class:demo class:nobody={demo && !house}>
   <div class="tools">
     <span class="srch"><span class="glass"><Glyph name="search" /></span><input class="field" type="search" placeholder={t('auction.tools.searchPlaceholder')} aria-label={t('auction.tools.searchLabel')} bind:value={typed} oninput={() => ((view === 'item' || view === 'fav') && (view = 'list'), clearTimeout(still), (still = setTimeout(rememberNow, 1500)))} onkeydown={(e) => e.key === 'Enter' && rememberNow()} /></span>
     <button class="btn" aria-pressed={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>{active ? t('auction.tools.filtersOn', { count: active }) : t('auction.tools.filters')}</button>
@@ -948,7 +965,7 @@
           {#if prices?.error}<span class="bad" title={prices.error}>{t('auction.tools.notUpdated', { age: age(old) })}</span>{:else if now < nextPrices(listing.snapshot)}{t('auction.tools.nextAround', { time: clock(snapshot + 3_600_000) })}{:else}{age(old)}{/if}
         </div>
       {/if}
-      {#if house}<button class="pickhouse" aria-expanded={choosing} onclick={() => (choosing ? (choosing = false) : startChoosing())}>{houseLine(house)}</button>{/if}
+      {#if house && demo}<span class="itshouse">{houseLine(house)}</span>{:else if house}<button class="pickhouse" aria-expanded={choosing} onclick={() => (choosing ? (choosing = false) : startChoosing())}>{houseLine(house)}</button>{/if}
     </div>
   </div>
   {#if filtersOpen}
@@ -961,7 +978,13 @@
   {/if}
 
   <div class="body">
-    {#if choosing || !house}
+    {#if demo && !house}
+      <div class="tell">
+        <h2>{t('auction.demo.noPrices')}</h2>
+        <p>{t('auction.demo.noPricesWhy')}</p>
+        <button class="btn" onclick={() => demoAh.write()}>{t('auction.demo.write')}</button>
+      </div>
+    {:else if choosing || !house}
       <div class="center">
         <div class="ask">
           <h2>{t('auction.choose.title')}</h2>
@@ -1321,6 +1344,10 @@
     color: var(--gold);
     font: var(--t-label);
     cursor: pointer;
+  }
+  .itshouse {
+    color: var(--gold);
+    font: var(--t-label);
   }
   .pickhouse::after {
     content: ' ▾';
@@ -2022,6 +2049,45 @@
   }
   .src b {
     font-weight: 400;
+  }
+  /* The live demo: the line of Blizzard's terms whole at any width; with Castor what to do and nothing else. */
+  main.demo {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .demo .foot {
+    min-height: 28px;
+    padding-block: 4px;
+  }
+  .nobody > .tools,
+  .nobody > .filters,
+  .nobody > .foot {
+    display: none;
+  }
+  .tell {
+    grid-column: 1 / -1;
+    max-width: 460px;
+    margin: 48px auto 0;
+    padding: 0 20px;
+    color: var(--text-dim);
+    font: var(--t-body);
+    text-align: center;
+  }
+  .nobody .tell {
+    margin-top: 110px;
+  }
+  .tell h2 {
+    margin: 0 0 8px;
+    font: 400 20px/24px var(--display);
+    color: var(--gold);
+  }
+  .tell p {
+    margin: 0;
+  }
+  .tell .btn {
+    height: 34px;
+    margin-top: 16px;
+    padding: 4px 16px;
+    font-size: 16px;
   }
   main.shut {
     grid-template-rows: auto auto minmax(0, 1fr) 0;

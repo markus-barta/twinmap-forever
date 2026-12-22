@@ -28,6 +28,7 @@
   import { coins } from '../../shared/items'
   import { distance, num, t } from '../../shared/i18n'
   import { add, frame, PART_DRAG, section, titleOf } from './frame.svelte'
+  import { visitor } from './own-character.svelte'
 
   // onpick: a row was chosen, the map should go there. onpoint: the pointer or the keyboard is on
   // a row (or on none: null), the map should show which pin it is.
@@ -378,6 +379,10 @@
     {/if}
   {:else if noQuestieDb}
     <p class="block-empty said"><b>{t('app.now.quests')}</b> {t('app.now.noQuestieDb')} <button class="btn" onclick={() => window.twinmap.openCurseForge('questie')}>{t('app.map.getAddon')}</button></p>
+  {:else if visitor.own?.missing.includes('quests')}
+    <p class="block-empty said"><b>{t('app.now.quests')}</b> {t('app.visitor.missing')}</p>
+  {:else if visitor.own && !visitor.own.quests}
+    <p class="block-empty"><b>{t('app.now.quests')}</b></p>
   {:else}
     <p class="block-empty"><b>{t('app.now.quests')}</b> {t('app.now.emptyQuests')}</p>
   {/if}

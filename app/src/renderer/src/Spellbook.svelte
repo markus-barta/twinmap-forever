@@ -11,6 +11,7 @@
   import type { TipLine } from '../../shared/tips'
   import { kept, spellTip } from './item-tip.svelte'
   import { askSpellFacts, spellFacts } from './spell-facts.svelte'
+  import { visitor } from './own-character.svelte'
   import { TILES } from './web'
 
   let { sheets, shown, ready }: { sheets: Sheets; shown: Known | null; ready: boolean } = $props()
@@ -32,6 +33,8 @@
 <main class="surface">
   {#if !shown || !sheet}
     <p class="empty">{t('items.page.noCharacter')}</p>
+  {:else if visitor.own}
+    <p class="empty"><b>{t('app.visitor.onlyApp')}</b>{t('app.visitor.spellbook')}</p>
   {:else if spellFacts.facts && !tabs.length}
     <p class="empty"><b>{t('items.spellbook.none')}</b>{t('items.spellbook.login')}</p>
   {:else if one}

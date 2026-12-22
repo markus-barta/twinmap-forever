@@ -9,6 +9,7 @@
   import type { Sheets } from '../../shared/sheet'
   import { itemTip } from './item-tip.svelte'
   import { askSpellFacts, spellFacts } from './spell-facts.svelte'
+  import { visitor } from './own-character.svelte'
   import { TILES } from './web'
 
   let { sheets, shown, ready, onadd }: { sheets: Sheets; shown: Known | null; ready: boolean; onadd?: (item: number, spell: number) => void } = $props()
@@ -52,6 +53,8 @@
 <main class="surface">
   {#if !shown || !sheet}
     <p class="empty">{t('items.page.noCharacter')}</p>
+  {:else if visitor.own?.missing.includes('professions')}
+    <p class="empty">{t('app.visitor.missing')}</p>
   {:else if facts && !list.length}
     <p class="empty"><b>{t('items.professions.none')}</b>{t('items.professions.learn')}<small>{t('items.professions.also')}</small></p>
   {:else if one}
@@ -87,7 +90,7 @@
           {/if}
           {#if !one.seen}
             <p class="note"><b>{t('items.professions.unseen')}</b>{t('items.professions.open', { profession: one.name })}</p>
-          {:else if !one.listed}
+          {:else if !one.listed && !visitor.own}
             <p class="note">{t('items.professions.again', { profession: one.name })}</p>
           {/if}
           {#if typed.trim() && !known.length && !unknown.length}<p class="key">{t('items.professions.noMatch')}</p>{/if}

@@ -3,16 +3,28 @@
 #   publish: npx wrangler@4 deploy            (from this folder)
 #   secret:  npx wrangler@4 secret put GITHUB_TOKEN
 #            npx wrangler@4 secret put ADMIN_TOKEN    (for /kept: who has it may list and read the bucket)
+#            npx wrangler@4 secret put BNET_CLIENT_ID        (for /character: the client of Blizzard's API, as in prices.yml;
+#            npx wrangler@4 secret put BNET_CLIENT_SECRET     without the two of them it answers that it is off)
+#   try:     npx wrangler@4 dev --env-file <file with the two BNET_ values> --var DEMO_ORIGIN:http://localhost:<port of the page>
 #   rules:   a file named rules in the bucket narrows what is taken, with nothing published again (Rules in src/index.ts)
 name = "twinmap-api"
-main = "src/index.ts"
+main = "src/worker.ts"
 compatibility_date = "2026-11-01"
 workers_dev = false
 routes = [{ pattern = "api.twinmap.app", custom_domain = true }]
 
-# The worker's log is kept (Workers Logs), so that a failure of GitHub or of R2 can be read afterwards.
+# The worker's log is kept (Workers Logs), so that a failure of GitHub or of R2 can be read afterwards: what the code writes,
+# not a line for each request, and never the name of a character (/character). Traces stay off: they hold the addresses
+# asked of Blizzard, and those hold the name.
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
 
 [vars]
 INBOX = "catubba/twinmap-inbox"
@@ -21,6 +33,7 @@ MAP_DAILY = "100" # of them, from one dungeon: this many where the place was fou
 MAP_PLACED = "100" # and from one dungeon, besides those, this many with the true place from the flight masters, fresh (M15-F32)
 MAP_ALONE = "20" # and of those where the place was found, no more than this many from one dungeon with no true place beside it: nobody can tell whether they are right
 LOG_DAILY = "3000" # sessions of the addon's log taken in a day from everyone (a session is 200 KB at the most, 2 KB on average); 0 takes none
+DEMO_ORIGIN = "https://twinmap.app" # the site whose pages may ask for a character (/character)
 ERRORS_DAILY = "2000" # reports of the app's health taken in a day from everyone (a few kilobytes each, one every half hour at most from an app); 0 takes none
 
 # About five messages a minute from one address. Cloudflare counts loosely: a quick burst gets
@@ -42,6 +55,17 @@ namespace_id = "1002"
 limit = 100
 period = 60
 
+# The one count of the characters asked of Blizzard (MOST in src/character.ts): a Durable Object kept in SQLite, the kind the
+# free plan has. A character takes one request and two rows written of the 100,000 of each a day; past those it fails and
+# /character answers to try later.
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]
+
 # No cron here: the hour of the prices is a Worker of its own, with no address (server/prices/cron.ts). Empty, so a
 # publish takes away the cron this Worker had for a moment (21 November 2026).
 [triggers]
@@ -52,6 +76,8 @@ crons = []
 #   npx wrangler@4 r2 bucket create twinmap-prices
 #   npx wrangler@4 r2 bucket domain add twinmap-prices --domain prices.twinmap.app --zone-id <zone of twinmap.app> --min-tls 1.2
 #   npx wrangler@4 r2 bucket lifecycle add twinmap-prices days prices/ --expire-days 8
+#   npx wrangler@4 r2 bucket cors set twinmap-prices --file prices/cors.json
+# (the live demo on twinmap.app reads them from its page; the cache keeps the answers of before for up to five minutes)
 # and a Cache Rule on twinmap.app: hostname prices.twinmap.app, eligible for cache, edge TTL from the file's
 # Cache-Control. The Action writes with an R2 token limited to that bucket (secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY).
 

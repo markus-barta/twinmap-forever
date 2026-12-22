@@ -14,6 +14,7 @@
   import { TRAINERS_SEEN } from '../../shared/trainers-seen'
   import Glyph from './Glyph.svelte'
   import { itemTip } from './item-tip.svelte'
+  import { visitor } from './own-character.svelte'
   import { TILES } from './web'
   import { lowestOf, type Listing } from '../../shared/ah'
 
@@ -46,10 +47,12 @@
   const stand = $derived(craft ? craftOf(sheet, craft.profession, craft.ranks) : null)
   // The profession and its ranks as the game names them in its language (shared/game-names.ts).
   const profession = $derived(craft ? gameName(craft.profession) : '')
+  // The visitor's own character in the live demo: Blizzard does not say which spells it knows, so none is said to be learned now.
+  const own = $derived(visitor.own)
   const list = $derived.by(() => {
     if (!trainers.format) return null // not read yet: a list without the game's facts would show numbers for names
     if (craft && stand) return grouped(craft.rows, (r) => r.skill, stand.skill, stand.known)
-    if (cls && mine) return grouped(forRace(classTrainer(npc, cls, trainers, reads), who.race), (r) => r.level, who.level ?? 0, knownSpells(sheet))
+    if (cls && mine) return grouped(forRace(classTrainer(npc, cls, trainers, reads), who.race), (r) => r.level, own ? 0 : (who.level ?? 0), own ? new Set() : knownSpells(sheet))
     // Another class's trainer someone saw: what it teaches by level, nothing to learn.
     if (cls && reads.trainers.has(npc)) return grouped(classTrainer(npc, cls, trainers, reads), (r) => r.level, 0, new Set())
     return null
@@ -68,6 +71,7 @@
   const foot = $derived.by(() => {
     if (!shown || !sheet) return t('items.npc.noCharacter')
     const name = firstName(shown.key)
+    if (own) return craft ? t('app.visitor.logout') : cls ? t('app.visitor.spellbook') : t('app.visitor.wears', { first: name })
     if (craft) return t(stand?.read ? 'items.npc.recipesRead' : 'items.npc.recipesUnread', { name, profession })
     if (cls) return shown.live ? t('items.npc.spellsNow', { name, level: who.level ?? '?' }) : t('items.npc.spellsAsOf', { name, level: who.level ?? '?', ago: ago(sheet.at.spells ?? shown.seen, now) })
     return sheet.at.bank ? t('items.npc.bankSeen', { ago: ago(sheet.at.bank, now), name }) : t('items.npc.bankUnseen', { name })

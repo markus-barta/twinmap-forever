@@ -2,15 +2,18 @@
   // The character the app shows, at the start of the top row: name and surname in the colour of the
   // class, the level, and a green light while that character is the one in game. A click opens the
   // characters the app has kept; one picked shows its bags, bank and spells, never its place on the
-  // map. A right click on one that is not in game offers to forget it.
+  // map. A right click on one that is not in game offers to forget it. In the live demo of the site a click opens the box
+  // where the visitor writes a character's name instead (M32, Visitor.svelte).
   import { ago, type Known } from '../../shared/characters'
   import { t } from '../../shared/i18n'
+  import { visitor } from './own-character.svelte'
 
   let { known, shown, now, onpick, onforget }: { known: Known[]; shown: Known | null; now: number; onpick: (key: string | null) => void; onforget: (key: string) => void } = $props()
 
   let open = $state(false)
   let forgetting = $state<string | null>(null)
   let box = $state<HTMLElement>()
+  const isOpen = $derived(visitor.here ? visitor.open : open)
 
   function close(): void {
     open = false
@@ -33,8 +36,8 @@
 
 {#if shown}
   <div class="picker" bind:this={box}>
-    <button class="who" class:open aria-haspopup="listbox" aria-expanded={open} style:--class={shown.color} onclick={() => ((open = !open), (forgetting = null))}>
-      {#if shown.live}<i class="light" title={t('items.picker.inGame')}></i>{/if}
+    <button class="who" class:open={isOpen} aria-haspopup={visitor.here ? 'dialog' : 'listbox'} aria-expanded={isOpen} style:--class={shown.color} onclick={() => (visitor.here ? (visitor.open = !visitor.open) : ((open = !open), (forgetting = null)))}>
+      {#if shown.live && !visitor.own}<i class="light" title={t('items.picker.inGame')}></i>{/if}
       <span class="name">{shown.key}</span>
       {#if shown.level !== undefined}<span class="level">{shown.level}</span>{/if}
       {#if !shown.live}<span class="seen">{t('items.picker.seen', { ago: ago(shown.seen, now) })}</span>{/if}

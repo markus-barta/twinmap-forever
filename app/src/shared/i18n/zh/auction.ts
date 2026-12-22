@@ -511,4 +511,13 @@ export default {
     zoomed: '从{from}到{to}：双击或点⟲显示全部。',
     peaks: { other: '{count}个远高于其他的价格画在顶部（▲）：指向即可查看。' },
   },
+
+  demo: {
+    noPrices: 'Castor没有价格',
+    noPricesWhy: 'Castor不是真实角色，因此没有拍卖行。输入你自己角色的名字，即可查看其所在拍卖行的价格。',
+    write: '输入你的角色',
+    auctions: 'Blizzard不公开角色正在拍卖的物品。在应用中，这些信息来自你的游戏。',
+    checked: '此页面打开期间每小时检查一次。',
+    alertsNote: '提醒在每小时新价格到达时检查，仅限此页面打开期间。已触发的提醒会显示在这里和“当前”中的“注意”里。',
+  },
 }

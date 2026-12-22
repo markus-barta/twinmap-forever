@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "live-demo",
+      "allowed": { "origins": ["https://twinmap.app"], "methods": ["GET"], "headers": ["if-none-match"] },
+      "exposeHeaders": ["ETag"],
+      "maxAgeSeconds": 86400
+    }
+  ]
+}

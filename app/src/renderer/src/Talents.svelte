@@ -27,6 +27,7 @@
   import { talentLines, type TipLine } from '../../shared/tips'
   import { CLASS_IDS } from '../../shared/trainers'
   import { kept, spellTip } from './item-tip.svelte'
+  import { visitor } from './own-character.svelte'
 
   let { sheets, shown, ready }: { sheets: Sheets; shown: Known | null; ready: boolean } = $props()
 
@@ -66,6 +67,8 @@
 <main class="surface">
   {#if !shown || !sheet}
     <p class="empty">{t('items.page.noCharacter')}</p>
+  {:else if visitor.own?.missing.includes('talents')}
+    <p class="empty">{t('app.visitor.missing')}</p>
   {:else if facts && (!tree || (!tree.spent && !tree.free))}
     <p class="empty"><b>{t('items.talents.none')}</b>{t('items.talents.learn')}</p>
   {:else if tree}

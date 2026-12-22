@@ -1,9 +1,13 @@
 // node --test server/src/index.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import worker, { BY_ADDRESS, fenced, forget, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, MAPS, MOST_A_DAY, type Env } from './index.ts'
+import { Counter, MOST, whoFrom } from './character.ts'
 import { DUNGEON_PINS } from '../../app/src/shared/dungeon-pins.ts'
 import { NEW_DUNGEON_PINS } from '../../app/src/shared/new-dungeon-pins.ts'
+import { statsOf } from '../../app/src/shared/stats.ts'
 
 /** A bucket in memory, with what was put in it and how often each key was read; failing: the keys it fails to read or write, as R2 does now and then. */
 function bucket(): Env['SAMPLES'] & { kept: Map<string, { value: string | Uint8Array; options?: unknown }>; reads: Map<string, number>; failing: Set<string> } {
@@ -588,4 +592,244 @@ test('V11: the rules, and the count /want answers from, are not read again at ev
   assert.equal(samples.reads.get(`count/${today}`), 2)
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1 } }) // DAILY 2, one taken
   assert.equal(samples.reads.get(`count/${today}`), 2)
+})
+
+// The characters of the live demo (/character), with Blizzard played by the answers recorded in character.fixture.json: a
+// true character's, cut short, with another name and number.
+const PAGES: Record<string, unknown> = JSON.parse(readFileSync(new URL('./character.fixture.json', import.meta.url), 'utf8'))
+const DEMO = 'https://twinmap.app'
+/** Cloudflare's cache, which forgets when an answer's max-age is over. */
+function cache(): { kept: Map<string, { body: string; until: number }> } {
+  const kept = new Map<string, { body: string; until: number }>()
+  Object.assign(globalThis, {
+    caches: {
+      open: async () => ({
+        match: async (key: string) => (Date.now() < (kept.get(key)?.until ?? 0) ? new Response(kept.get(key)!.body) : undefined),
+        put: async (key: string, r: Response) => void kept.set(key, { body: await r.text(), until: Date.now() + Number(/max-age=(\d+)/.exec(r.headers.get('cache-control')!)![1]) * 1000 }),
+      }),
+    },
+  })
+  return { kept }
+}
+/** An environment with the keys and the count, whose storage can be looked at. */
+function demo(samples = bucket()): Env & { stored: Map<string, unknown>; counter: Counter } {
+  const stored = new Map<string, unknown>()
+  const counter = new Counter({ storage: { get: async (key) => stored.get(key), put: async (key, value) => void stored.set(key, value), setAlarm: async (at) => void stored.set('alarm', at), deleteAll: async () => stored.clear() } })
+  return { ...env(true, samples), BNET_CLIENT_ID: 'client', BNET_CLIENT_SECRET: 'hush', DEMO_ORIGIN: DEMO, COUNTER: { idFromName: (name) => name, get: () => ({ fetch: (url, init) => counter.fetch(new Request(url, init)) }) }, stored, counter }
+}
+/** Asks for a character. says: the status Blizzard answers a page with, 200 when not said. Gives back the answer, the pages asked of Blizzard, and all that was written to the log. */
+async function askFor(body: unknown, e: Env, says: Record<string, number> = {}, more: { address?: string; origin?: string; method?: string } = {}): Promise<{ status: number; json: any; headers: Headers; asked: string[]; log: string }> {
+  const real = globalThis.fetch, asked: string[] = [], log: string[] = [], methods = ['log', 'info', 'warn', 'error', 'debug'] as const, said = methods.map((m) => console[m])
+  methods.forEach((m) => (console[m] = (...words: unknown[]) => void log.push(words.map(String).join(' '))))
+  globalThis.fetch = async (url, init) => {
+    const { hostname, pathname, search } = new URL(String(url))
+    if (hostname === 'oauth.battle.net') return Response.json({ access_token: 'bearer', expires_in: 86_399 })
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer bearer')
+    asked.push(`${hostname}${decodeURIComponent(pathname)}${search}`)
+    const page = /^\/profile\/wow\/character\/[^/]+(.*)$/.exec(pathname)![1]!, status = says[page] ?? 200
+    if (status === 0) throw new TypeError(`could not reach ${String(url)}`)
+    return Response.json(status === 200 ? PAGES[page] : { code: status }, { status })
+  }
+  try {
+    const method = more.method ?? 'POST'
+    const r = await worker.fetch(new Request('https://api.twinmap.app/character', { method, headers: { origin: more.origin ?? DEMO, 'content-type': 'application/json', 'cf-connecting-ip': more.address ?? '192.0.2.1' }, ...(method === 'POST' && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }), e)
+    const text = await r.text()
+    return { status: r.status, json: text ? JSON.parse(text) : null, headers: r.headers, asked, log: log.join('\n') }
+  } finally {
+    globalThis.fetch = real
+    methods.forEach((m, i) => (console[m] = said[i]!))
+  }
+}
+const CASTOR = { region: 'eu', name: 'Castor Twinmap' }
+/** Another name for each number, letters only. */
+const other = (n: number): { region: string; name: string } => ({ region: 'us', name: `Pollux ${[...String(n)].map((d) => 'abcdefghij'[Number(d)]).join('')}xx` })
+
+test('character: the card first, then the rest, told in the shape of a sheet and with nothing the demo does not show', async () => {
+  cache()
+  const { status, json, headers, asked } = await askFor(CASTOR, demo())
+  assert.equal(status, 200)
+  assert.equal(headers.get('cache-control'), 'no-store')
+  assert.equal(headers.get('access-control-allow-origin'), DEMO)
+  assert.equal(asked[0], 'eu.api.blizzard.com/profile/wow/character/castor-twinmap?namespace=profile-forever-eu&locale=en_US')
+  assert.deepEqual(asked.slice(1).map((page) => /twinmap(.*)\?/.exec(page)![1]).sort(), Object.keys(PAGES).filter(Boolean).sort())
+
+  assert.deepEqual(json.char, { name: 'Castor Twinmap', level: 31, xp: 40868, side: 'A', region: 'EU', rs: 'Normal' })
+  assert.deepEqual(json.pieces.who, { name: 'Castor Twinmap', race: 'Gnome', class: 'WARLOCK', level: 31 })
+  assert.deepEqual(json.pieces.gear, [[1, 7050, 29, 45], [2, 12039, 0, 0, 'item:12039::::::::::::1:12718'], [4, 3342], [7, 273289, 30, 50, 'item:273289:8481'], [13, 273298], [16, 15109, 72, 90], [18, 7001, 50, 65]])
+  assert.deepEqual(json.pieces.tips['item:273289:8481'], [['Ogre Loincloth', '0070dd'], ['Soulbound', ''], ['Legs', '', 'Cloth', ''], ['35 Armor', ''], ['+4 Strength', ''], ['+6 Stamina', ''], ['+6 Spell Damage', '00ff00'], ['+18 Spell Healing', '00ff00'], ['Enchanted: Stamina +2 and Armor +16', '00ff00'], ['Durability 30 / 50', ''], ['Requires Level 17', '']])
+  assert.deepEqual(json.pieces.tips['item:15109'].slice(2, 5), [['Two-Hand', '', 'Staff', ''], ['36 - 55 Damage', '', 'Speed 2.90', ''], ['(15.7 damage per second)', '']])
+  assert.deepEqual(json.pieces.skills, [[186, 120, 150], [185, 76, 150]])
+  const stats = statsOf(json.pieces.stats) // as the app reads them
+  assert.deepEqual(stats.map((group) => group.name), ['General', 'Primary Attributes', 'Weapons', 'Modifiers', 'Defense', 'Resistance'])
+  assert.deepEqual(stats[0]!.lines[0], { label: 'Health', value: '1,018' })
+  assert.deepEqual(stats[1]!.lines.slice(0, 2), [{ label: 'Strength', value: '29', color: '#19ff19' }, { label: 'Agility', value: '35' }])
+  assert.deepEqual(stats[2]!.lines.map((line) => line.value), ['39 - 59', '30 - 57', '19'])
+  assert.deepEqual(stats[3]!.lines.map((line) => line.value), ['5.0%', '4.9%', '45', '69']) // no haste: the window hides it
+  assert.equal(stats[4]!.lines[0]!.value, '149 / 155')
+  assert.deepEqual(json.portrait, { full: 'https://render.worldofwarcraft.com/forever-eu/character/67/1234567-main-raw.png', face: 'https://render.worldofwarcraft.com/forever-eu/character/67/1234567-avatar.jpg' })
+  assert.deepEqual(json.talents, [['Suppression', 5, 18174], ['Improved Corruption', 5, 17810]]) // of the active set alone
+  assert.deepEqual(json.recipes, [[186, 'Smelt Tin'], [186, 'Mining'], [185, 'Charred Wolf Meat'], [185, 'Spiced Wolf Meat']])
+  assert.deepEqual(json.quests, [4738, 92489])
+  assert.equal(json.done.length, 3)
+  assert.ok(json.done.every(Number.isInteger))
+  assert.deepEqual(json.missing, [])
+  assert.doesNotMatch(JSON.stringify(json), /1790000000000|last_login|guild|achievement|pvp|"id"/i)
+})
+
+test('character: a part that is not there is named, and the rest comes', async () => {
+  cache()
+  const e = demo()
+  const { status, json, asked, log } = await askFor(CASTOR, e, { '/statistics': 404, '/quests/completed': 500, '/equipment': 0 })
+  assert.equal(status, 200)
+  assert.deepEqual([...json.missing].sort(), ['done', 'equipment', 'statistics'])
+  assert.equal(json.pieces.stats, undefined)
+  assert.equal(json.done, undefined)
+  assert.deepEqual(json.quests, [4738, 92489])
+  assert.equal(asked.filter((page) => page.includes('/quests/completed')).length, 2) // a failure on its side is asked again, once
+  assert.equal(asked.filter((page) => page.includes('/statistics')).length, 1)
+  assert.match(log, /done answered 500/)
+  assert.doesNotMatch(log, /castor|twinmap/i)
+})
+
+test('character: one that is not there is a 404 after one call, kept five minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  cache()
+  const e = demo(), none = { '': 404 }
+  const first = await askFor(CASTOR, e, none)
+  assert.deepEqual([first.status, first.json, first.asked.length], [404, { error: 'not found' }, 1])
+  assert.equal((await askFor(CASTOR, e, none)).asked.length, 0)
+  t.mock.timers.tick(5 * 60_000 + 1)
+  assert.equal((await askFor(CASTOR, e, none)).asked.length, 1)
+})
+
+test('character: what is not a region and a name is refused, and Blizzard is not asked', async () => {
+  cache()
+  for (const body of ['', 'no', 'null', '[]', { region: 'kr', name: 'Castor Twinmap' }, { region: 'eu' }, { region: 'eu', name: 7 }, ...['', 'Castor', 'Castor Twin Map', '../data wow', 'Castor Twin/map', 'Castor Twinmap?x=1', 'Castor Tw%2e', 'Cast0r Twinmap', 'Castor T', 'Castor..Twinmap', `Castor ${'x'.repeat(25)}`].map((name) => ({ region: 'eu', name }))]) {
+    const { status, asked } = await askFor(body, demo())
+    assert.deepEqual([status, asked.length], [400, 0], JSON.stringify(body))
+  }
+  assert.equal((await askFor('x'.repeat(1001), demo())).status, 413)
+  assert.deepEqual(whoFrom({ region: 'us', name: ' Zoe\u0308  \u00c9lan ' }), { region: 'us', slug: 'zo\u00eb-\u00e9lan' }) // accents, however they were typed
+  assert.deepEqual(whoFrom({ region: 'eu', name: 'Castor-TWINMAP' }), { region: 'eu', slug: 'castor-twinmap' })
+})
+
+test('character: the cache answers for fifteen minutes with no call and no count, by a key that says no name', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const { kept } = cache(), e = demo()
+  const first = await askFor(CASTOR, e)
+  for (let i = 0; i < 30; i++) {
+    const again = await askFor({ region: 'eu', name: 'castor-twinmap' }, e)
+    assert.deepEqual([again.status, again.asked.length, again.headers.get('cache-control')], [200, 0, 'no-store'])
+    assert.deepEqual(again.json, first.json)
+  }
+  assert.equal((e.stored.get('taken') as unknown[]).length, 1)
+  assert.match([...kept.keys()].join(), /^https:\/\/api\.twinmap\.app\/character\/[0-9a-f]{64}$/)
+  t.mock.timers.tick(15 * 60_000 + 1)
+  assert.equal((await askFor(CASTOR, e)).asked.length, 8)
+  // With a part that failed it is asked again after a minute.
+  await askFor(other(1), e, { '/quests': 503 })
+  t.mock.timers.tick(60_001)
+  assert.deepEqual((await askFor(other(1), e)).json.missing, [])
+})
+
+test('character: five a minute and twenty an hour from one visitor', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  cache()
+  const e = demo(), none = { '': 404 }
+  let n = 0
+  const more = async (address: string): Promise<number> => (await askFor(other(n++), e, none, { address })).status
+  for (let minute = 0; minute < 4; minute++) {
+    for (let i = 0; i < 5; i++) assert.equal(await more('2001:db8:1:2:3::4'), 404)
+    const over = await askFor(other(n++), e, none, { address: '2001:db8:1:2::9' }) // another address of the same network
+    assert.deepEqual([over.status, over.asked.length], [429, 0])
+    assert.equal(await more(`192.0.2.${minute}`), 404) // another visitor
+    t.mock.timers.tick(60_001)
+  }
+  assert.equal(await more('2001:db8:1:2:3::4'), 429) // twenty in the hour
+  t.mock.timers.tick(3_600_000)
+  assert.equal(await more('2001:db8:1:2:3::4'), 404)
+  assert.doesNotMatch(JSON.stringify([...e.stored]), /2001|192\.0|pollux/i)
+  await e.counter.alarm()
+  assert.equal(e.stored.size, 0)
+})
+
+test('character: a thousand an hour from everyone', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  cache()
+  const e = demo()
+  for (let i = 0; i < MOST.all; i++) assert.equal(await (await e.counter.fetch(new Request('https://counter/', { method: 'POST', body: `v${i}` }))).json(), null)
+  const over = await askFor(CASTOR, e)
+  assert.deepEqual([over.status, over.json, over.asked.length], [503, { error: 'try again later' }, 0])
+  t.mock.timers.tick(3_600_001)
+  assert.equal((await askFor(CASTOR, e)).status, 200)
+})
+
+test('character: Blizzard asking to wait is told as try again later, not asked again and not kept', async () => {
+  const { kept } = cache(), e = demo()
+  const card = await askFor(CASTOR, e, { '': 429 })
+  assert.deepEqual([card.status, card.json, card.asked.length], [503, { error: 'try again later' }, 1])
+  assert.equal((await askFor(CASTOR, e, { '/quests': 429 })).status, 503)
+  const failed = await askFor(CASTOR, e, { '': 0 })
+  assert.deepEqual([failed.status, failed.asked.length], [502, 2])
+  assert.doesNotMatch(card.log + failed.log, /castor|twinmap/i)
+  assert.equal(kept.size, 0)
+  assert.equal((await askFor(CASTOR, e)).status, 200)
+})
+
+test('character: one hidden by the rules is not found, even while the cache has it, and Blizzard is not asked', async () => {
+  cache()
+  const samples = bucket(), e = demo(samples)
+  assert.equal((await askFor(CASTOR, e)).status, 200)
+  await samples.put('rules', JSON.stringify({ hidden: [createHash('sha256').update('eu/castor-twinmap').digest('hex')] }))
+  forget(samples)
+  const { status, json, asked } = await askFor(CASTOR, e)
+  assert.deepEqual([status, json, asked.length], [404, { error: 'not found' }, 0])
+  assert.equal((await askFor(other(1), e)).status, 200)
+})
+
+test('character: switched off by the rules, by rules that cannot be read, or without the keys', async () => {
+  cache()
+  for (const rules of ['{"off":["character"]}', '{"off":"*"}', '{"hidden":"eu"}', 'not json']) {
+    const samples = bucket()
+    await samples.put('rules', rules)
+    const { status, json, asked } = await askFor(CASTOR, demo(samples))
+    assert.deepEqual([status, json, asked.length], [503, { error: 'off' }, 0], rules)
+  }
+  for (const without of ['BNET_CLIENT_ID', 'BNET_CLIENT_SECRET', 'COUNTER']) assert.deepEqual((await askFor(CASTOR, { ...demo(), [without]: undefined })).json, { error: 'off' })
+  const samples = bucket()
+  await samples.put('rules', '{"off":["minimap"],"app":"9.9.9"}') // of the samples, not of this
+  assert.equal((await askFor(CASTOR, demo(samples))).status, 200)
+  samples.failing.add('rules')
+  forget(samples)
+  assert.equal((await askFor(CASTOR, demo(samples))).status, 502)
+})
+
+test('character: only the pages of the demo may ask', async () => {
+  cache()
+  const before = await askFor(null, demo(), {}, { method: 'OPTIONS' })
+  assert.equal(before.status, 204)
+  assert.equal(before.headers.get('access-control-allow-origin'), DEMO)
+  assert.equal(before.headers.get('access-control-allow-methods'), 'POST')
+  assert.equal(before.headers.get('access-control-allow-headers'), 'content-type')
+  for (const origin of ['https://example.com', 'https://twinmap.app.example.com', 'http://twinmap.app', 'null']) for (const method of ['OPTIONS', 'POST']) {
+    const { status, headers, asked } = await askFor(CASTOR, demo(), {}, { origin, method })
+    assert.deepEqual([status, headers.get('access-control-allow-origin'), asked.length], [403, null, 0], `${method} ${origin}`)
+  }
+  assert.equal((await askFor(null, demo(), {}, { method: 'GET' })).status, 405)
+})
+
+test('character: the log never says who was asked for, and the bucket keeps nothing', async () => {
+  cache()
+  const samples = bucket(), logs: string[] = []
+  const pages = Object.keys(PAGES)
+  for (const status of [0, 401, 403, 404, 429, 500]) for (const page of ['', pages[1]!]) {
+    cache()
+    logs.push((await askFor(CASTOR, demo(samples), { [page]: status })).log)
+  }
+  cache()
+  logs.push((await askFor(CASTOR, { ...demo(samples), COUNTER: { idFromName: () => '', get: () => ({ fetch: async () => { throw new Error('for castor-twinmap') } }) } })).log)
+  assert.ok(logs.filter(Boolean).length > 5)
+  assert.doesNotMatch(logs.join('\n'), /castor|twinmap|1234567|bearer|hush/i)
+  assert.equal(samples.kept.size, 0)
+  assert.match(readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8'), /\[observability\.logs\]\s+enabled = true\s+invocation_logs = false\s+\[observability\.traces\]\s+enabled = false/)
 })

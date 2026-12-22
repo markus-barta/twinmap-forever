@@ -9,10 +9,13 @@ import { alertAfter, alertFrom, type Alert, type Listing } from '../shared/ah'
 /** What the game is told of a met alert. */
 export type AlertNews = { who: string; t: number; name: string; at: number; when: Alert['when']; price: number; h: string; mine?: true }
 
-export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send: (parts: Record<string, AlertNews | false>) => void, now = Date.now): { all: () => Alert[]; set: (asked: unknown, listing: Listing | null) => void; remove: (t: unknown) => void; check: (listing: Listing | null) => void } {
+/** disk: where they are kept. The live demo of the site gives its browser's own (renderer/src/demo-auction.ts). */
+const DISK = { read: (file: string): string => readFileSync(file, 'utf8'), write: writeAtomic as (file: string, text: string) => void }
+
+export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send: (parts: Record<string, AlertNews | false>) => void, now = Date.now, disk = DISK): { all: () => Alert[]; set: (asked: unknown, listing: Listing | null) => void; remove: (t: unknown) => void; check: (listing: Listing | null) => void } {
   let alerts: Alert[] = []
   try {
-    const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    const read: unknown = JSON.parse(disk.read(file))
     if (Array.isArray(read)) alerts = read.map(alertFrom).filter((a): a is Alert => a !== null)
   } catch {
     // none kept yet
@@ -20,7 +23,7 @@ export function startAlerts(file: string, tell: (alerts: Alert[]) => void, send:
   const keep = (next: Alert[]): void => {
     alerts = next
     try {
-      writeAtomic(file, JSON.stringify(alerts))
+      disk.write(file, JSON.stringify(alerts))
     } catch {
       // kept for this run only
     }

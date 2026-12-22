@@ -290,14 +290,15 @@
     }
   }
   let seenHouse = $state(stored('ahSeen'))
-  let chosenHouse = $state(stored('ahChosen'))
+  let chosenHouse = $state(demo ? null : stored('ahChosen'))
   const liveHouse = $derived(live ? houseOf(char) : null)
   $effect(() => {
     if (!liveHouse || JSON.stringify(liveHouse) === JSON.stringify(seenHouse)) return
     seenHouse = liveHouse
-    localStorage.setItem('ahSeen', JSON.stringify(liveHouse))
+    if (!demo) localStorage.setItem('ahSeen', JSON.stringify(liveHouse)) // the demo keeps nothing of a visitor's character
   })
-  const house = $derived(chosenHouse ?? seenHouse)
+  // In the live demo only that of the character on show: back to Castor, none.
+  const house = $derived(demo ? liveHouse : (chosenHouse ?? seenHouse))
   // The houses beside it (M26-F3): Blackwater, and the other side's when the player asks for it, kept for this window.
   let otherSide = $state(localStorage.getItem('ahOtherSide') === 'yes')
   const beside = $derived(house ? besideOf(house, otherSide) : [])
@@ -342,7 +343,7 @@
     const name = live ? char?.name : undefined, home = homeOf(char)
     if (!name || !home || JSON.stringify(homes[name]) === JSON.stringify(home)) return
     homes = { ...homes, [name]: home }
-    localStorage.setItem('ahHomes', JSON.stringify(homes))
+    if (!demo) localStorage.setItem('ahHomes', JSON.stringify(homes))
   })
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)

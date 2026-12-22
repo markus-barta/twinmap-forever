@@ -537,13 +537,57 @@ export default {
   demo: {
     // When the page would send something to the game: a pin, a route, a step of a guide.
     toGame: 'In the app this goes to your game. In the demo there is no game to reach.',
-    // When the Auction House would ask for prices.
-    noPrices: "The demo has no auction house prices. In the app they come every hour, for your character's realm.",
     // When Feedback would send. "Feedback" is the name of the button at the top (top.feedback).
     feedback: 'In the demo nothing is sent. Use Feedback in the app, or write to dev@twinmap.app.',
     // Anything else that needs the app on a computer or the game (the game folder, the map on the home network).
     needsApp: 'Not in the demo: this needs the app and your game.',
     getTwinmap: 'Get Twinmap',
+  },
+
+  // The visitor's own character in the live demo (renderer/src/Visitor.svelte and the panels of the Character workspace).
+  // Approved word for word in M32-F2 (design/demo/m32-texts.md).
+  visitor: {
+    // The box under the name at the start of the top row, open by itself the first time. About 370 px wide, on a phone the whole screen.
+    title: 'See your own character',
+    intro: 'Write its name, and the demo shows its gear, its quests and the prices of its auction house.',
+    // The three fields, one beside the other: the region's holds EU and US, never translated.
+    name: 'Name',
+    surname: 'Surname',
+    region: 'Region',
+    keep: 'Remember this name in this browser',
+    show: 'Show my character',
+    // A link at the left of the button. Castor is the character of the recording: a name, not translated.
+    castor: 'Continue as Castor',
+    // Small, under the button. privacy: the link right after it.
+    goes: "The name goes to Twinmap's server, which asks Blizzard for the character and forgets it after 15 minutes.",
+    privacy: 'Privacy',
+    // The line Blizzard's terms ask for, in the box and at the foot of the Character panel: as auction.foot.attribution.
+    source: 'Character data: Blizzard Entertainment, through the Battle.net API. Twinmap is not affiliated with or endorsed by Blizzard.',
+    // In place of the fields' errors, while the answer is waited for.
+    asking: 'Asking Blizzard for {name}',
+    // Why there is no character, under the fields. {region} is EU or US.
+    invalid: 'Write both the name and the surname, as the game shows them.',
+    none: 'There is no character to show with this name in {region}. Check the spelling and the region. It may also be that its player does not share it: Twinmap cannot tell.',
+    many: 'Too many characters have been asked for. Try again in a while.',
+    off: 'The demo cannot show characters right now. Try again later.',
+    // A note at the foot of the page, once, as the character comes. {name} is name and surname, {first} the name alone.
+    arrived: 'This is {name}. The arrow on the map follows a recorded session: Blizzard does not say where {first} is.',
+    // The box once a character of the visitor is on show: the button, the link, and what the link also does to a name kept.
+    another: 'Another character',
+    back: 'Back to Castor',
+    forgets: 'Going back to Castor also forgets the name.',
+    // Under the picture of the character; noPicture in its place.
+    logout: 'From Blizzard, as of the last logout',
+    noPicture: 'Blizzard has no picture of {name}',
+    // Panels empty because Blizzard does not share it: the title, then the reason.
+    onlyApp: 'Only in the app',
+    bags: "Blizzard does not share what is in a character's bags. In the app this comes from your game.",
+    bank: "Blizzard does not share what is in a character's bank. In the app this comes from your game.",
+    spellbook: "Blizzard does not share a character's spellbook. In the app this comes from your game.",
+    // Above the list of Inventory.
+    wears: 'Only what {first} wears: Blizzard does not share bags, bank and money. In the app they come from your game.',
+    // In place of a part of the character that did not come: gear, statistics, talents, professions, quests.
+    missing: 'Blizzard did not give this part of the character. Try again later.',
   },
 
   // Messages of the app on the computer (main process), shown in its window or on the phone.
