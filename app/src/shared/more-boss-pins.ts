@@ -36,7 +36,17 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [2981, 'Hippogryph Rider', 13196.3, 22101.3], // 5 kills
   [2981, 'Priestess of the Eclipse', 12052.3, 22369.3], // 4 kills
   [2981, 'Restoring the Polar God', 11919.3, 22702.3], // 3 kills
+  [2981, 'Wild Hunt Tracker', 11725.3, 22652.3], // 3 kills, up to 55 yards apart from it on the same snow field
   [2981, 'Ancient of Decay', 12559.8, 22123.3], // 6 kills
   [2981, 'The Haunted', 13350.0, 22433.0], // 5 kills, in the middle of its round hall
   [329, 'Crimson Hammersmith', 20063.0, 13484.0], // 5 kills
+  // The bosses of the two raids with too few kills yet, to be moved to the median once there are three. One or two kills:
+  [3052, 'Torment of the Sayaad', 17189.0, 16484.5], // 2 kills, 23 yards apart
+  [3052, "Del'lynar Songwood", 17162.0, 16068.0], // 2 kills, 14 yards apart
+  [2981, 'The Wild King', 2788.3, 21860.3], // 1 kill, 33 yards from where Forever Dungeon Routes has him: a peak far from the rest
+  // None with a place: where Forever Dungeon Routes 1.7.3 by Checkov23 (GPL-3.0) has them, from a raid log.
+  [2981, 'Gharalis the Abyssal', 12657.0, 21972.7], // on the round platform of the flooded cave
+  [2981, 'Council of Thorns', 12042.5, 22115.9], // in the hall under the platform of Bandalar
+  [2981, 'Nythus the Dreambound', 12001.3, 22113.7], // in the back of the same hall
+  [3052, 'The Fallen Warden', 17402.0, 16289.0], // somewhere behind the gate of Vor'danaar Prison: the addon does not know the exact place
 ]

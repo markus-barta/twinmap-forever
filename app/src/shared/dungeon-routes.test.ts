@@ -2,12 +2,13 @@ import { expect, test } from 'vitest'
 import { DUNGEON_PINS } from './dungeon-pins'
 import { DUNGEON_ROUTES } from './dungeon-routes'
 import { nameOfBoss } from './inside'
+import { MORE_BOSS_PINS } from './more-boss-pins'
 import { NEW_DUNGEON_PINS } from './new-dungeon-pins'
 
 const pins = [...DUNGEON_PINS, ...NEW_DUNGEON_PINS]
 
 test('every route is of a dungeon the map shows, and lies on it', () => {
-  expect(DUNGEON_ROUTES).toHaveLength(41)
+  expect(DUNGEON_ROUTES).toHaveLength(43)
   for (const r of DUNGEON_ROUTES) {
     // The raids have no pins of ours: their routes show with discs of their own, and nothing to hold them to here.
     const here = pins.filter((p) => p.map === r.map)
@@ -52,6 +53,25 @@ test('the Deadmines: from the door to VanCleef, on two floors, Miner Johnson a r
   expect(Math.hypot(start[0]! - door[0], start[1]! - door[1])).toBeLessThan(60)
   // The dungeons Forever added are told approximate, as the addon tells them.
   expect(DUNGEON_ROUTES.find((r) => r.key === 'hallofthanes')?.rough).toBe(true)
+})
+
+test('the raids of 9 December 2026: every stop has its skull, named as the skull is and near enough for the number to go on it', () => {
+  for (const [key, map, bosses] of [['hyjalsummit', 2981, 13], ['barrowdeeps', 3052, 8]] as const) {
+    const r = DUNGEON_ROUTES.find((r) => r.key === key)!, skulls = MORE_BOSS_PINS.filter((p) => p[0] === map)
+    expect(r.map).toBe(map)
+    expect(r.stops.map((s) => s[1]).sort()).toEqual(skulls.map((s) => s[1]).sort())
+    expect(r.stops).toHaveLength(bosses)
+    for (const [, name, u, v] of r.stops) {
+      const skull = skulls.find((s) => s[1] === name)!
+      expect(Math.hypot(skull[2] - u, skull[3] - v), name).toBeLessThan(80) // Map.svelte puts the number on a skull within 150
+    }
+  }
+  // Hyjal Summit: the open air is its last level, the ways through the caves are on the one before (wayShown in inside.ts).
+  const hyjal = DUNGEON_ROUTES.find((r) => r.key === 'hyjalsummit')!
+  expect(hyjal.lines.map((l) => l.level)).toEqual([1, 1, 1, 0, 1, 0])
+  // The three wings leave from Bandalar's platform.
+  const bandalar = hyjal.lines[0]!.at.slice(-2)
+  expect([1, 2, 4].map((i) => hyjal.lines[i]!.at.slice(0, 2))).toEqual([bandalar, bandalar, bandalar])
 })
 
 test('Blackmaw Hold: Withermaw has its skull and its stop at the east end of its cave, where the players kill it', () => {

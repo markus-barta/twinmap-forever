@@ -75,7 +75,7 @@ async function answer(call: string, args: unknown[]): Promise<unknown> {
     const ask = walkAskFrom(args[0]) as WalkAsk | null
     const find = ask && (await finder(ask.continent))
     if (!ask || !find) return undefined
-    const walk = find(worldOfUnits(ask.from), worldOfUnits(ask.to), ask.fromZ, ask.toZ)
+    const walk = find(worldOfUnits(ask.from), worldOfUnits(ask.to), ask.fromZ, ask.toZ, undefined, ask.side)
     return walk ? { points: walk.points.map(([x, y], i) => ({ ...unitsOfWorld(x, y), z: Math.round(walk.heights[i]!) })), yards: walk.yards } : null
   }
   if (call === 'walk-far') {
@@ -100,7 +100,7 @@ async function answer(call: string, args: unknown[]): Promise<unknown> {
     const walks = new Map<number, Walker | null>()
     for (const continent of new Set([ask.from[0], ask.to[0]])) walks.set(continent, await finder(continent))
     return plan(ask, flights, (a, b, reach) => {
-      const walk = walks.get(a[0])?.([a[1], a[2]], [b[1], b[2]], a[3], b[3], reach)
+      const walk = walks.get(a[0])?.([a[1], a[2]], [b[1], b[2]], a[3], b[3], reach, ask.side)
       return walk ? { yards: walk.yards, points: walk.points.map(([x, y], i): Where => [a[0], x, y, walk.heights[i]!]) } : null
     })
   }

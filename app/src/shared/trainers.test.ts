@@ -71,6 +71,10 @@ test('a profession trainer gives the ranks it teaches and its recipes by skill, 
   expect(seen.ranks.find((r) => r.name === 'Expert')!.cost).toBe(5000)
   expect(seen.rows.map((r) => [r.name, r.skill, r.cost])).toEqual([['Iron Strut', 190, 999]])
   expect(professionTrainer(5172, FACTS, NONE), 'a class trainer').toBeNull()
+  // In no list: the profession its recipes are of, and nothing for one of a class.
+  const hermit = professionTrainer(251684, FACTS, trainerReads({}, [{ n: 251684, s: [[4038, 5000, 20, 125], [3958, 999, 0, 190]] }]))!
+  expect([hermit.profession, hermit.ranks.map((r) => r.name), hermit.rows.map((r) => r.name)]).toEqual(['Engineering', ['Expert'], ['Iron Strut']])
+  expect(professionTrainer(251684, FACTS, trainerReads({}, [{ n: 251684, c: 'ROGUE', s: [[3958, 999, 0, 190]] }]))).toBeNull()
 })
 
 test("the trainers of the participation programme come after the player's own: a trainer never seen here, and costs read nowhere else", () => {
@@ -141,6 +145,7 @@ test('a profession trainer is searched by its profession and the ranks it teache
   expect(professionWords(11073)).toBe('Enchanting Apprentice Journeyman Expert Artisan') // Annora gives every rank
   expect(professionWords(8696)).toBe('Cooking') // Henry Stern: a recipe, no rank
   expect(professionWords(1)).toBe('')
+  expect(professionWords(249235)).toMatch(/^Engineering/) // Kaylaena Springwhisper: in no list, as players saw her
 })
 
 test('the kind of a trainer comes from its English title, then from what it is known to teach', () => {
@@ -152,6 +157,8 @@ test('the kind of a trainer comes from its English title, then from what it is k
   for (const [title, kind] of titles) expect(trainerKind(0, title), title).toBe(kind)
   expect(trainerKind(8696, ''), 'Henry Stern has no title').toBe('Cooking')
   expect(trainerKind(2818, 'Superior Butcher')).toBe('Cooking')
+  // In no list, and the title does not say: by the recipes players saw them teach.
+  expect([[249235, 'Cenarion Circle'], [251684, ''], [249968, ''], [259585, 'Emerald Circle']].map(([npc, title]) => trainerKind(npc as number, title as string))).toEqual(['Engineering', 'Engineering', 'Cooking', 'Alchemy'])
 })
 
 test('Only mine: the class, the professions learned and what is for everyone; all while nothing is read', () => {

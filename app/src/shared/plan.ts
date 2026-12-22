@@ -121,7 +121,7 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
   // The walks: measured once the best journey takes them, the straight line until then. Off the worlds the app draws (the
   // tram's tunnel) the grid has nothing: the straight line is the walk.
   const lands = places.map((p) => land(p.at))
-  // By both ends: the two cars of a lift share their stops.
+  // By both ends: two places may be the same spot.
   const measured = new Map<string, { yards: number; points: Where[] } | null>()
   const pair = (i: number, j: number): string => `${places[i]!.at.join()}>${places[j]!.at.join()}`
   const N = places.length

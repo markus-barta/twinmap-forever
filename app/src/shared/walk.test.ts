@@ -12,6 +12,9 @@ test('what is left of a way starts at the place on it nearest to the character',
 
 test('what the window asks is checked', () => {
   expect(walkAskFrom({ continent: 1, from: { x: 1, y: 2 }, to: { x: 3, y: 4, more: 5 } })).toEqual({ continent: 1, from: { x: 1, y: 2 }, to: { x: 3, y: 4 } })
+  const sided = { continent: 0, from: { x: 1, y: 2 }, to: { x: 3, y: 4 }, side: 'H' }
+  expect(walkAskFrom(sided)).toEqual(sided)
+  expect(walkAskFrom({ ...sided, side: 'both' })).not.toHaveProperty('side')
   expect(walkAskFrom({ continent: 2, from: { x: 1, y: 2 }, to: { x: 3, y: 4 } })).toBeNull()
   expect(walkAskFrom({ continent: 0, from: { x: NaN, y: 2 }, to: { x: 3, y: 4 } })).toBeNull()
   expect(walkAskFrom('a way')).toBeNull()

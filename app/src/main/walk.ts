@@ -12,14 +12,20 @@
 // the graph baked with the grid, gate to gate, then cell by cell within the clusters of each hop.
 // Nearer, one plain search over the cells, which gives up past LIMIT of them. Where the height of
 // an end is not known, the way starts and ends on whichever surface of its cell is cheapest.
+//
+// For a character of a side, a yard on the ground of a town of the other counts as TOWN yards, as in Shortest Path's
+// Journey/Hazards.lua: the way goes round where going round is worth it, and through where there is no other. The town a
+// way starts or ends in costs nothing more.
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { navFrom, type NavData, type NavField } from '../shared/nav-data'
+import { chunkAt, hostileGround } from '../shared/towns'
 import { BLOCK_YARDS, WORLDS } from '../shared/world'
 import { thin } from './trip'
 
 const OFFROAD = 1.5 // a yard off the road counts as this many on it
+const TOWN = 6 // a yard in a hostile town counts as this many out of it
 const CLIMB = Math.tan((50 * Math.PI) / 180) // the steepest rise a character walks up, a yard for each yard on
 const SNAP = 6 // cells around a point searched for one that can be walked
 const LIMIT = 400_000 // cells a search looks at before it gives up
@@ -195,9 +201,10 @@ function heapOf(): { heap: [number, number][]; push: (e: [number, number]) => vo
  * (null for those not reached within `reach` yards, or with nowhere to stand). The way between two
  * points takes the height of either end when it is known: where floors lie over one another it
  * starts and ends on the one nearest that height, and not on whichever is cheapest to reach. Searched cell by
- * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them.
+ * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them. side: the
+ * character's, for the way to go round the towns of the other.
  */
-export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, reach?: number) => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
+export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, reach?: number, side?: 'A' | 'H') => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
 
 /**
  * Where a character stands, point after point (yards of the world): its height, and how many
@@ -206,6 +213,12 @@ export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, rea
  * start when there is no point before to go on, and to see a fall into a mine the points do not show.
  */
 export type Tracker = (at: Yards, indoors?: boolean) => { z: number; over: number; under: number } | null
+
+/**
+ * What the hostile towns add to a way. at: how many yards one on this cell counts for. on: which of them lie in a cluster,
+ * as a key for what is kept of it; empty for none.
+ */
+interface Dear { at: (gx: number, gy: number) => number; on: (k: number) => string }
 
 /** Clusters are unpacked as searches cross them, and kept. */
 export function walker(nav: NavData): Walker {
@@ -686,8 +699,8 @@ export function walker(nav: NavData): Walker {
   }
   // The search itself, between places to stand: from the starts until every end (by its number) is
   // reached, steered towards the one end when `aimed`. within: the clusters it may enter, all when
-  // missing. cost: the yards walked to each place it reached, as the search prices them.
-  function spread(starts: number[], ends: Map<number, number[]>, count: number, reach: number, aimed: boolean, within?: Set<number>): { came: Map<number, number>; goals: number[]; cost: Map<number, number> } {
+  // missing. dear: the hostile towns. cost: the yards walked to each place it reached, as the search prices them.
+  function spread(starts: number[], ends: Map<number, number[]>, count: number, reach: number, aimed: boolean, within?: Set<number>, dear?: Dear): { came: Map<number, number>; goals: number[]; cost: Map<number, number> } {
     const cost = new Map<number, number>(), came = new Map<number, number>(), done = new Set<number>(), goals: number[] = Array(count).fill(-1)
     let left = new Set([...ends.values()].flat()).size
     if (!starts.length || !left) return { came, goals, cost }
@@ -710,7 +723,7 @@ export function walker(nav: NavData): Walker {
       const relax = (next: number, tx: number, ty: number, into: Cluster, target: number, drop: number): void => {
         if (done.has(next) || (within && !within.has(Math.floor(next / KEY)))) return
         // Yards walked: half as much again off the road, the map's own price in water, a drop at its own.
-        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (OFFROAD - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1)
+        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (OFFROAD - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1) * (dear ? dear.at(tx, ty) : 1)
         if (walked + step >= (cost.get(next) ?? Infinity)) return
         cost.set(next, walked + step)
         came.set(next, here)
@@ -859,13 +872,32 @@ export function walker(nav: NavData): Walker {
   // ponytail: the walks from the goal to its gates are searched from the goal outwards, as if every
   // step went both ways; a drop that lands by the goal is not told from a climb. Search them inwards
   // if ways are seen to end by climbing a ledge.
-  function overGraph(starts: number[], ends: number[]): number[] | null {
+  // The steps of a gate, those within a cluster with a hostile town dearer by the part of the straight line between the two
+  // that is in it, as Shortest Path does: the graph is baked without towns. The cells of each hop are then searched as they are.
+  // ponytail: the straight line is a guess, and 4 ways in 298 past a town come out longer for nothing; searching the cells between gates finds the best one, but takes seconds.
+  const dearer = new Map<string, number[]>()
+  function edgesOf(id: number, dear?: Dear): number[] {
+    const gate = gateOf(id), k = Math.floor(id / GATE), towns = dear?.on(k)
+    if (!gate || !towns) return gate?.edges ?? []
+    const key = `${id} ${towns}`
+    if (!dearer.has(key)) {
+      dearer.set(key, gate.edges.map((v, e, all) => {
+        if (e % 2 === 0 || Math.floor(all[e - 1]! / GATE) !== k) return v
+        const to = gateOf(all[e - 1]!)!, dx = to.gx - gate.gx, dy = to.gy - gate.gy, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2)
+        let sum = 0
+        for (let i = 0; i < n; i++) sum += dear!.at(gate.gx + Math.round((dx * (i + 0.5)) / n), gate.gy + Math.round((dy * (i + 0.5)) / n))
+        return n ? (v * sum) / n : v
+      }))
+    }
+    return dearer.get(key)!
+  }
+  function overGraph(starts: number[], ends: number[], dear?: Dear): number[] | null {
     const sk = Math.floor(starts[0]! / KEY), gk = Math.floor(ends[0]! / KEY), first = gates(sk), last = gates(gk)
     if (!first || !last) return null
     const toGates = (from: number[], k: number, list: Gate[]): ReturnType<typeof spread> => {
       const marks = new Map<number, number[]>()
       list.forEach((g, i) => g.place >= 0 && (marks.get(g.place) ?? marks.set(g.place, []).get(g.place)!).push(i))
-      return spread(from, marks, list.length, Infinity, false, new Set([k]))
+      return spread(from, marks, list.length, Infinity, false, new Set([k]), dear)
     }
     const out = toGates(starts, sk, first), into = toGates(ends, gk, last)
     const finish = new Map<number, number>()
@@ -890,7 +922,7 @@ export function walker(nav: NavData): Walker {
       if (id === GOAL) break
       if (closed.has(id)) continue
       closed.add(id)
-      const walked = best.get(id)!, edges = gateOf(id)?.edges ?? []
+      const walked = best.get(id)!, edges = edgesOf(id, dear)
       if (finish.has(id)) relax(GOAL, walked + finish.get(id)!, id)
       for (let e = 0; e < edges.length; e += 2) if (!closed.has(edges[e]!)) relax(edges[e]!, walked + edges[e + 1]!, id)
     }
@@ -902,7 +934,7 @@ export function walker(nav: NavData): Walker {
     // The cells: to the first gate as the first search found them, hop by hop between gates, and from the last gate the goal's search walked back.
     const places = trail(out.came, hops[0]!)
     for (let i = 1; i < hops.length; i++) {
-      const a = hops[i - 1]!, b = hops[i]!, hop = spread([a], new Map([[b, [0]]]), 1, Infinity, true, new Set([Math.floor(a / KEY), Math.floor(b / KEY)]))
+      const a = hops[i - 1]!, b = hops[i]!, hop = spread([a], new Map([[b, [0]]]), 1, Infinity, true, new Set([Math.floor(a / KEY), Math.floor(b / KEY)]), dear)
       if (hop.goals[0]! < 0) return null
       places.push(...trail(hop.came, b).slice(1))
     }
@@ -1023,14 +1055,38 @@ export function walker(nav: NavData): Walker {
     }
     return out
   }
-  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number, reach = Infinity): Walk | null => {
+  // By side: the towns hostile to it, by chunk, and which of them lie in each cluster.
+  const hostile = new Map<'A' | 'H', { ground: Map<number, number>; by: Map<number, Set<number>> }>()
+  function dearTo(side: 'A' | 'H', ends: Yards[]): Dear {
+    let towns = hostile.get(side)
+    if (!towns) {
+      hostile.set(side, (towns = { ground: hostileGround(nav.map, side), by: new Map() }))
+      for (const [chunk, town] of towns.ground) {
+        // Sixteen chunks to a cluster each way.
+        const k = (Math.floor((Math.floor(chunk / 2048) - 1024) / 16) - nav.cx0) * nav.ny + Math.floor(((chunk % 2048) - 1024) / 16) - nav.cy0
+        ;(towns.by.get(k) ?? towns.by.set(k, new Set()).get(k)!).add(town)
+      }
+    }
+    const { ground, by } = towns, free = new Set(ends.map((p) => ground.get(chunkAt(...p))))
+    return {
+      at: (gx, gy) => {
+        const town = by.has(clusterAt(gx, gy)) ? ground.get(chunkAt(...middle(gx, gy))) : undefined
+        return town === undefined || free.has(town) ? 1 : TOWN
+      },
+      on: (k) => [...(by.get(k) ?? [])].filter((town) => !free.has(town)).join(),
+    }
+  }
+  // Priced past the reach by a town it cannot go round, a way is looked for again as if there were none.
+  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number, reach = Infinity, side?: 'A' | 'H'): Walk | null =>
+    (side && way(from, to, fromZ, toZ, reach, dearTo(side, [from, to]))) || way(from, to, fromZ, toZ, reach)
+  function way(from: Yards, to: Yards, fromZ: number | undefined, toZ: number | undefined, reach: number, dear?: Dear): Walk | null {
     const starts = at(from, fromZ), ends = at(to, toZ)
     if (!starts.length || !ends.length) return null
     // Two clusters or more apart, the graph; nearer, or where the graph has no way, the plain search.
     const [ax, ay] = placeOf(starts[0]!), [bx, by] = placeOf(ends[0]!)
-    let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends) : null
+    let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends, dear) : null
     if (!places) {
-      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reach, true)
+      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reach, true, undefined, dear)
       if (goals[0]! < 0) return null
       places = trail(came, goals[0]!)
     }

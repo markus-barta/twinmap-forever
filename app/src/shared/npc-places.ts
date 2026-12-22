@@ -29,23 +29,25 @@ export const NPC_PLACES: Record<number, [area: number, x: number, y: number]> = 
   41861: [616, 68.66, 44.12], // Fayran Elthas, Mount Hyjal: 115 talks, 115 within 15 yards, 2026-11-23 to 2026-12-13; 62 yards from QuestieDB's
   249234: [616, 43.74, 36.22], // Johun "Punchy" Dillas, Mount Hyjal: 6 talks, 6 within 15 yards, 2026-11-29 to 2026-12-14; 37 yards from QuestieDB's
   253096: [405, 35.49, 92.14], // Halea, Desolace: 6 talks, 6 within 15 yards, 2026-11-27 to 2026-12-02; 1601 yards from QuestieDB's
-  254775: [8, 26.17, 32.25], // Karana, Swamp of Sorrows: 18 talks, 14 within 15 yards, 2026-11-24 to 2026-12-21; 34 yards from QuestieDB's
+  254775: [8, 26.23, 32.26], // Karana, Swamp of Sorrows: 19 talks, 14 within 15 yards, 2026-11-24 to 2026-12-22; 35 yards from QuestieDB's
   256660: [616, 20.6, 78.79], // Thobon Sapclaw, Mount Hyjal: 31 talks, 31 within 15 yards, 2026-11-25 to 2026-12-10; 72 yards from QuestieDB's
   257597: [1, 87.59, 43.72], // Bruegs Kindleborn, Dun Morogh: 7 talks, 7 within 15 yards, 2026-11-26 to 2026-12-06; 40 yards from QuestieDB's
+  258908: [616, 68.98, 50.67], // Noruu, Mount Hyjal: 3 talks, 3 within 15 yards, 2026-12-16 to 2026-12-22; 62 yards from QuestieDB's
   259254: [16591, 53.72, 66.42], // Lost Horse, Riverglades: 21 talks, 21 within 15 yards, 2026-11-23 to 2026-12-06; 220 yards from QuestieDB's
   263757: [616, 49.33, 77.16], // Felflick, Mount Hyjal: 58 talks, 58 within 15 yards, 2026-11-23 to 2026-12-08; 88 yards from QuestieDB's
-  264265: [36, 10, 63.71], // Magus Olvek, Alterac Mountains: 11 talks, 11 within 15 yards, 2026-11-26 to 2026-12-21; 31 yards from QuestieDB's
   265586: [616, 55.78, 84.23], // Thylaen, Mount Hyjal: 23 talks, 23 within 15 yards, 2026-11-23 to 2026-12-21; 34 yards from QuestieDB's
 }
 
 // Other places where some NPCs stand, where the players talked to them, added to the ones QuestieDB has (if any).
 export const NPC_ALSO: Record<number, [area: number, x: number, y: number][]> = {
-  2494: [[33, 27.47, 76.81]], // Privateer Bloads: Stranglethorn Vale, 16 talks, 49 yards from QuestieDB's
-  2616: [[15, 67.71, 51.65]], // Privateer Groy: Dustwallow Marsh, 9 talks, 81 yards from QuestieDB's
+  1481: [[11, 8.87, 59.73]], // Bart Tidewater: Wetlands, 9 talks, 45 yards from QuestieDB's
+  2494: [[33, 27.47, 76.81]], // Privateer Bloads: Stranglethorn Vale, 17 talks, 49 yards from QuestieDB's
+  2616: [[15, 67.7, 51.65]], // Privateer Groy: Dustwallow Marsh, 10 talks, 81 yards from QuestieDB's
   3330: [[1637, 46.53, 51.75]], // Muragus: Orgrimmar, 8 talks, 46 yards from QuestieDB's
   4967: [[15, 59.7, 41.22]], // Archmage Tervosh: Dustwallow Marsh, 20 talks, 452 yards from QuestieDB's
   4968: [[15, 45.21, 24.28]], // Lady Jaina Proudmoore: Dustwallow Marsh, 14 talks, 1405 yards from QuestieDB's
   12144: [[17, 41.95, 60.88], [148, 43.44, 45.91]], // Lunaclaw Spirit: The Barrens, 11 talks; Darkshore, 10 talks
   15351: [[17, 63.63, 58.63]], // Alliance Brigadier General: The Barrens, 6 talks, 4272 yards from QuestieDB's
   15732: [[16591, 77.77, 56.09]], // Wonderform Operator: Riverglades, 3 talks, 5827 yards from QuestieDB's
+  264265: [[36, 10, 63.71]], // Magus Olvek: Alterac Mountains, 11 talks, 31 yards from QuestieDB's
 }

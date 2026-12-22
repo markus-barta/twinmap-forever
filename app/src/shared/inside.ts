@@ -259,6 +259,9 @@ const CAVES_UNDER: ReadonlyMap<number, ReadonlySet<string>> = new Map([[2981, ne
 /** Whether a dungeon's map with its levels shown up to upTo, of so many, shows the open air over its caves (CAVES_UNDER). */
 export const openAir = (map: number, upTo: number, levels: number): boolean => CAVES_UNDER.has(map) && upTo === levels
 
+/** Whether the 2D map draws the way through a level, with its levels shown up to upTo, of so many: with the rooms of that level, so over the caves of the open air (CAVES_UNDER) not theirs. */
+export const wayShown = (map: number, level: number, upTo: number, levels: number): boolean => level <= upTo && (level === upTo || !openAir(map, upTo, levels))
+
 /** The rooms the 2D map draws of a dungeon with its levels shown up to upTo, of so many: none of a buried city, none of the caves under the open air. */
 export function roomsShown(map: number, pieces: Piece[], upTo: number, levels: number): Piece[] {
   const under = openAir(map, upTo, levels) ? CAVES_UNDER.get(map) : undefined

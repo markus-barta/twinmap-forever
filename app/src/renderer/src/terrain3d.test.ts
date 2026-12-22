@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { expect, test } from 'vitest'
 // As in the app's window (web.ts reads window.twinmap as it loads).
 ;(globalThis as { window?: unknown }).window = { twinmap: {} }
-const { Terrain, landOf } = await import('./terrain3d')
+const { Controls, Terrain, landOf } = await import('./terrain3d')
 type Terrain = InstanceType<typeof Terrain>
 
 // A Terrain without its canvas: only what turn() moves.
@@ -42,4 +42,25 @@ test('the land of a world over a void: what has a zone, and the lakes it closes 
     0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0,
   ])
+})
+
+// What MapControls asks of its canvas, and two fingers put on it: the distance of the view after each move of theirs.
+function pinch(from: [number, number], moves: [number, number][]): number[] {
+  const canvas = Object.assign(new EventTarget(), { style: {}, clientWidth: 800, clientHeight: 600, setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) })
+  Object.assign(canvas, { ownerDocument: canvas, getRootNode: () => canvas })
+  const camera = new THREE.PerspectiveCamera()
+  camera.position.set(0, 100, 100)
+  const controls = new Controls(camera, canvas as unknown as HTMLElement)
+  const tell = (type: string, pointerId: number, x: number): void => void canvas.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: 'touch', pageX: x, pageY: 300, clientX: x, clientY: 300 }))
+  from.forEach((x, id) => tell('pointerdown', id, x))
+  return moves.map((to) => {
+    to.forEach((x, id) => tell('pointermove', id, x))
+    return Math.round(camera.position.distanceTo(controls.target))
+  })
+}
+
+test('two fingers that meet on one point leave the view where it was, and zoom it again as they part', () => {
+  expect(pinch([400, 500], [[400, 450]])).toEqual([283]) // half as far apart, twice as far away
+  expect(pinch([400, 500], [[400, 450], [400, 400], [400, 400]])).toEqual([283, 283, 283])
+  expect(pinch([400, 400], [[400, 400], [400, 450], [400, 500]])).toEqual([141, 141, 71])
 })

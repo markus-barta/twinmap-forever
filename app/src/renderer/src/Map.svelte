@@ -34,7 +34,7 @@
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, wayShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
@@ -2386,7 +2386,7 @@
     askedAt = Date.now()
     // The floor at either end: the one the character is followed on now (the leg's own start is where it was planned from), and the one Shortest Path walks to.
     const fromZ = floorAt ?? first?.points[0]!.z, toZ = 'z' in end ? end.z : (end.at as { z?: number }).z
-    void window.twinmap.walk({ continent: end.continent, from: { ...from }, to: { ...to }, fromZ, toZ }).then((path) => {
+    void window.twinmap.walk({ continent: end.continent, from: { ...from }, to: { ...to }, fromZ, toZ, side: side as 'A' | 'H' }).then((path) => {
       asking = false
       // No way found (too far, or nothing to walk on there): a straight line.
       walked = { key, continent: end.continent, points: path?.points ?? [from, to] }
@@ -2401,7 +2401,7 @@
       const a = leg.points[0]!, b = leg.points.at(-1)!, key = walkKey(leg)
       if (leg.mode !== 'walk' || a.continent !== b.continent || leg.points.length > 2 || laterAsked.has(key)) continue
       laterAsked.add(key)
-      void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, fromZ: a.z, toZ: b.z }).then((path) => {
+      void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, fromZ: a.z, toZ: b.z, side: side as 'A' | 'H' }).then((path) => {
         if (path) laterWalks = { ...laterWalks, [key]: path.points }
       })
     }
@@ -2607,18 +2607,21 @@
   // The usual way through the dungeon or raid on show (shared/dungeon-routes.ts), as the Route is drawn: a white line,
   // dashed on the side ways, and the bosses numbered in the order of the route, the number on the skull's shoulder.
   // A stop with no skull of ours near (a rare, not there every run) has a disc of the Route instead, a boss killed a
-  // dull number. With its rooms: of a level not shown, nothing. The button beside the dungeon's name turns it on and
+  // dull number. With its rooms: of a level not shown, nothing; over caves (wayShown) not their line either, but their
+  // numbers, as their skulls. The button beside the dungeon's name turns it on and
   // off, and the choice stays.
   const NEAR_SKULL = 150 // yards: a skull of the same name farther than this is another boss of that name
   let dungeonRoute = $state(localStorage.getItem('dungeonRoute') === '1')
   const routesHere = $derived(inside ? DUNGEON_ROUTES.filter((r) => r.map === inside!.id) : [])
+  // The bosses in the corner, where the map has no pins of its own: in the game's order, and with the route on in the route's, so that both number them alike.
+  const bossList = $derived(dungeonRoute && routesHere.length === 1 ? routesHere[0]!.stops.filter(([kind]) => kind !== 'rare').map(([, name]) => name) : (inside?.bosses ?? []))
   const dungeonRouteLayer = L.layerGroup()
   $effect(() => {
     dungeonRouteLayer.clearLayers()
     if (!map || !dungeonRoute) return void dungeonRouteLayer.remove()
     for (const r of routesHere) {
       for (const side of [true, false]) {
-        const lines = r.lines.filter((l) => !!l.side === side && l.level <= upTo).map((l) => Array.from({ length: l.at.length / 2 }, (_, i) => atYards({ u: l.at[2 * i]!, v: l.at[2 * i + 1]! })))
+        const lines = r.lines.filter((l) => !!l.side === side && wayShown(r.map, l.level, upTo, levels)).map((l) => Array.from({ length: l.at.length / 2 }, (_, i) => atYards({ u: l.at[2 * i]!, v: l.at[2 * i + 1]! })))
         for (const [color, weight] of [[COLOURS.edge, side ? 4.5 : 5.5], [COLOURS.route, side ? 2 : 3]] as const) L.polyline(lines, { color, weight, interactive: false, lineJoin: 'round', ...(side && { dashArray: '6 7' }) }).addTo(dungeonRouteLayer)
       }
       let n = 0
@@ -2895,8 +2898,8 @@
   {/if}
   {#if inside && inside.bosses.length && !pinned}
     <ol class="menu bosses" in:fly={drop()} out:fade={gone}>
-      {#each inside.bosses as boss (boss)}
-        <li class:dead={dead.has(nameOfBoss(boss))}>{boss}</li>
+      {#each bossList as boss (boss)}
+        <li class:dead={dead.has(nameOfBoss(boss))}>{gameName(boss)}</li>
       {/each}
     </ol>
   {/if}

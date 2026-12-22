@@ -2,6 +2,30 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.12.0 - 2026-12-23
+
+### New
+
+- **Routes of the two new raids.** In Hyjal Summit and The Barrow Deeps the Route button now draws the way through, with the bosses numbered on their skulls. They come from Forever Dungeon Routes. How to reach The Wild King, and the three bosses of the prison in The Barrow Deeps, is not known yet, so no line goes there. In every raid, the list of bosses in the corner follows the order of the route while it is on.
+- **Choose which trainers to show.** In Filters, Trainers now opens a list: the nine classes, the twelve professions, weapon masters and riding, each with its own tick box. Only mine keeps the trainers of your character's class and professions, and those who teach everyone.
+
+### Changed
+
+- **Eight more boss skulls.** All thirteen bosses of Hyjal Summit, and eight of the nine of The Barrow Deeps, now have their skull on the map. Four of them are in approximate places for now: Gharalis the Abyssal, Council of Thorns, Nythus the Dreambound and The Fallen Warden. In Stratholme, Magistrate Barthilas is now at the gate where most players kill him.
+- **Ways on foot avoid enemy towns.** The way drawn on the map, and the journey Twinmap plans, now go round the towns of the other side, such as Goldshire or Razor Hill, wherever there is another way.
+- **Your arrow in The Deadmines and Stratholme.** Twinmap finds your place more often on the dark water around the ship in The Deadmines, and in a house of Stratholme where it was always lost.
+- **More trainers.** The trainer panel was empty for 32 profession trainers: it now shows what they teach and what it costs.
+- **More catches on the Fishing layer.** 1,222 more catches from the players who share data: 16 new places, more catches at 100 places, and at 26 of them the fish shown first is now the one players catch most there.
+- **NPCs where players find them.** Magus Olvek and Bart Tidewater are shown in both of their places, and Noruu, on Mount Hyjal, where players find them.
+
+### Fixed
+
+- **Journeys by lift.** Without Shortest Path Forever, Twinmap could not go up by the Great Lift, or by the lifts of Thunder Bluff and Freewind Post: from Bloodhoof Village to Thunder Bluff it sent you round by two ships, 28 minutes. It now takes the lift, 4 minutes.
+- **No quests without QuestieDB.** When the QuestieDB addon is missing, the Quests section now says so, with a button to its page. Once you install it, your quests appear within seconds, with no restart.
+- **Icons with the game in another language.** With the game not in English, many vendors and trainers had the plain icon. They now have the icon of what they sell or teach.
+- **Two fingers in 3D.** Two fingers on the same point of a touch screen could throw the 3D view far away. It now stays where it is.
+- **Bags over the minimap.** With Help improve Twinmap on, pictures of the minimap could be sent with your open bags over it. They no longer are.
+
 ## 1.11.0 - 2026-12-22
 
 ### New

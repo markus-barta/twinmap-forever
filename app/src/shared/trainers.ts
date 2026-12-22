@@ -13,6 +13,7 @@ import { CLASS_QUESTS } from './class-quests'
 import { t } from './i18n'
 import { PROFESSION_TRAINERS } from './profession-trainers'
 import type { Sheets } from './sheet'
+import { TRAINERS_SEEN } from './trainers-seen'
 import { readTable, type Table } from './wdc5'
 
 export const TRAINERS_FILE = 'trainers.json'
@@ -267,24 +268,29 @@ export function trainsFor(kind: string, cls: string | undefined, skills: unknown
   return !line || !Array.isArray(skills) || skills.some((s) => Array.isArray(s) && s[0] === line && Number(s[1]) > 0)
 }
 
+/** What an NPC teaches of the professions: each with the ranks it gives (as bits) and its recipes. From the lists; of one they do not have, from what was read at it. */
+function teaches(npc: number, read?: TrainerRead): [string, number, number[]][] {
+  const all = Object.entries(PROFESSION_TRAINERS), some = ([, gives, recipes]: [string, number, number[]]): boolean => gives > 0 || recipes.length > 0
+  const listed = all.map(([name, p]): [string, number, number[]] => [name, p.trainers[npc] ?? 0, p.teach.filter(([who]) => who.includes(npc)).flatMap(([, spells]) => spells)]).filter(some)
+  if (listed.length || !read || read.c) return listed
+  const spells = new Set(read.s.map((l) => l[0]))
+  return all.map(([name, p]): [string, number, number[]] => [name, p.ranks.reduce((bits, r, i) => (spells.has(r[1]) ? bits | (1 << i) : bits), 0), p.teach.flatMap(([, s]) => s).filter((s) => spells.has(s))]).filter(some)
+}
+
+const SEEN = new Map(TRAINERS_SEEN.map((t) => [t.n, t]))
+
 /** The words a profession trainer is searched by, in English as the game's own: its profession, and each rank it teaches ("enchanting artisan"). */
 export function professionWords(npc: number): string {
-  return Object.entries(PROFESSION_TRAINERS)
-    .flatMap(([profession, p]) => {
-      const gives = p.trainers[npc] ?? 0
-      if (!gives && !p.teach.some(([who]) => who.includes(npc))) return []
-      return [profession, ...p.ranks.filter((_, i) => gives & (1 << i)).map(([rank]) => rank)]
-    })
+  return teaches(npc, SEEN.get(npc))
+    .flatMap(([profession, gives]) => [profession, ...PROFESSION_TRAINERS[profession]!.ranks.filter((_, i) => gives & (1 << i)).map(([rank]) => rank)])
     .join(' ')
 }
 
 /** What a profession trainer teaches: its profession, the ranks it gives and its recipes by skill needed; null for an NPC that is none. */
 export function professionTrainer(npc: number, facts: TrainerFacts, reads: Reads): { profession: string; skill: number; ranks: ProfessionRank[]; rows: TrainerRow[] } | null {
-  for (const [profession, p] of Object.entries(PROFESSION_TRAINERS)) {
-    const gives = p.trainers[npc] ?? 0
-    const recipes = p.teach.filter(([who]) => who.includes(npc)).flatMap(([, spells]) => spells)
-    if (!gives && !recipes.length) continue
-    const seen = reads.trainers.get(npc)
+  const seen = reads.trainers.get(npc)
+  for (const [profession, gives, recipes] of teaches(npc, seen)) {
+    const p = PROFESSION_TRAINERS[profession]!
     const ranks = p.ranks
       .filter((_, i) => gives & (1 << i))
       .map(([name, spell, most, cost, skill, level]) => ({ name, spell, most, cost: reads.lines.get(spell)?.[1] ?? cost, skill, level }))

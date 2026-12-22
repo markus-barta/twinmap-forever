@@ -11,6 +11,8 @@ export interface WalkAsk {
   /** The height of either end in yards, when it is known: which floor the way starts and ends on. */
   fromZ?: number
   toZ?: number
+  /** The side of the character that walks it, to go round the towns of the other; none for a ghost, which no one attacks. */
+  side?: 'A' | 'H'
 }
 
 /** A point of a way, with how high the way is there in yards, where that is known. */
@@ -27,9 +29,9 @@ const point = (v: unknown): v is Point => typeof v === 'object' && v !== null &&
 /** What the window asked, checked. */
 export function walkAskFrom(asked: unknown): WalkAsk | null {
   if (typeof asked !== 'object' || !asked) return null
-  const { continent, from, to, fromZ, toZ } = asked as Record<string, unknown>
+  const { continent, from, to, fromZ, toZ, side } = asked as Record<string, unknown>
   const on = world(continent)
-  return on !== null && point(from) && point(to) ? { continent: on, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, ...(number(fromZ) && { fromZ }), ...(number(toZ) && { toZ }) } : null
+  return on !== null && point(from) && point(to) ? { continent: on, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, ...(number(fromZ) && { fromZ }), ...(number(toZ) && { toZ }), ...((side === 'A' || side === 'H') && { side }) } : null
 }
 
 /**

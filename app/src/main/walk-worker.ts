@@ -45,7 +45,7 @@ function planned({ ask, travel: file }: PlanWork): PlanLeg[] | null {
   }
   const travel = travels.get(file)
   return travel ? plan(ask, travel, (a, b, reach) => {
-    const walk = finder(a[0])?.([a[1], a[2]], [b[1], b[2]], a[3], b[3], reach)
+    const walk = finder(a[0])?.([a[1], a[2]], [b[1], b[2]], a[3], b[3], reach, ask.side)
     return walk ? { yards: walk.yards, points: walk.points.map(([x, y], i): Where => [a[0], x, y, walk.heights[i]!]) } : null
   }) : null
 }
@@ -82,7 +82,7 @@ parentPort?.on('message', ({ id, ask }: { id: number; ask: WalkAsk | FarAsk | Tr
     const find = finder(ask.continent)
     if (find && many) path = find.far(yardsOf(ask.from), ask.to.map(yardsOf), ask.reach)
     else if (find && !many) {
-      const walk = find(yardsOf(ask.from), yardsOf(ask.to), ask.fromZ, ask.toZ)
+      const walk = find(yardsOf(ask.from), yardsOf(ask.to), ask.fromZ, ask.toZ, undefined, ask.side)
       if (walk) path = { points: walk.points.map(([x, y], i) => ({ ...unitsOfWorld(x, y), z: Math.round(walk.heights[i]!) })), yards: walk.yards }
     }
   } catch {

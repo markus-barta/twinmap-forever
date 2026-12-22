@@ -140,8 +140,9 @@ local scannedAt = 0
 
 -- Whether a window lies over the middle of the minimap: the bags, a tooltip, the quest log, the world map, of the game or of
 -- another addon (Baganator's bags). Any frame of the interface drawn above the minimap that shows something there; not one
--- that holds the minimap, nor one as large as the screen (a frame of an addon that only holds others), nor the strip.
--- ponytail: only the frames right under UIParent; a window inside another addon's frame of the whole screen is not seen.
+-- that holds the minimap, nor the strip. One as large as the screen only holds others, and those are looked at instead: the
+-- game's bags, each in its window, are in one (ContainerFrameContainer).
+-- ponytail: the frames right under UIParent and those right under one of the whole screen; a window deeper down is not seen.
 local function Over()
   if not Minimap then return false end
   if WorldMapFrame and Try(WorldMapFrame.IsVisible, WorldMapFrame) == true then return true end
@@ -155,19 +156,26 @@ local function Over()
   local own = STRATA[Try(Minimap.GetFrameStrata, Minimap)] or STRATA.LOW
   local us = Num(Try(UIParent.GetEffectiveScale, UIParent)) or 1
   local sw, sh = (Num(Try(UIParent.GetWidth, UIParent)) or 0) * us, (Num(Try(UIParent.GetHeight, UIParent)) or 0) * us
-  for _, c in ipairs({ Try(UIParent.GetChildren, UIParent) }) do
-    if not holds[c] and Try(c.IsVisible, c) == true and (STRATA[Try(c.GetFrameStrata, c)] or 0) > own
-      and (Num(Try(c.GetEffectiveAlpha, c)) or 0) > 0.05 and (Num(Try(c.GetNumRegions, c)) or 0) > 0 then
-      local l, b, fw, fh = Try(c.GetRect, c)
-      local fs = Num(Try(c.GetEffectiveScale, c))
-      if Num(l) and Num(b) and Num(fw) and Num(fh) and fs then
-        l, b, fw, fh = l * fs, b * fs, fw * fs, fh * fs
-        local screen = sw > 0 and fw >= sw * 0.9 and fh >= sh * 0.9
-        if not screen and l < cx + w and l + fw > cx - w and b < cy + w and b + fh > cy - w then return true end
+  local function Within(parent, top)
+    for _, c in ipairs({ Try(parent.GetChildren, parent) }) do
+      if not holds[c] and Try(c.IsVisible, c) == true then
+        local l, b, fw, fh = Try(c.GetRect, c)
+        local fs = Num(Try(c.GetEffectiveScale, c))
+        if Num(l) and Num(b) and Num(fw) and Num(fh) and fs then
+          l, b, fw, fh = l * fs, b * fs, fw * fs, fh * fs
+          if sw > 0 and fw >= sw * 0.9 and fh >= sh * 0.9 then
+            if top and Within(c, false) then return true end
+          elseif l < cx + w and l + fw > cx - w and b < cy + w and b + fh > cy - w
+            and (STRATA[Try(c.GetFrameStrata, c)] or 0) > own
+            and (Num(Try(c.GetEffectiveAlpha, c)) or 0) > 0.05 and (Num(Try(c.GetNumRegions, c)) or 0) > 0 then
+            return true
+          end
+        end
       end
     end
+    return false
   end
-  return false
+  return Within(UIParent, true)
 end
 
 -- A loading screen: the strip is not on it, and the app goes on cutting the minimap's square from it with the position of

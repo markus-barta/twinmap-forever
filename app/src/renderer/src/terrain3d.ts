@@ -26,6 +26,18 @@ import type { Density } from '../../shared/props'
 import { ROOF_STEP } from './inside3d'
 import { inApp, TILES } from './web'
 
+/**
+ * MapControls, less a zoom that is none: two fingers that meet on one point of the screen, or start from one, are at no
+ * distance, and what it divides by that distance would throw the view to its farthest or nearest, or nowhere at all.
+ */
+export class Controls extends MapControls {
+  override update(seconds?: number | null): boolean {
+    const zoom = this as unknown as { _scale: number }
+    if (!(zoom._scale > 0 && zoom._scale < Infinity)) zoom._scale = 1
+    return super.update(seconds)
+  }
+}
+
 /** Yards a side of the world's grid. */
 const WORLD = 64 * BLOCK_YARDS
 /** The finest node: a quarter of a block. */
@@ -353,7 +365,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.props = new Props(this.renderer, (x, z) => this.buildings.cutAt(x, z), this.over)
     this.scene.add(this.props.group)
     this.ground = new Ground(this.renderer, this.s3tc)
-    this.controls = new MapControls(this.camera, this.renderer.domElement)
+    this.controls = new Controls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
     this.controls.zoomToCursor = true
     this.controls.minDistance = 30

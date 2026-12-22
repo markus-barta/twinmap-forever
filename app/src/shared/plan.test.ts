@@ -3,6 +3,7 @@ import { unitsOfWorld } from './geo'
 import { journeyOf, legText, plan, planAskFrom, type PlanAsk, type Walk, type Where } from './plan'
 import { legsOn } from './journey'
 import type { Travel } from './services'
+import { LINES } from './transit'
 
 // Places of the reference trips of M24-F1 (design/route-planner.md, section 5), in yards of the world.
 const STORMWIND: Where = [0, -8840.6, 489.7], IRONFORGE: Where = [0, -4821.8, -1155.4], MENETHIL: Where = [0, -3792.3, -783.3]
@@ -71,6 +72,19 @@ test('to the top of Thunder Bluff by the lift, where the straight walk has no wa
   expect(modes(legs)).toBe('walk lift walk')
   expect(legs![1]!.name).toMatch(/^Thunder Bluff, (west|north) lift, Top$/)
   expect(legText(legs!, 1)).toBe('Lift up, wait about 15 s')
+})
+
+test('the two cars of a lift each have their own landing, one stop at its top and one at its foot', () => {
+  // Thunder Bluff's west lift and its north lift, the Great Lift, Freewind Post.
+  for (const pair of [[41701, 41711], [472961, 472971], [118981, 118991], [118982, 118992]]) {
+    const cars = pair.map((path) => LINES.find((l) => l.path === path)!.stops.map((s) => s.at))
+    for (const [one, other, ...more] of cars) {
+      expect(more).toEqual([])
+      expect(one!.slice(0, 3)).toEqual(other!.slice(0, 3))
+      expect(Math.abs(one![3] - other![3])).toBeGreaterThan(50)
+    }
+    expect(Math.hypot(cars[0]![0]![1] - cars[1]![0]![1], cars[0]![0]![2] - cars[1]![0]![2])).toBeGreaterThan(15)
+  }
 })
 
 test('the hearthstone only from where the character stands, and only when it saves 20 seconds', () => {

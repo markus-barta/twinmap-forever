@@ -22,7 +22,7 @@ An interactive map of World of Warcraft: Forever for your second screen.</p>
 
 <p align="center">You need both. Free, with no account, no ads and no Overwolf.</p>
 
-<p align="center">Try it first in your browser: <a href="https://twinmap.app/demo.html">the live demo</a>, nothing to install.</p>
+<p align="center">Try it first in your browser: <a href="https://twinmap.app/demo.html">the live demo</a>, with your own character if you like, nothing to install.</p>
 
 <p align="center">
   <a href="https://github.com/catubba/twinmap-forever/releases/latest"><img src="https://img.shields.io/github/v/release/catubba/twinmap-forever?label=version" alt="Latest version"></a>
@@ -134,10 +134,10 @@ Bags, bank, gear and statistics of every character you play, with a picture of e
 - **Your guide.** The guide you follow in Polestar, RestedXP, Dugi Guides, Joana's Guides, Guidelime, Azeroth Pilot Reloaded, WoW-Pro or Forever Pathfinder, step by step in the Guide panel, with the step you are on and the next ones numbered on the map. The buttons of the guide (Back, Skip, Next, Done) work from Twinmap. Where TomTom's arrow or the game's map pin points shows on the map too.
 - **Zone levels and exploration.** Every zone tinted by its levels against your character's, in the game's colours, and what your character has not explored shaded blue.
 - **Zephras Isle.** The island of Forever is on the map, in 2D and in 3D, with its quests, trainers, vendors and zeppelins.
-- **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore, herbs and fishing, each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill. Fishing shows where pools may appear and where each fish is caught.
+- **Services and resources.** Flight masters, inns, vendors, repair, trainers, banks, ships and zeppelins, ore, herbs and fishing, each one a layer you turn on or off. Ore and herbs go by kind too, show for the characters who gather them, and can hide what no longer raises your skill. Trainers go by class and profession, or only your character's. Fishing shows where pools may appear and where each fish is caught.
 - **Caves and mines.** Zoom in on a zone and their galleries show through the ground, before you go in.
 - **When you die.** The map marks your corpse, the graveyard and the way back on foot, or the door of the dungeon you died in.
-- **The way there.** Mark a point or build a route on Twinmap, and it appears in the game. Twinmap plans the way to it, on foot along the roads, by flight, ship, zeppelin, tram and hearthstone, and draws it on its map and in the game, with the arrow at the next turn.
+- **The way there.** Mark a point or build a route on Twinmap, and it appears in the game. Twinmap plans the way to it, on foot along the roads and round the towns of the other side, by flight, ship, zeppelin, tram and hearthstone, and draws it on its map and in the game, with the arrow at the next turn.
 
 ![The game on one monitor, Twinmap on the other](docs/images/second-monitor.png)
 

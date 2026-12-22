@@ -5,12 +5,12 @@
 // Map 0.30.2 by Tarolg, MIT License, Copyright (c) 2026 Tarolg.
 // The names of the dungeons, their split in wings (part) and what to show (bounds) are One for All's.
 // Both notices are in THIRD-PARTY-LICENSES.
-// Eighteen bosses do not stand where One for All has them, but in the middle of the places where the players who
+// Nineteen bosses do not stand where One for All has them, but in the middle of the places where the players who
 // share data killed them (MOVED in design/interiors/ofa-pins.js): Roogug, Ramstein the Gorger, Stonespine,
 // Pusillin, with the east side of his wing's bounds, Magmatus, Ironaya, Grubbis, with the east side of
 // Gnomeregan's bounds, Viscous Fallout, Tuten'kash, Hydromancer Velratha, Antu'sul, Quartermaster Zigris,
-// Hurley Blackbreath, Princess Theradras, Arcane Anomaly, Chief Ukorz Sandscalp, Doom'rel (for The Seven) and Lord
-// Alexei Barov.
+// Hurley Blackbreath, Princess Theradras, Arcane Anomaly, Chief Ukorz Sandscalp, Doom'rel (for The Seven), Lord
+// Alexei Barov and Magistrate Barthilas, at the gate he runs to: four in five of his kills are there.
 //
 // The places are in the map's own yards, as the rooms in interiors.json: u east and v south from
 // the top left of the square of 64 x 64 blocks.
@@ -336,7 +336,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Baroness Anastari', 20782.4, 13211.3],
       ['Nerub\'enkan', 20595.5, 13211.7],
       ['Maleki the Pallid', 20714.4, 13030.9],
-      ['Magistrate Barthilas', 20685.8, 13403.4],
+      ['Magistrate Barthilas', 20596.3, 13004.3],
       ['Ramstein the Gorger', 20489.8, 13049.1],
       ['Baron Rivendare', 20403, 13030.8],
       ['Skul', 20553.5, 13463.1],

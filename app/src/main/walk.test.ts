@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { navFrom, NAV_FORMATS } from '../shared/nav-data'
+import { chunkAt, hostileGround } from '../shared/towns'
 import { gridOf, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
 
 const shipped = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav0.json'), 'utf8'))!
@@ -58,6 +59,28 @@ test('across a continent the way goes gate to gate on the graph, as long as the 
   expect(walk.heights).toHaveLength(walk.points.length)
 })
 
+test('past Brill the Alliance goes round the town and the Horde through it; a way that ends there goes in', () => {
+  const find = walker(shipped), brill: Yards = [2260, 290], east: Yards = [2243, -440], west: Yards = [2350, 870]
+  const alliance = hostileGround(0, 'A'), inTown = (points: Yards[]): number => {
+    let yards = 0
+    points.slice(1).forEach((b, i) => {
+      const a = points[i]!, n = Math.ceil(crow(a, b) / 5)
+      for (let k = 0; k < n; k++) if (alliance.has(chunkAt(a[0] + ((b[0] - a[0]) * (k + 0.5)) / n, a[1] + ((b[1] - a[1]) * (k + 0.5)) / n))) yards += crow(a, b) / n
+    })
+    return yards
+  }
+  expect(alliance.has(chunkAt(...brill))).toBe(true)
+  expect(hostileGround(0, 'H').has(chunkAt(...brill))).toBe(false)
+  const horde = find(east, west, undefined, undefined, Infinity, 'H')!, round = find(east, west, undefined, undefined, Infinity, 'A')!
+  expect(horde).toEqual(find(east, west))
+  expect(inTown(horde.points)).toBeGreaterThan(100)
+  expect(inTown(round.points)).toBeLessThan(10)
+  expect(round.yards).toBeLessThan(horde.yards * 1.4)
+  expect(find(east, brill, undefined, undefined, Infinity, 'A')).toEqual(find(east, brill))
+  // Too short a reach for the way round prices it out: the way through is given rather than none.
+  expect(find(east, west, undefined, undefined, horde.yards * 1.5, 'A')).not.toBeNull()
+})
+
 test('a line is thinned to its turns', () => {
   expect(thin([[0, 0], [1, 0.1], [2, 0], [3, 5], [4, 10]], 0.5)).toEqual([[0, 0], [2, 0], [4, 10]])
 })
@@ -94,11 +117,11 @@ test('a folder with no Shortest Path Forever in it gives no grid', () => {
   expect(readAddonNav(join(__dirname, 'nowhere'), 0)).toBeNull()
 })
 
-test('the grid shipped is the one of Shortest Path Forever 1.51.5, and says so from the head of its files', () => {
+test('the grid shipped is the one of Shortest Path Forever 1.59.5, and says so from the head of its files', () => {
   expect(shipped.format).toBe(4)
-  expect(shipped.from).toBe('Shortest Path Forever 1.51.5')
+  expect(shipped.from).toBe('Shortest Path Forever 1.59.5')
   const grid = gridOf(join(__dirname, '..', '..', 'resources', 'nav'))
-  expect(grid).toContain('"from":"Shortest Path Forever 1.51.5"')
+  expect(grid).toContain('"from":"Shortest Path Forever 1.59.5"')
   expect(grid).toContain(shipped.source[1]!) // the bake: another bake of the same version is another grid
   expect(grid).not.toContain('"packed"')
   expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n\n') // one line a world

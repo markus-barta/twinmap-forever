@@ -148,6 +148,20 @@ test('in a dungeon or a battleground the position says where the minimap is on t
     addon.run(4);
     assert.equal(positions(addon).at(-1).inst.mini.hid, undefined, change);
   }
+  // The game's bags, each in its window, are inside a frame of the whole screen that shows nothing itself: seen in there.
+  addon.lua(`STRATA = nil
+    HOLDER = CreateFrame("Frame"); HOLDER.IsVisible = function() return true end; HOLDER.GetFrameStrata = function() return "MEDIUM" end
+    HOLDER.GetEffectiveAlpha = function() return 1 end; HOLDER.GetNumRegions = function() return 0 end; HOLDER.GetEffectiveScale = function() return 0.64 end
+    HOLDER.GetRect = function() return 0, 0, 4000, 2250 end
+    HOLDER.GetChildren = function() return BAGS end
+    UIParent.GetEffectiveScale = function() return 0.64 end; UIParent.GetWidth = function() return 4000 end; UIParent.GetHeight = function() return 2250 end
+    UIParent.GetChildren = function() return HOLDER end`);
+  addon.run(1);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, true);
+  addon.lua('BOTTOM = 300');
+  addon.run(4);
+  assert.equal(positions(addon).at(-1).inst.mini.hid, undefined);
+  addon.lua('BOTTOM = 900; UIParent.GetEffectiveScale, UIParent.GetWidth, UIParent.GetHeight = nil, nil, nil');
   addon.lua('STRATA = nil; WorldMapFrame = { IsVisible = function() return true end }');
   addon.run(1);
   assert.equal(positions(addon).at(-1).inst.mini.hid, true);
