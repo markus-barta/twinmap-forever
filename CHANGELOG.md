@@ -2,6 +2,25 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.11.0 - 2026-12-22
+
+### New
+
+- **Quest levels.** In Quests and Available here, each quest has its level before its name, in the colour the game gives it for your character: grey, green, yellow, orange or red.
+
+### Changed
+
+- **Your arrow in Hyjal Summit and Blackfathom Deeps.** Twinmap now finds your place in the caves of Hyjal Summit, which it could not before, and much more often in Blackfathom Deeps. It also follows you in small rooms such as towers and stairs, in the dark cove of the ship in The Deadmines and in the northern streets of Stratholme.
+- **The map of Hyjal Summit.** The 2D map now shows the ground you walk on, instead of the caves under it. The caves are on level 1, where the map goes by itself when you enter one.
+- **Nine more boss skulls.** Eight bosses of Hyjal Summit, and Crimson Hammersmith in Stratholme, have their skull on the map, where players kill them, and it is crossed out when you kill them. Four others moved to where they are killed: Var'Taka, Primeval Elemental and Zul'Alai in The Drowned City, and Ribbly Screwspigot in Blackrock Depths.
+- **NPCs where players find them.** Twinmap now knows each place of eight NPCs that stand in more than one, and four quest givers are where players find them.
+- **More trainers.** The trainer panel has one more trainer, for engineering in Booty Bay, and new lines for six others.
+- **Uninstalling on Windows.** Removing Twinmap now also takes away the last update it downloaded and its caches. At the end it asks whether to delete your settings, characters and saved prices too: choose No to keep them.
+
+### Fixed
+
+- **Objectives with no pin.** Thirteen quests, among them Kodo Roundup, Triage and Breaking the Breaker, had no objective pin without Questie, or with Questie's own objectives turned off. Now they have it. The Experimental Method, on Mount Hyjal, shows all four of its workstations, not only the first.
+
 ## 1.10.0 - 2026-12-21
 
 ### New
