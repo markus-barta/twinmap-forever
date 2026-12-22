@@ -221,6 +221,52 @@ export interface ProfessionRank {
   level: number
 }
 
+// The kinds of trainer the map's filter tells apart: the classes by the game's token, the professions by their English name
+// with their skill line, and those any character goes to (Riding by the game's name of the skill too). icon: the game's own picture. told: the kind by what is written
+// under the trainer's name, in English.
+interface TrainerKind {
+  part: 'classes' | 'professions' | 'rest'
+  icon: number
+  told: RegExp
+  line?: number
+}
+export const TRAINER_KINDS: Record<string, TrainerKind> = {
+  DRUID: { part: 'classes', icon: 625999, told: /Druid/ },
+  HUNTER: { part: 'classes', icon: 626000, told: /Hunter|^Pet Trainer/ },
+  MAGE: { part: 'classes', icon: 626001, told: /Mage|^Portal Trainer/ },
+  PALADIN: { part: 'classes', icon: 626003, told: /Paladin|^Church of the Holy Light/ }, // Katherine the Pure: a paladin trainer by her title in the other languages
+  PRIEST: { part: 'classes', icon: 626004, told: /Priest/ },
+  ROGUE: { part: 'classes', icon: 626005, told: /Rogue/ },
+  SHAMAN: { part: 'classes', icon: 626006, told: /Shaman/ },
+  WARLOCK: { part: 'classes', icon: 626007, told: /Warlock/ },
+  WARRIOR: { part: 'classes', icon: 626008, told: /Warrior/ },
+  Alchemy: { part: 'professions', icon: 136240, line: 171, told: /Alchem/ },
+  Blacksmithing: { part: 'professions', icon: 136241, line: 164, told: /Blacksmith|Armorsmith|Weaponsmith|(Armor|Weapon) Crafter/ },
+  Cooking: { part: 'professions', icon: 133971, line: 185, told: /Cook/ },
+  Enchanting: { part: 'professions', icon: 136244, line: 333, told: /Enchant/ },
+  Engineering: { part: 'professions', icon: 136243, line: 202, told: /Engineer/ },
+  'First Aid': { part: 'professions', icon: 135966, line: 129, told: /First Aid|Physician|Trauma Surgeon|Medic/ },
+  Fishing: { part: 'professions', icon: 136245, line: 356, told: /Fish/ },
+  Herbalism: { part: 'professions', icon: 136246, line: 182, told: /Herbal/ },
+  Leatherworking: { part: 'professions', icon: 133611, line: 165, told: /Leather/ },
+  Mining: { part: 'professions', icon: 136248, line: 186, told: /Mining|Miner/ },
+  Skinning: { part: 'professions', icon: 134366, line: 393, told: /Skinn/ },
+  Tailoring: { part: 'professions', icon: 136249, line: 197, told: /Tailor/ },
+  weapons: { part: 'rest', icon: 135328, told: /^Weapon Master/ },
+  Riding: { part: 'rest', icon: 132261, told: /Riding|Mechanostrider Pilot/ },
+}
+
+/** The kind of a trainer (a key of TRAINER_KINDS) by its title in English, or by what it is known to teach where the title does not say; none for the few neither tells. */
+export const trainerKind = (npc: number, title: string): string | undefined =>
+  Object.keys(TRAINER_KINDS).find((kind) => TRAINER_KINDS[kind]!.told.test(title)) ?? Object.keys(TRAINER_KINDS).find((kind) => professionWords(npc).startsWith(kind))
+
+/** Whether a kind of trainer is for a character: its class, a profession it has learned, or one for everyone. While its class or its skills are not read, every one is. */
+export function trainsFor(kind: string, cls: string | undefined, skills: unknown): boolean {
+  if (CLASS_IDS[kind]) return !cls || kind === cls
+  const line = TRAINER_KINDS[kind]?.line
+  return !line || !Array.isArray(skills) || skills.some((s) => Array.isArray(s) && s[0] === line && Number(s[1]) > 0)
+}
+
 /** The words a profession trainer is searched by, in English as the game's own: its profession, and each rank it teaches ("enchanting artisan"). */
 export function professionWords(npc: number): string {
   return Object.entries(PROFESSION_TRAINERS)

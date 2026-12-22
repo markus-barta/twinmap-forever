@@ -12,7 +12,7 @@ export default {
     // Tooltip on the name of a group, which turns all its layers off or on. {group}: one of map.layers.groups.
     hideAll: 'Hide all {group}',
     showAll: 'Show all {group}',
-    // The arrow beside Ore, Herbs and Fishing that opens the list of their kinds beside the menu. {layer}: map.layers.names.ore, .herbs or .fishing.
+    // The arrow beside Trainers, Ore, Herbs and Fishing that opens the list of their kinds beside the menu. {layer}: map.layers.names.trainers, .ore, .herbs or .fishing.
     kinds: 'Kinds of {layer}',
     // The first row of that list: hides the kinds that give the character no more skill points, grey in the game. Short.
     hideGrey: 'Hide grey',
@@ -26,6 +26,16 @@ export default {
     skillUnread: 'Skill not read yet',
     // The first row of the list of Fishing in place of Hide grey: ticks or unticks every pool and fish, to keep only one. Short.
     allKinds: 'All',
+    // The first row of the list of Trainers: only those of the character's class and professions, and those any character goes to. Short.
+    onlyMine: 'Only mine',
+    // Its tooltip.
+    onlyMineTip: 'Show only the trainers for this character\'s class and professions, and those for everyone',
+    // Right of Only mine, small: whose they are. {class}: one of items.classes; {count}: the professions the character has learned.
+    mine: { one: '{class}, {count} profession', other: '{class}, {count} professions' },
+    // The headings of the list of Trainers, over its classes, its professions and the rest. Short.
+    parts: { classes: 'Classes', professions: 'Professions', rest: 'Other' },
+    // In the list of Trainers: those who teach the use of a kind of weapon, as the game titles them.
+    weaponMasters: 'Weapon masters',
     // The groups: a heading in the menu, over its layers. Short.
     groups: {
       you: 'You',

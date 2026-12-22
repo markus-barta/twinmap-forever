@@ -14,6 +14,11 @@ export default {
     notLearned: 'Nicht erlernt',
     skillUnread: 'Fertigkeit noch nicht gelesen',
     allKinds: 'Alle',
+    onlyMine: 'Nur meine',
+    onlyMineTip: 'Nur die Lehrer für Klasse und Berufe dieses Charakters zeigen, und die für alle',
+    mine: { one: '{class}, {count} Beruf', other: '{class}, {count} Berufe' },
+    parts: { classes: 'Klassen', professions: 'Berufe', rest: 'Sonstige' },
+    weaponMasters: 'Waffenmeister',
     groups: {
       you: 'Ihr',
       quests: 'Quests',

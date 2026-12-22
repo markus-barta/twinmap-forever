@@ -58,6 +58,8 @@
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
   import { ahead as restOf } from '../../shared/walk'
+  import { TRAINER_KINDS, trainsFor } from '../../shared/trainers'
+  import { className } from '../../shared/characters'
   import { deathPlaces, type Death, type Place as DeathPlace } from '../../shared/death'
   import { feet } from './feet.svelte'
   import { kept as keptByApp } from './kept.svelte'
@@ -72,7 +74,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -136,7 +138,7 @@
   function inMap(menu: HTMLElement): void {
     if (menu.getBoundingClientRect().right > menu.closest('.corner')!.getBoundingClientRect().right) Object.assign(menu.style, { left: 'auto', right: '0' })
   }
-  // Of ore and herbs: the kinds turned off ("ore:copper", "herbs:Peacebloom") and the layers whose grey kinds are
+  // The kinds turned off ("ore:copper", "herbs:Peacebloom", "trainers:MAGE") and, of ore and herbs, the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.
   const savedList = (key: string): string[] => {
     try {
@@ -150,7 +152,9 @@
   let hideGrey = $state(savedList('hideGrey'))
   // Ore, herbs and fishing, character by character (layers.ts): who is the character shown, whose profession and choice count.
   let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))
-  let kindsOpen = $state<GatherLayer | null>(null)
+  let kindsOpen = $state<GatherLayer | 'trainers' | null>(null)
+  // Of the trainers, only those for the character shown: its class, the professions it has learned, and those for everyone.
+  let onlyMine = $state(localStorage.getItem('onlyMine') === '1')
   const isGather = (id: LayerId): id is GatherLayer => (GATHER_LAYERS as readonly LayerId[]).includes(id)
   /** The key of a fish in the list of kinds, and in kindsOff. */
   const fishKey = (item: number): string => `fishing:${item}`
@@ -859,7 +863,7 @@
     const m = inside
     if (!map || !m || !layers.trainers) return void insideTrainers.remove()
     for (const p of fixed) {
-      if (p.inside?.map !== m.id || !serves(p, side)) continue
+      if (p.inside?.map !== m.id || !serves(p, side) || !trainerShown(p)) continue
       const name = document.createElement('span')
       name.append(p.name, document.createElement('br'), Object.assign(document.createElement('small'), { textContent: p.sub ?? t('app.now.trainer') }))
       L.marker(atYards(p.inside), { keyboard: false, icon: trainerIcon(p) })
@@ -1838,18 +1842,20 @@
   }
   /**
    * The kinds of ore and herbs the map has, from the lowest skill to the highest, each named as most of its pins are; of
-   * fishing, the groups of pools, then the fish by name (need 0: no skill is asked).
+   * fishing, the groups of pools, then the fish by name (need 0: no skill is asked); of the trainers, the classes, the
+   * professions and the others, each by name under its heading (part), with the game's own picture (icon) and not an item's.
    */
-  type Kind = { key: string; name: string; need: number; item: number }
+  type Kind = { key: string; name: string; need: number; item: number; icon?: number; part?: 'classes' | 'professions' | 'rest' }
   const kinds = $derived.by(() => {
-    const names = new Map<string, Map<string, number>>(), fish = new Map<string, Kind>()
+    const names = new Map<string, Map<string, number>>(), fish = new Map<string, Kind>(), taught = new Set<string>()
     for (const p of fixed) {
+      if (p.trains) taught.add(p.trains)
       for (const [item, name] of p.caught ?? []) fish.set(fishKey(item), { key: fishKey(item), name, need: 0, item })
       if (!p.kind) continue
       const key = `${p.layers[0]}:${p.kind}`, count = names.get(key) ?? new Map<string, number>()
       names.set(key, count.set(p.name, (count.get(p.name) ?? 0) + 1))
     }
-    const out: Record<GatherLayer, Kind[]> = { ore: [], herbs: [], fishing: [] }
+    const out: Record<GatherLayer | 'trainers', Kind[]> = { ore: [], herbs: [], fishing: [], trainers: [] }
     for (const [key, count] of names) {
       const layer = key.slice(0, key.indexOf(':')) as GatherLayer, kind = key.slice(layer.length + 1)
       const [need, item] = layer === 'ore' ? ORES[kind as keyof typeof ORES] : layer === 'herbs' ? HERBS[kind]! : [0, POOL_GROUPS[kind as PoolGroup].item]
@@ -1857,9 +1863,18 @@
     }
     for (const list of Object.values(out)) list.sort((a, b) => a.need - b.need || a.name.localeCompare(b.name))
     out.fishing.push(...[...fish.values()].sort((a, b) => a.name.localeCompare(b.name)))
+    for (const part of ['classes', 'professions', 'rest'] as const) {
+      const of = [...taught].filter((kind) => TRAINER_KINDS[kind]?.part === part)
+      const named = of.map((kind) => ({ key: `trainers:${kind}`, name: part === 'classes' ? className(kind) : kind === 'weapons' ? t('map.layers.weaponMasters') : gameName(kind), need: 0, item: 0, icon: TRAINER_KINDS[kind]!.icon, part }))
+      out.trainers.push(...named.sort((a, b) => a.name.localeCompare(b.name)))
+    }
     return out
   })
-  const kindsOf = (id: LayerId): Kind[] => (isGather(id) ? kinds[id] : [])
+  const kindsOf = (id: LayerId): Kind[] => (isGather(id) || id === 'trainers' ? kinds[id] : [])
+  /** Whether a kind of the list is a trainer that Only mine leaves out. */
+  const notMine = (key: string): boolean => onlyMine && key.startsWith('trainers:') && !trainsFor(key.slice('trainers:'.length), cls, skills)
+  /** Whether a trainer is of a kind shown. One whose kind nothing tells always is. */
+  const trainerShown = (p: FixedPin): boolean => !p.trains || (!kindsOff.includes(`trainers:${p.trains}`) && !notMine(`trainers:${p.trains}`))
   /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
   function kindShownNow(): (p: FixedPin) => boolean {
     const off = new Set(kindsOff)
@@ -1976,7 +1991,9 @@
     const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layerOn(layer) && far >= FIXED_ZOOM[layer]))
     const shown = (layer: FixedLayer): boolean => showing.has(layer)
     const kindShown = kindShownNow(), lists = new Set(marked), fishOff = new Set(kindsOff)
-    const drawn = (p: FixedPin, where: L.LatLng): boolean => (p.layers.some(shown) && kindShown(p)) || labelledAt(where)
+    // A trainer of a kind turned off who also sells is still there as a vendor.
+    const shownOf = (p: FixedPin) => (layer: FixedLayer): boolean => shown(layer) && (layer !== 'trainers' || trainerShown(p))
+    const drawn = (p: FixedPin, where: L.LatLng): boolean => (p.layers.some(shownOf(p)) && kindShown(p)) || labelledAt(where)
     // The ores a place may have, of those drawn: one pin for all of them, or only the last painted would be seen.
     const placeOf = (p: FixedPin): string => `${p.area}:${p.x}:${p.y}`, veins = new Map<string, FixedPin[]>()
     for (const { pin: p, at: where, zone } of laid) {
@@ -2001,7 +2018,7 @@
         const title = fish ? t('map.pins.catches') : p.name
         const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shown)), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(
@@ -2025,7 +2042,7 @@
     drawMarks(view, far)
   }
   $effect(() => {
-    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, skills, marked, flights, travel, ext, marksOff]
+    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, onlyMine, cls, skills, marked, flights, travel, ext, marksOff]
     drawFixed()
   })
 
@@ -2624,6 +2641,7 @@
     localStorage.setItem('layers', JSON.stringify(layers))
     localStorage.setItem('kindsOff', JSON.stringify(kindsOff))
     localStorage.setItem('hideGrey', JSON.stringify(hideGrey))
+    localStorage.setItem('onlyMine', onlyMine ? '1' : '0')
     localStorage.setItem('gather', JSON.stringify(gather))
     if (!map) return
     layout()
@@ -2770,14 +2788,19 @@
   </div>
   {#if layersOpen}
     <div class="menus" in:fly={drop()} out:fade={gone}>
-    <!-- The kinds of ore or of herbs, beside the menu: each with the skill it asks, in the game's colour for the character's skill. -->
+    <!-- The kinds of ore, of herbs, of fishing or of trainers, beside the menu: ore and herbs with the skill they ask, in the game's colour for the character's skill. -->
     {#if kindsOpen && kinds[kindsOpen].length}
       {@const open = kindsOpen}
-      {@const skill = skillOf(open)}
+      {@const skill = open === 'trainers' ? undefined : skillOf(open)}
       <div class="menu kindlist" id="kinds" role="group" aria-label={layerName(open)}>
         <div class="group">{layerName(open)}</div>
         <div class="scroll">
-          {#if open === 'fishing'}
+          {#if open === 'trainers'}
+            <label class="item kind" title={t('map.layers.onlyMineTip')}>
+              <input type="checkbox" class="check" disabled={!cls} checked={onlyMine} onchange={(e) => (onlyMine = e.currentTarget.checked)} />{t('map.layers.onlyMine')}
+              <span class="num">{cls && Array.isArray(skills) ? t('map.layers.mine', { class: className(cls), count: kinds.trainers.filter((k) => k.part === 'professions' && trainsFor(k.key.slice('trainers:'.length), cls, skills)).length }) : t('map.layers.skillUnread')}</span>
+            </label>
+          {:else if open === 'fishing'}
             <!-- Fishing asks no skill of a pool or a fish: one box for all of them instead, to keep a single fish. -->
             {@const keys = kinds.fishing.map((k) => k.key)}
             <label class="item kind">
@@ -2789,11 +2812,12 @@
               <span class="num">{skill === undefined ? t('map.layers.skillUnread') : skill ? t('map.layers.skill', { skill }) : t('map.layers.notLearned')}</span>
             </label>
           {/if}
-          {#each kinds[open] as k (k.key)}
+          {#each kinds[open] as k, i (k.key)}
             {@const colour = skill ? gatherColour(k.need, skill) : ''}
-            <label class="item kind" class:faded={colour === 'grey' && hideGrey.includes(open)}>
+            {#if k.part && k.part !== kinds[open][i - 1]?.part}<div class="group">{t(`map.layers.parts.${k.part}`)}</div>{/if}
+            <label class="item kind" class:faded={(colour === 'grey' && hideGrey.includes(open)) || notMine(k.key)}>
               <input type="checkbox" class="check" checked={!kindsOff.includes(k.key)} onchange={(e) => (kindsOff = toggled(kindsOff, k.key, !e.currentTarget.checked))} />
-              <img src="{TILES}/items/{k.item}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{k.name}{#if k.need}<span class="num {colour}">{k.need}</span>{/if}
+              <img src="{TILES}/{k.icon ? `pictures/${k.icon}` : `items/${k.item}`}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{k.name}{#if k.need}<span class="num {colour}">{k.need}</span>{/if}
             </label>
           {/each}
         </div>
@@ -2813,7 +2837,7 @@
               <label class="item" class:open={kindsOpen === layer.id}>
                 <input type="checkbox" class="check" checked={layerOn(layer.id)} onchange={(e) => setLayer(layer.id, e.currentTarget.checked)} />{layerName(layer.id)}
                 {#if sub.length}
-                  {@const on = sub.filter((k) => !kindsOff.includes(k.key)).length}
+                  {@const on = sub.filter((k) => !kindsOff.includes(k.key) && !notMine(k.key)).length}
                   <span class="num">{on < sub.length ? `${on}/${sub.length}` : ''}</span>
                   <button
                     class="more"
@@ -2822,7 +2846,7 @@
                     title={t('map.layers.kinds', { layer: layerName(layer.id) })}
                     onclick={(e) => {
                       e.preventDefault()
-                      kindsOpen = kindsOpen === layer.id ? null : (layer.id as GatherLayer)
+                      kindsOpen = kindsOpen === layer.id ? null : (layer.id as GatherLayer | 'trainers')
                     }}
                   ></button>
                 {/if}
@@ -3099,7 +3123,7 @@
     max-height: calc(100cqh - 250px);
     overflow-y: auto;
   }
-  /* The kinds of ore or of herbs open beside it, as tall, scrolling on their own. */
+  /* The kinds of a layer open beside it, as tall, scrolling on their own. */
   .menus {
     display: flex;
     align-items: flex-start;

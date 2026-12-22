@@ -16,7 +16,7 @@ import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fis
 import { NPC_ALSO, NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
 import { QUEST_STEPS } from '../shared/quest-steps'
-import { professionWords } from '../shared/trainers'
+import { professionWords, trainerKind } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
 /** The file of QuestieDB this app reads, in a game folder. Questie without it gives the app nothing. */
@@ -413,7 +413,9 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     // Someone friendly to no side serves no player.
     if (!layers.length || typeof side !== 'string' || !side || typeof name !== 'string') continue
     const panel = layers.includes('vendors') || layers.includes('trainers'), inside = DUNGEON_TRAINERS[id]
-    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }) }
+    // Told by the English title, whatever the game's language.
+    const trains = layers.includes('trainers') ? trainerKind(id, String(db.get('Npc', id, NPC.sub, true) ?? '')) : undefined
+    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }) }
     add('Npc', id, pin)
     // A trainer inside a dungeon, where QuestieDB has no place: on the map of the dungeon only.
     if (inside) pins.push({ area: 0, x: 0, y: 0, ...pin, inside })

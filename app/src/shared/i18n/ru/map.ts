@@ -14,6 +14,11 @@ export default {
     notLearned: 'Не изучено',
     skillUnread: 'Навык ещё не прочитан',
     allKinds: 'Все',
+    onlyMine: 'Только мои',
+    onlyMineTip: 'Показывать только учителей класса и профессий этого персонажа и тех, кто учит всех',
+    mine: { one: '{class}, {count} профессия', few: '{class}, {count} профессии', many: '{class}, {count} профессий', other: '{class}, {count} профессии' },
+    parts: { classes: 'Классы', professions: 'Профессии', rest: 'Прочее' },
+    weaponMasters: 'Эксперты по оружию',
     groups: {
       you: 'Вы',
       quests: 'Задания',

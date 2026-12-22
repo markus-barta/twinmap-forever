@@ -14,6 +14,11 @@ export default {
     notLearned: '배우지 않음',
     skillUnread: '숙련도를 아직 읽지 않음',
     allKinds: '전체',
+    onlyMine: '내 상급자만',
+    onlyMineTip: '이 캐릭터의 직업과 전문 기술 상급자, 그리고 모두를 가르치는 상급자만 표시',
+    mine: { other: '{class}, 전문 기술 {count}개' },
+    parts: { classes: '직업', professions: '전문 기술', rest: '기타' },
+    weaponMasters: '무기 전문가',
     groups: {
       // The character, never "당신" or "나".
       you: '캐릭터',

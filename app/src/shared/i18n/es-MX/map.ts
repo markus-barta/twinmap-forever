@@ -14,6 +14,11 @@ export default {
     notLearned: 'No aprendido',
     skillUnread: 'Habilidad aún no leída',
     allKinds: 'Todos',
+    onlyMine: 'Solo los míos',
+    onlyMineTip: 'Mostrar solo los instructores de la clase y las profesiones de este personaje, y los que sirven a todos',
+    mine: { one: '{class}, {count} profesión', many: '{class}, {count} profesiones', other: '{class}, {count} profesiones' },
+    parts: { classes: 'Clases', professions: 'Profesiones', rest: 'Otros' },
+    weaponMasters: 'Maestros de armas',
     groups: {
       you: 'Tú',
       quests: 'Misiones',

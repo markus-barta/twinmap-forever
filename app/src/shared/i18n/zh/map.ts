@@ -13,6 +13,11 @@ export default {
     notLearned: '未学会',
     skillUnread: '尚未读取技能',
     allKinds: '全部',
+    onlyMine: '仅我的',
+    onlyMineTip: '仅显示此角色的职业和专业训练师，以及面向所有人的训练师',
+    mine: { other: '{class}，{count} 个专业' },
+    parts: { classes: '职业', professions: '专业', rest: '其他' },
+    weaponMasters: '武器大师',
     groups: {
       // The character (glossary), never 你: "隐藏全部你" would not read.
       you: '角色',

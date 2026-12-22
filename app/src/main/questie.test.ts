@@ -253,6 +253,21 @@ test('with the game in another language, ore and herbs are still told by their E
   ])
 })
 
+test('what a trainer teaches is told by its English title, also with the game in another language', () => {
+  const zipped = (v: unknown): string => deflateSync(enc(v)).toString('base64')
+  const db = openQuestie(
+    game([
+      ...LINES,
+      `## X-Npc-108-S: ${b64({ [NPC.name]: 'Brother Hale', [NPC.friendly]: 'A', [NPC.sub]: 'Paladin Trainer', [NPC.flags]: 16 })}`,
+      `## X-Npc-108-${NPC.spawns}: ${b64({ 40: [[5, 5]] })}`,
+      `## X-Npc-IDS: ${zipped([108])}`,
+      `## X-l10n-frFR-Npc: ${zipped([['Frère Hale'], ['Maître des paladins']])}`,
+    ]),
+    'frFR',
+  )!
+  expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', npc: 108, trains: 'PALADIN' })
+})
+
 test('the search finds NPCs, quests and items by name, each on a place of the map', () => {
   const db = openQuestie(game([
     ...LINES,

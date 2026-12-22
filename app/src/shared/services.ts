@@ -6,6 +6,7 @@ import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, TABLE_DOOR_AT, type Entrance
 import type { InsidePlace } from './dungeon-trainers'
 import { unitsOfPlace, unitsOfWorld } from './geo'
 import { drawn as continentOf, type Continent, type GameMap } from './maps'
+import { CLASS_IDS } from './trainers'
 import type { Table } from './wdc5'
 
 /** The bit of an NPC's flags behind each layer of services: QuestieDB's npcFlags of this game. */
@@ -94,6 +95,8 @@ export interface FixedPin {
   caught?: [item: number, name: string, count: number][]
   /** A trainer inside a dungeon (dungeon-trainers.ts): its map and its place there. It has no place on a zone (area 0). */
   inside?: InsidePlace
+  /** What a trainer teaches: a key of TRAINER_KINDS (trainers.ts). Missing for the few nothing tells. */
+  trains?: string
 }
 
 /**
@@ -269,7 +272,6 @@ function vessels(pathNodes: Table, areas: Table): NonNullable<Travel['vessels']>
 }
 
 const ICON_ORDER = ['flight', 'inn', 'bank', 'auction', 'stable', 'repair', 'trainers', 'vendors', 'ore', 'herbs', 'fishing'] as const satisfies readonly FixedLayer[]
-const CLASS_TRAINER = /\b(Warrior|Paladin|Hunter|Rogue|Priest|Shaman|Mage|Warlock|Druid) Trainer\b/
 // What is sold, told by what the game writes under the name of who sells it.
 const SOLD: [RegExp, string][] = [
   [/reagent/i, 'reagents'],
@@ -282,9 +284,9 @@ const SOLD: [RegExp, string][] = [
  * The picture a pin is drawn with (icons.ts writes them): of the first of its layers that is
  * shown, in the order above, so that an innkeeper who also sells is drawn as an inn.
  */
-export function iconOf(pin: Pick<FixedPin, 'sub' | 'layers' | 'kind'>, shown: (layer: FixedLayer) => boolean = () => true): string {
+export function iconOf(pin: Pick<FixedPin, 'sub' | 'layers' | 'kind' | 'trains'>, shown: (layer: FixedLayer) => boolean = () => true): string {
   const layer = ICON_ORDER.find((l) => pin.layers.includes(l) && shown(l)) ?? pin.layers[0]
-  if (layer === 'trainers') return CLASS_TRAINER.test(pin.sub ?? '') ? 'class' : 'profession'
+  if (layer === 'trainers') return pin.trains && CLASS_IDS[pin.trains] ? 'class' : 'profession' // by what it teaches: its title is in the game's language
   if (layer === 'vendors') return SOLD.find(([told]) => told.test(pin.sub ?? ''))?.[1] ?? 'vendors'
   if (layer === 'ore') return pin.kind ? `ore-${pin.kind}` : 'ore'
   if (layer === 'herbs') return pin.kind ? herbIcon(pin.kind) : 'herbs'

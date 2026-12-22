@@ -219,8 +219,9 @@ test('a pin takes the picture of what it is', () => {
   // An innkeeper sells too: drawn as an inn, and as who sells food with the inns turned off.
   expect(iconOf(pin('Innkeeper Farley', ['vendors', 'inn'], 'Innkeeper'))).toBe('inn')
   expect(iconOf(pin('Innkeeper Farley', ['vendors', 'inn'], 'Innkeeper'), (layer) => layer !== 'inn')).toBe('food')
-  expect(iconOf(pin('Wu Shen', ['trainers'], 'Warrior Trainer'))).toBe('class')
-  expect(iconOf(pin('Tannysa', ['trainers'], 'Herbalism Trainer'))).toBe('profession')
+  // A trainer by what it teaches, not by its title, which is in the game's language.
+  expect(iconOf({ ...pin('Wu Shen', ['trainers'], 'Maître des guerriers'), trains: 'WARRIOR' })).toBe('class')
+  expect(iconOf({ ...pin('Tannysa', ['trainers'], 'Herbalism Trainer'), trains: 'Herbalism' })).toBe('profession')
   expect(iconOf(pin('Jasper Fel', ['vendors'], 'Shady Dealer'))).toBe('vendors')
   expect(iconOf(pin('Lina Stover', ['vendors'], 'Bow & Arrow Merchant'))).toBe('ammunition')
   // A vein by its kind, not by its name, which is in the game's language.

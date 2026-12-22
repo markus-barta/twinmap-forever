@@ -14,6 +14,11 @@ export default {
     notLearned: 'Non appris',
     skillUnread: 'Compétence pas encore lue',
     allKinds: 'Tous',
+    onlyMine: 'Les miens seulement',
+    onlyMineTip: 'Afficher seulement les maîtres de la classe et des métiers de ce personnage, et ceux qui servent à tous',
+    mine: { one: '{class}, {count} métier', many: '{class}, {count} métiers', other: '{class}, {count} métiers' },
+    parts: { classes: 'Classes', professions: 'Métiers', rest: 'Autres' },
+    weaponMasters: 'Maîtres d’armes',
     groups: {
       you: 'Vous',
       quests: 'Quêtes',

@@ -5,7 +5,7 @@ import type { Sheet } from './sheet'
 import { MORE_DOORS } from './dungeon-doors'
 import { DUNGEON_PINS } from './dungeon-pins'
 import { DUNGEON_TRAINERS } from './dungeon-trainers'
-import { classTrainer, professionTrainer, professionWords, trainerFacts, trainerReads, type TrainerFacts, type TrainerRead } from './trainers'
+import { classTrainer, professionTrainer, professionWords, TRAINER_KINDS, trainerFacts, trainerKind, trainerReads, trainsFor, type TrainerFacts, type TrainerRead } from './trainers'
 
 const FACTS: TrainerFacts = {
   format: 1,
@@ -141,6 +141,24 @@ test('a profession trainer is searched by its profession and the ranks it teache
   expect(professionWords(11073)).toBe('Enchanting Apprentice Journeyman Expert Artisan') // Annora gives every rank
   expect(professionWords(8696)).toBe('Cooking') // Henry Stern: a recipe, no rank
   expect(professionWords(1)).toBe('')
+})
+
+test('the kind of a trainer comes from its English title, then from what it is known to teach', () => {
+  const titles: [string, string | undefined][] = [
+    ['Paladin Trainer', 'PALADIN'], ['Pet Trainer', 'HUNTER'], ['Portal Trainer', 'MAGE'], ['Grand Master Rogue', 'ROGUE'], ['High Priest', 'PRIEST'], ['Church of the Holy Light', 'PALADIN'],
+    ['Journeyman Blacksmith', 'Blacksmithing'], ['Special Weapon Crafter', 'Blacksmithing'], ['Weapon Master', 'weapons'], ['Trauma Surgeon', 'First Aid'], ['Fishing Trainer & Supplies', 'Fishing'],
+    ['Master Tribal Leatherworker', 'Leatherworking'], ['Mechanostrider Pilot', 'Riding'], ['Stablemaster and Riding Trainer', 'Riding'], ['Cenarion Circle', undefined], ['', undefined],
+  ]
+  for (const [title, kind] of titles) expect(trainerKind(0, title), title).toBe(kind)
+  expect(trainerKind(8696, ''), 'Henry Stern has no title').toBe('Cooking')
+  expect(trainerKind(2818, 'Superior Butcher')).toBe('Cooking')
+})
+
+test('Only mine: the class, the professions learned and what is for everyone; all while nothing is read', () => {
+  const skills = [[164, 95, 150], [185, 80, 150], [356, 60, 75], [171, 0, 0]]
+  expect(Object.keys(TRAINER_KINDS).filter((kind) => trainsFor(kind, 'PALADIN', skills))).toEqual(['PALADIN', 'Blacksmithing', 'Cooking', 'Fishing', 'weapons', 'Riding'])
+  expect(Object.keys(TRAINER_KINDS).every((kind) => trainsFor(kind, undefined, undefined))).toBe(true)
+  expect(trainsFor('Alchemy', 'PALADIN', undefined), 'skills not read yet').toBe(true)
 })
 
 test('each trainer inside a dungeon teaches a profession and stands within the map of its dungeon', () => {
