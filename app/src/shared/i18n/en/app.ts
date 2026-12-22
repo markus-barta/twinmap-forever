@@ -301,6 +301,9 @@ export default {
     emptyAttention: 'Nothing needs you now. A death, or an auction alert that is met, shows here.',
     emptyPins: 'No pin saved yet. Click a place on the map and Save it to keep it here.',
     emptyQuests: 'No quest in your log. Accept one in the game and it shows here.',
+    // In place of the quests while the QuestieDB addon is missing, also in the Now column; under it the button of map.getAddon,
+    // which opens its page on CurseForge. Questie is another addon, which the player may think is the one needed.
+    noQuestieDb: 'The QuestieDB addon is not in your game: without it Twinmap cannot show your quests, NPCs and services. They show here as soon as it is installed. You do not need Questie itself.',
     emptyNearby: 'Nobody near. Walk on: the vendors, trainers and flight masters around you show here.',
     // In the Now column once every block of it is in a panel of its own.
     allOut: 'Every block of Now is in a panel of its own. Close a panel to bring its block back here.',

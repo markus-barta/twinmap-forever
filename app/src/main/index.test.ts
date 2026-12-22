@@ -140,6 +140,27 @@ test('another language in Settings: QuestieDB is opened again in it, and the old
   expect(h.workers.quests[1]!.terminated).toBe(true)
 })
 
+test('QuestieDB installed under an open app: opened once its file is whole, and again when it goes', async () => {
+  const folder = join(h.game, '_forever_', 'Interface', 'AddOns', 'QuestieDB'), file = join(folder, 'QuestieDB_Forever.toc')
+  await start()
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(h.workers.quests).toHaveLength(1)
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(file, 'half')
+  await vi.advanceTimersByTimeAsync(2000)
+  writeFileSync(file, 'the whole of it') // still being written at the first look: not read yet
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(h.workers.quests).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(h.workers.quests).toHaveLength(2)
+  expect(h.workers.quests[0]!.terminated).toBe(true)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(h.workers.quests).toHaveLength(2)
+  rmSync(folder, { recursive: true })
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(h.workers.quests).toHaveLength(3)
+})
+
 test('the game found after the app started: the ways on foot are found again with its Shortest Path (M10)', async () => {
   h.gameThere = false
   await start()

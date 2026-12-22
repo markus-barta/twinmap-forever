@@ -202,6 +202,7 @@ export default {
     emptyAttention: 'Nada requiere tu atención ahora. Aquí aparecen una muerte o una alerta de la casa de subastas que se cumpla.',
     emptyPins: 'Aún no has guardado ninguna marca. Haz clic en un lugar del mapa y guárdalo para tenerlo aquí.',
     emptyQuests: 'No hay misiones en tu registro. Acepta una en el juego y aparecerá aquí.',
+    noQuestieDb: 'El addon QuestieDB no está en tu juego: sin él, Twinmap no puede mostrar tus misiones, los PNJ ni los servicios. Aparecerán aquí en cuanto lo instales. No necesitas Questie.',
     emptyNearby: 'No hay nadie cerca. Sigue andando: aquí aparecerán los mercaderes, instructores y maestros de vuelo de alrededor.',
     allOut: 'Cada bloque de Ahora está en su propio panel. Cierra un panel para traer su bloque de vuelta aquí.',
   },

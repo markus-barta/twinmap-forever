@@ -199,6 +199,7 @@ export default {
     emptyAttention: 'Gerade braucht Euch nichts. Ein Tod oder ein erreichter Alarm im Auktionshaus erscheint hier.',
     emptyPins: 'Noch keine Markierung gespeichert. Klickt auf einen Ort der Karte und speichert ihn, um ihn hier zu behalten.',
     emptyQuests: 'Keine Quest in Eurem Questlog. Nehmt im Spiel eine an, dann erscheint sie hier.',
+    noQuestieDb: 'Das Addon QuestieDB ist nicht in Eurem Spiel: Ohne es kann Twinmap Eure Quests, NSC und Dienste nicht anzeigen. Sobald es installiert ist, erscheinen sie hier. Questie selbst braucht Ihr nicht.',
     emptyNearby: 'Niemand in der Nähe. Geht weiter: Händler, Lehrer und Flugmeister um Euch herum erscheinen hier.',
     allOut: 'Jeder Block von Jetzt liegt in einem eigenen Panel. Schließt ein Panel, um seinen Block hierher zurückzuholen.',
   },

@@ -91,7 +91,7 @@
   let log = $state.raw<LogQuest[]>([])
   window.twinmap.onQuests((status) => {
     quests = status.pins
-    if (status.log) log = status.log
+    if (status.log || status.questie === null) log = status.log ?? [] // QuestieDB gone: its quests go too
     if (status.fixed) fixed = status.fixed
   })
   // The route: kept by the app, from one run to the next and for every screen that shows it.
@@ -694,6 +694,7 @@
       {pos}
       {quests}
     {log}
+      noQuestieDb={!!setup?.gameFolder && !setup.questie}
       {fixed}
       side={char?.side}
       xpLevel={char ? (xp ? char.level : null) : undefined}

@@ -37,6 +37,7 @@
     pos,
     quests,
     log,
+    noQuestieDb = false, // the QuestieDB addon is not in the game: no quest can show, and the Quests block says so
     fixed,
     side,
     xpLevel, // the character's level, for XP: null at the level cap, undefined while it is not known
@@ -65,6 +66,7 @@
     pos: Position | undefined
     quests: QuestPin[]
     log: LogQuest[]
+    noQuestieDb?: boolean
     fixed: FixedPin[]
     side?: string
     xpLevel?: number | null
@@ -374,6 +376,8 @@
         {#if !folded.takes}{@render rows(lists.takes)}{/if}
       {/if}
     {/if}
+  {:else if noQuestieDb}
+    <p class="block-empty said"><b>{t('app.now.quests')}</b> {t('app.now.noQuestieDb')} <button class="btn" onclick={() => window.twinmap.openCurseForge('questie')}>{t('app.map.getAddon')}</button></p>
   {:else}
     <p class="block-empty"><b>{t('app.now.quests')}</b> {t('app.now.emptyQuests')}</p>
   {/if}

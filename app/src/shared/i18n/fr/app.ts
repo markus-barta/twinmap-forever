@@ -202,6 +202,7 @@ export default {
     emptyAttention: 'Rien ne vous attend pour l’instant. Une mort, ou une alerte de l’Hôtel des ventes atteinte, s’affiche ici.',
     emptyPins: 'Aucun repère enregistré pour l’instant. Cliquez sur un lieu de la carte et enregistrez-le pour le garder ici.',
     emptyQuests: 'Aucune quête dans votre journal. Acceptez-en une en jeu et elle s’affichera ici.',
+    noQuestieDb: 'L’addon QuestieDB n’est pas dans votre jeu : sans lui, Twinmap ne peut pas afficher vos quêtes, les PNJ et les services. Tout s’affichera ici dès qu’il sera installé. Questie lui-même n’est pas nécessaire.',
     emptyNearby: 'Personne à proximité. Avancez : les marchands, maîtres et maîtres de vol autour de vous s’afficheront ici.',
     allOut: 'Chaque bloc de Maintenant est dans son propre panneau. Fermez un panneau pour ramener son bloc ici.',
   },

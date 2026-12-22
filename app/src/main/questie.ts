@@ -22,6 +22,16 @@ import { gameLocale } from './client-files'
 /** The file of QuestieDB this app reads, in a game folder. Questie without it gives the app nothing. */
 export const questieFile = (gameFolder: string): string => join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc')
 
+/** That file as it stands, its size and when it was written; '' when it is not there. Another stamp: it was installed, updated or taken away. */
+export function questieStamp(gameFolder: string): string {
+  try {
+    const { size, mtimeMs } = statSync(questieFile(gameFolder))
+    return `${size} ${mtimeMs}`
+  } catch {
+    return ''
+  }
+}
+
 // Field numbers, from QuestieDB's src/meta/*Meta.lua.
 export const QUEST = { name: 1, startedBy: 2, finishedBy: 3, reqLevel: 4, level: 5, triggerEnd: 9, objectives: 10, zoneOrSort: 17 } as const
 export const NPC = { name: 1, spawns: 7, waypoints: 8, zone: 9, friendly: 13, sub: 14, flags: 15 } as const

@@ -358,6 +358,14 @@ body {
   font: var(--t-title);
   color: var(--gold-pale);
 }
+/* What is missing, said in the Now column too. */
+.block-empty.said {
+  display: block;
+}
+.block-empty.said .btn {
+  display: block;
+  margin-top: 8px;
+}
 .dv-host > .block > .block-empty,
 .block-home:has(.block-pull) .block-empty {
   display: block;

@@ -32,6 +32,7 @@ import { startBosses } from './bosses'
 import { sendLog, startGameLog, type Ask } from './gamelog'
 import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
+import { questieStamp } from './questie'
 import type { Answer, Asked, Placed, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
@@ -524,12 +525,18 @@ function createWindow(): void {
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
   // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
   let gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
+  // QuestieDB as its thread last opened it, and as the last look found it (look, below).
+  let questieRead = gameFolder ? questieStamp(gameFolder) : '', questieSeen = questieRead
+  const readQuestie = (): void => {
+    questieRead = questieSeen = gameFolder ? questieStamp(gameFolder) : ''
+    quests.stop()
+    quests = startQuests(gameFolder, tellQuests)
+  }
   const readGame = (): void => {
     gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
     tiles.stop()
     tiles = startTiles(gameFolder)
-    quests.stop()
-    quests = startQuests(gameFolder, tellQuests)
+    readQuestie()
     walks.stop()
     walks = startWalks(gameFolder)
   }
@@ -1133,10 +1140,7 @@ function createWindow(): void {
   // Another language spoken here: QuestieDB's thread, which writes the notes of the search, opens again in it.
   const speak = (code: unknown): string => {
     const was = langNow(), now = setLang(code)
-    if (now !== was) {
-      quests.stop()
-      quests = startQuests(gameFolder, tellQuests)
-    }
+    if (now !== was) readQuestie()
     return now
   }
   // A theme chosen in the settings (M29): kept, and every page shows it at once, a phone's too.
@@ -1281,6 +1285,14 @@ function createWindow(): void {
         }
       }
     }
+    // QuestieDB installed, updated or taken away under an open app: opened again once two looks find the same file, since
+    // it may still be being written.
+    const stamp = gameFolder ? questieStamp(gameFolder) : ''
+    if (stamp !== questieRead && stamp === questieSeen) {
+      record.say(`quests: QuestieDB ${stamp ? 'read again, its file changed' : 'is gone'}`)
+      readQuestie()
+    }
+    questieSeen = stamp
     // What the game says it has of the sends: a slot gone with no send beside it is a read that went wrong.
     const inbox = inboxFrom(link.snapshot().state.sections.inbox)
     if (inbox) record.note('game has', `send ${inbox.seq}, ${inbox.left} slots left${inbox.off ? `, ${inbox.off}` : ''}`)
