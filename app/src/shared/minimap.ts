@@ -112,34 +112,55 @@ const LIKE_LITTLE = 0.8
 // from its middle grey shows something.
 const OVER_DARK = 8
 const DARK = 0.01 // of the round middle, at least, stands out so on a dark one
+// A dark one stays dark with a few lit pixels, up to this part and fewer than those that stand out: the dots of the party, the top of a rock.
+const FEW_LIT = 0.04
+// On open water the shore is under the rim only: with nothing inside KEEP, a dark one is looked at up to here.
+const KEEP_DARK = 0.9
+const DARK_RIM = 0.005 // of the middle up to there, at least, stands out: less is the edges of the buttons
 // Of the pixels compared, the part that is surely of the map. A few white dots weigh more than a whole dark street: in Stratholme's, at the
 // true place, the minimaps are like the ground 0.77 as they are and 0.89 with the brightest 2% held down.
 const NOT_DOTS = 0.98
 
 const grey = (rgb: Uint8Array, i: number): number => rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114
 
-/** How much of the round middle of the minimap shows something, 0 to 1, and over which grey: LIT, or less on a dark one. */
-function shownPart(box: Box): { shown: number; over: number } {
+/** What a minimap shows: how much of its round middle shows something, 0 to 1, over which grey (LIT, or less on a dark one), and up to which part of its radius it is looked at. */
+interface Shown {
+  shown: number
+  over: number
+  keep: number
+}
+
+/** The greys of the middle of a minimap up to a part of its radius, the arrow left out: how many pixels, how many over LIT, and of each grey. */
+function greysOf(box: Box, keep: number): { all: number; lit: number; counts: Int32Array } {
   let all = 0, lit = 0
   const half = box.size / 2, counts = new Int32Array(256)
   for (let y = 0; y < box.size; y++) {
     for (let x = 0; x < box.size; x++) {
       const far = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half
-      if (far >= KEEP || far <= ARROW) continue
+      if (far >= keep || far <= ARROW) continue
       all++
       const g = grey(box.rgb, (y * box.size + x) * 3)
       counts[Math.round(g)]!++
       if (g > LIT) lit++
     }
   }
-  if (!all || lit / all >= SHOWN) return { shown: all ? lit / all : 0, over: LIT }
+  return { all, lit, counts }
+}
+
+function shownPart(box: Box): Shown {
+  const { all, lit, counts } = greysOf(box, KEEP), plain = { shown: all ? lit / all : 0, over: LIT, keep: KEEP }
+  if (plain.shown >= FEW_LIT) return plain
   let middle = 0
   for (let n = counts[0]!; n < all / 2; ) n += counts[++middle]!
   // Dark ground is not black, and something stands out from it: else it is a small room on the black, or on the plain grey an addon lays there.
   const over = middle + OVER_DARK
-  let dark = 0
-  for (let g = over + 1; g <= LIT; g++) dark += counts[g]!
-  return middle > BLACK && dark >= all * DARK ? { shown: dark / all, over } : { shown: lit / all, over: LIT }
+  if (middle <= BLACK || over >= LIT) return plain
+  const outOf = (of: Int32Array): number => of.subarray(over + 1, LIT + 1).reduce((n, count) => n + count, 0)
+  const dark = outOf(counts)
+  if (dark >= all * DARK && (plain.shown < SHOWN || dark > lit)) return { shown: dark / all, over, keep: KEEP }
+  if (plain.shown >= SHOWN) return plain
+  const wide = greysOf(box, KEEP_DARK), rim = outOf(wide.counts) / wide.all
+  return rim >= DARK_RIM ? { shown: rim, over, keep: KEEP_DARK } : plain
 }
 
 /** A picture at fewer pixels: each the mean of a square of `step`. */
@@ -174,23 +195,23 @@ interface Template {
 }
 
 // What was made of a minimap, while it is the one being looked for: a dungeon has up to some eighty pictures it is looked for in.
-const made = new WeakMap<Box, { shown: number; over: number; templates: Map<string, Template> }>()
-const madeOf = (box: Box): { shown: number; over: number; templates: Map<string, Template> } => made.get(box) ?? (made.set(box, { ...shownPart(box), templates: new Map() }), made.get(box)!)
+const made = new WeakMap<Box, Shown & { templates: Map<string, Template> }>()
+const madeOf = (box: Box): Shown & { templates: Map<string, Template> } => made.get(box) ?? (made.set(box, { ...shownPart(box), templates: new Map() }), made.get(box)!)
 
 function templateOf(box: Box, across: number, step: number, thin: number): Template {
-  const { templates, over } = madeOf(box), key = `${across} ${step} ${thin}`
-  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin, over))
+  const { templates, over, keep } = madeOf(box), key = `${across} ${step} ${thin}`
+  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin, over, keep))
   return templates.get(key)!
 }
 
-function newTemplate(box: Box, across: number, step: number, thin: number, over: number): Template {
+function newTemplate(box: Box, across: number, step: number, thin: number, over: number, keep: number): Template {
   const size = Math.round(across / step), per = box.size / size
   // Every pixel of the round middle first: its grey, and whether the minimap shows anything there.
   const greys = new Float32Array(size * size), counts = new Uint8Array(size * size), lit = new Uint8Array(size * size)
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const far = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2)
-      if (far >= KEEP || far <= ARROW) continue
+      if (far >= keep || far <= ARROW) continue
       // The mean of the pixels of the screen under this one.
       const x0 = Math.floor(x * per), x1 = Math.max(x0 + 1, Math.floor((x + 1) * per)), y0 = Math.floor(y * per), y1 = Math.max(y0 + 1, Math.floor((y + 1) * per))
       let g = 0

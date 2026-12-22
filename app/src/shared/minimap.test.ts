@@ -61,6 +61,21 @@ test('a minimap that shows nothing but the dots of the party is not a place', ()
   expect(locate(levelsOf(rooms(700, 640)), { size, rgb }, 0)).toBeNull()
 })
 
+test('on dark open water the shore is enough around the last place, under the rim or with a few lit dots', () => {
+  // The cove of the ship in Deadmines: water, and rocks a little lighter than it west of u 1300.
+  const land = rooms(700, 640), grey = land.grey.map((g, i) => (i % 700 < 300 ? 22 + (g >> 4) : 14)), cove: Mosaic = { ...land, grey }, levels = levelsOf(cove)
+  const near = (u: number, v: number, box: Box): void => {
+    const found = locate(levels, box, 0, { u: u + 5, v: v - 4 })!
+    expect(found.score).toBeGreaterThan(0.9)
+    expect(Math.hypot(found.u - u, found.v - v)).toBeLessThanOrEqual(3)
+  }
+  near(1424, 2300, shown(cove, 1424, 2300, 238)) // the shore 124 yards away: past 0.8 of the radius, within 0.9
+  const party = shown(cove, 1390, 2300, 238)
+  for (const [x, y] of [[119, 145], [105, 150], [130, 160], [140, 100]]) for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) party.rgb.set([90, 160, 240], ((y! + dy) * 238 + x! + dx) * 3)
+  near(1390, 2300, party)
+  expect(locate(levels, shown(cove, 1500, 2300, 238), 0, { u: 1500, v: 2300 })).toBeNull() // water alone
+})
+
 test('the arrow in the middle of the minimap says which way the character faces', () => {
   // A light arrow on a brown floor: its eye (dark blue) at the back, its point at the front.
   const arrow = (degrees: number): Box => {

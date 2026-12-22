@@ -198,3 +198,20 @@ test('with the app\'s setting off, or the app not heard, it does not run', () =>
   quiet.run(2);
   assert.equal(untouched(quiet), 'true');
 });
+
+// Patch 1.60.2 keeps C_Navigation for the game's own code, but for GetNextWaypointForMap (its PTR, build 71567).
+test('with C_Navigation closed to addons, nothing is asked, pinned or hidden, and no place is told', () => {
+  const addon = world();
+  addon.lua(`C_Navigation = { GetNextWaypointForMap = function() ASKED = true end }; TOUCHED = 0
+    for _, name in ipairs({ "SetSuperTrackedMapPin", "ClearSuperTrackedMapPin", "SetSuperTrackedQuestID", "SetSuperTrackedUserWaypoint" }) do
+      local was = C_SuperTrack[name]; C_SuperTrack[name] = function(...) TOUCHED = TOUCHED + 1; return was(...) end
+    end
+    local was = SuperTrackedFrame.SetAlpha; SuperTrackedFrame.SetAlpha = function(...) TOUCHED = TOUCHED + 1; return was(...) end`);
+  enter(addon);
+  assert.ok(over(addon, 5).every((p) => p === null), 'no place');
+  assert.ok(positions(addon).some((p) => p.inst), 'the dungeon is told all the same, for the minimap');
+  assert.equal(lastFar(addon), undefined);
+  leave(addon);
+  assert.equal(addon.lua('return TOUCHED == 0 and ASKED == nil'), 'true', 'what the player tracks is left alone');
+  assert.equal(untouched(addon), 'true');
+});
