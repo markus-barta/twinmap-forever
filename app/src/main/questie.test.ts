@@ -228,9 +228,12 @@ test('fishing pools and catches are pinned from GatherLite, named by QuestieDB w
   const oily = catches.find((p) => p.caught!.some(([item]) => item === 6358))!
   expect(oily.caught!.find(([item]) => item === 6358)![1]).toBe('Bouche-noire huileux')
   expect(catches.flatMap((p) => p.caught!).find(([item]) => item === 6291)![1]).toBe('Raw Brilliant Smallfish')
-  // The pools of a place: wreckage, debris and chests first, so that a school is drawn over them.
+  // The pools of a place: wreckage and debris first, so that a school is drawn over them.
   const first = (group: string): number => pools.findIndex((p) => p.kind === group)
   expect(first('wreckage')).toBeLessThan(first('oily'))
+  expect(first('debris')).toBeLessThan(first('firefin'))
+  // What GatherLite calls a battered chest is a school of Firefin Snapper.
+  expect(pools.find((p) => p.kind === 'firefin')!.name).toBe('Firefin Snapper School')
 })
 
 test('with the game in another language, ore and herbs are still told by their English names and shown by the translated ones', () => {

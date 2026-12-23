@@ -433,7 +433,7 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     return typeof name === 'string' && name ? name : english
   }
   const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
-  // Wreckage, debris and chests come first in the table: a school at the same place is drawn over them.
+  // Wreckage and debris come first in the table: a school at the same place is drawn over them.
   for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
   const fishName = new Map(Object.entries(FISH).map(([item, english]) => [+item, named('Item', +item, english)]))
   for (const [area, x, y, ...counts] of CATCHES) {
@@ -445,7 +445,7 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
 }
 
 /** The English names of the pools, where the player's QuestieDB has none. */
-const POOL_ENGLISH: Record<PoolGroup, string> = { oily: 'Oily Blackmouth School', sagefish: 'Sagefish School', wreckage: 'Floating Wreckage', debris: 'Floating Debris', chest: 'Battered Chest' }
+const POOL_ENGLISH: Record<PoolGroup, string> = { oily: 'Oily Blackmouth School', sagefish: 'Sagefish School', wreckage: 'Floating Wreckage', debris: 'Floating Debris', firefin: 'Firefin Snapper School' }
 
 const SPREAD = 4 // percent of a zone's map: two places of one target closer than this are one icon
 const ICONS_A_QUEST = 40

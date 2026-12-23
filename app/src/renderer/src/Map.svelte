@@ -153,7 +153,8 @@
       return []
     }
   }
-  let kindsOff = $state(savedList('kindsOff'))
+  // Firefin Snapper schools were named Battered Chest up to 1.12.0: turned off then, they stay off.
+  let kindsOff = $state(savedList('kindsOff').map((k) => (k === 'fishing:chest' ? 'fishing:firefin' : k)))
   let hideGrey = $state(savedList('hideGrey'))
   // Ore, herbs and fishing, character by character (layers.ts): who is the character shown, whose profession and choice count.
   let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))

@@ -700,7 +700,8 @@ function readToc(file) {
 
 // addons: the AddOns folder the fonts and the slots are read from, as the app wrote them; without it there are none.
 // locale: the language of the game (GetLocale()), enUS without it.
-function loadAddon(dir, { addons, locale } = {}) {
+// before: Lua run before the addon is, for what of the game it looks for as it loads.
+function loadAddon(dir, { addons, locale, before } = {}) {
   const name = path.basename(dir), toc = readToc(path.join(dir, name + '.toc'));
   const L = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
@@ -746,6 +747,7 @@ function loadAddon(dir, { addons, locale } = {}) {
   // The game draws its random numbers anew at each start; this VM would give the same ones every time.
   lauxlib.luaL_dostring(L, to_luastring(`math.randomseed(${Date.now() % 2 ** 31 ^ (Math.random() * 2 ** 31)})`));
   if (locale) lauxlib.luaL_dostring(L, to_luastring(`GAME.locale = ${JSON.stringify(locale)}`));
+  if (before && lauxlib.luaL_dostring(L, to_luastring(before)) !== lua.LUA_OK) throw new Error(to_jsstring(lua.lua_tostring(L, -1)));
   const run = () => {
     for (const f of toc.files) call('T_load', name, fs.readFileSync(path.join(dir, f), 'utf8'), f);
   };

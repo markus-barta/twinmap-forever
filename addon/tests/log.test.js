@@ -243,6 +243,38 @@ test('every catch of fishing is written down with its item, the object it came f
   assert.ok(!('error' in logFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }), texts[0])));
 });
 
+test('a catch told in yards says which way the character faces and the pool the mouse was on', () => {
+  const addon = loadAddon(DIR, { before: `Enum = Enum or {}; Enum.TooltipDataType = { Object = 4 }
+    TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) TIP = function(name) fn(nil, { lines = { { leftText = name } } }) end end }` });
+  addon.lua(IRONFORGE);
+  addon.fire('PLAYER_LOGIN');
+  addon.lua('TwinmapForeverDB.inbox = { id = "test", seq = 1, parts = { log = true } }; GAME.north, GAME.west, GAME.facing = -8881.4, 747.3, 5.5193');
+  addon.fire('PLAYER_ENTERING_WORLD');
+  const fish = (before) => {
+    addon.lua(`${before}; GAME.fishing = true; GAME.loot = { "GameObject-0-5250-0-11-35591-0000ABCDEF" }; GAME.lootItems = { "|cffffffff|Hitem:6358::::::::20:::::::|h[x]|h|r" }`);
+    addon.fire('LOOT_OPENED');
+  };
+  fish(''); // no pool seen
+  fish('TIP("Oily Blackmouth School"); TIP("Fishing Bobber")'); // the bobber does not take the pool's place
+  fish('GAME.west = 751'); // a few steps along the shore
+  fish('GAME.west = 760'); // somewhere else
+  fish('TIP("Косяк шалфокуня")'); // another language
+  addon.run(46);
+  fish(''); // long after
+  fish('issecretvalue = function(v) return v == GAME.facing or v == "Sagefish School" end; TIP("Sagefish School")'); // what the game hides
+  const { sessions, texts } = logout(addon);
+  assert.deepEqual(sessions[0].e.filter((e) => e[0] === 'fish').map((e) => [e.length, ...e.slice(8)]), [
+    [12, -8881.4, 747.3, 5.5193, 0],
+    [12, -8881.4, 747.3, 5.5193, 180682],
+    [12, -8881.4, 751, 5.5193, 180682],
+    [12, -8881.4, 760, 5.5193, 0],
+    [12, -8881.4, 760, 5.5193, 180663],
+    [12, -8881.4, 760, 5.5193, 0],
+    [12, -8881.4, 760, -1, 0],
+  ]);
+  assert.ok(!('error' in logFor(new URLSearchParams({ app: '1.12.0', build: '1.60.1.71139', locale: 'enUS' }), texts[0])));
+});
+
 test('an objective of a quest that moves on is written down where it moved, every step', () => {
   const addon = world('true');
   addon.lua(`QUESTS = { [1] = { questID = 26, isHeader = false } }; KILLED = 0

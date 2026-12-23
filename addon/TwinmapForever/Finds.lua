@@ -10,6 +10,9 @@
 -- Entry "fish": every item of every catch (IsFishingLoot), not once a session: the item's number, the object it came
 -- from (a pool, or the bobber: whatever the game names as the source; 0 when it names none), then the place, the
 -- character's and not the bobber's. Where fish are caught and pools appear, for the Fishing layer (M33-F3).
+-- Where the place has its yards, two numbers more (M33-F5): the way the character faces (radians, 0 north, growing to the
+-- west; -1 when the game does not say), the bobber being some 13 yards ahead, and the pool that was under the mouse a
+-- little before from the same place (0: none). The game names the bobber as the source of every catch, never the pool.
 -- Entry "talk": an NPC the player talked to (its window opened: gossip, vendor, quest, trainer,
 -- flights, bank), the creature's number, then the place: a few steps from the NPC itself. The app
 -- sends it only where QuestieDB lacks the NPC or has it somewhere else (M15-F24).
@@ -112,6 +115,39 @@ local function Talk(event)
   end
 end
 
+-- The pools by the name in their tooltip, which on Forever has no number: one number a kind, in every language the names
+-- are known in (Wowhead's pages of WoW: Forever, 23 December 2026). In French and Portuguese debris and wreckage have one name.
+-- ponytail: no Chinese names; there the pool is not told, the facing is.
+local POOLS = {}
+for id, names in pairs({
+  [180655] = { "Floating Debris", "Schwimmende Trümmer", "Restos flotando", "Плавающий мусор", "표류하는 파편" },
+  [180685] = { "Floating Wreckage", "Treibende Wrackteile", "Restos de un naufragio", "Débris flottants", "Destroços Flutuantes", "Плавающие обломки", "표류하는 잔해" },
+  [180683] = { "Firefin Snapper School", "Feuerflossenschnapperschwarm", "Banco de pargos de fuego", "Banc de lutjans de nagefeu", "Cardume de Pargos Pinafogos", "Косяк огнеперого снеппера", "불지느러미퉁돔 떼" },
+  [180682] = { "Oily Blackmouth School", "Schwarm öliger Schwarzmaulfische", "Banco de bocanegra graso", "Banco de bocanegras grasos", "Banc de bouches-noires huileux", "Cardume de Bocaneras Oleosos", "Косяк масляного черноротика", "기름기 많은 아귀 떼" },
+  [180663] = { "Sagefish School", "Weisenfischschwarm", "Banco de sabiolas", "Banc de sagerelles", "Cardume de Sabichões", "Косяк шалфокуня", "총명어 떼" },
+}) do
+  for _, name in ipairs(names) do POOLS[name:lower()] = id end
+end
+
+-- The last pool under the mouse: { its number, when, where the character stood }. It is the pool fished for as long as a
+-- bobber may be out and a little more, from about the same place.
+local SEEN_FOR, SEEN_NEAR = 45, 5 -- seconds, yards
+local seen
+local function Pool(north, west)
+  if seen and GetTime() - seen[2] <= SEEN_FOR and (seen[3] - north) ^ 2 + (seen[4] - west) ^ 2 <= SEEN_NEAR ^ 2 then return seen[1] end
+  return 0
+end
+if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object then
+  Try(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Object, function(_, data)
+    if not ns.Logging() or ns.Inside() then return end
+    local line = type(data) == "table" and type(data.lines) == "table" and data.lines[1]
+    local id = POOLS[(line and Str(line.leftText) or ""):lower()]
+    if not id then return end
+    local _, _, _, _, north, west = ns.Place()
+    if north then seen = { id, GetTime(), north, west } end
+  end)
+end
+
 -- What each objective of each quest in the log has done so far: one that moves on is written down.
 local done = {} -- quest -> { fulfilled, ... }
 local function Objectives()
@@ -164,7 +200,10 @@ frame:SetScript("OnEvent", function(_, event)
       end
       local item = fishing and Num(tonumber((Str(Try(GetLootSlotLink, slot)) or ""):match("item:(%d+)") or ""))
       local place = item and { ns.Place() }
-      if place and place[1] then ns.Log("fish", item, from or 0, unpack(place)) end
+      if place and place[1] then
+        if place[6] then place[7], place[8] = Num(Try(GetPlayerFacing)) or -1, Pool(place[5], place[6]) end
+        ns.Log("fish", item, from or 0, unpack(place))
+      end
     end
   else
     Objectives()
