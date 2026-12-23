@@ -195,7 +195,7 @@ export default {
     stopFollowing: 'Nicht mehr folgen',
     // A stop of the route is a "Wegpunkt" (glossary): shorter than "Zur Route hinzufügen" on a small button.
     addToRoute: 'Wegpunkt setzen',
-    inRoute: 'Bereits Wegpunkt',
+    removeStop: 'Wegpunkt entfernen',
     save: 'Speichern',
     remove: 'Entfernen',
     noAnswer: 'Noch keine Antwort vom Spiel. Es übernimmt die Markierung, sobald Ihr nicht mehr im Kampf seid.',

@@ -195,7 +195,7 @@ export default {
     stopFollowing: 'Ne plus suivre',
     // A stop of the route is an "étape": shorter than "Ajouter à l’itinéraire" on a small button.
     addToRoute: 'Ajouter une étape',
-    inRoute: 'Déjà une étape',
+    removeStop: 'Retirer l’étape',
     save: 'Enregistrer',
     remove: 'Supprimer',
     noAnswer: 'Pas encore de réponse du jeu. Il recevra le repère dès que vous serez hors combat.',

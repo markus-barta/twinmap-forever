@@ -200,7 +200,7 @@ export default {
     sent: '전송됨',
     stopFollowing: '추적 중지',
     addToRoute: '경로에 추가',
-    inRoute: '경로에 포함됨',
+    removeStop: '경로에서 삭제',
     save: '저장',
     remove: '삭제',
     noAnswer: '아직 게임의 응답이 없습니다. 전투가 끝나면 핀이 게임에 전달됩니다.',

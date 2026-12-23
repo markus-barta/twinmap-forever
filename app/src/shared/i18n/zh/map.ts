@@ -199,7 +199,7 @@ export default {
     sent: '已发送',
     stopFollowing: '停止追踪',
     addToRoute: '加入路线',
-    inRoute: '已在路线中',
+    removeStop: '移出路线',
     save: '保存',
     remove: '移除',
     noAnswer: '游戏尚未回应。脱离战斗后，游戏才会接收该标记。',

@@ -287,10 +287,10 @@ export default {
     sending: 'Sending',
     sent: 'Sent',
     stopFollowing: 'Stop following',
-    // The second button: In route when the point is already a stop. Short.
+    // The second button: Remove stop when the point is already a stop, which it takes out of the route. Short.
     addToRoute: 'Add to route',
-    inRoute: 'In route',
-    // The third button: Save keeps the point among My pins, Remove takes a saved one away. Short.
+    removeStop: 'Remove stop',
+    // The third button: Save keeps the point among My pins, Remove takes a saved one away. Both on a temporary pin set in the game. Short.
     save: 'Save',
     remove: 'Remove',
     // Under the buttons, when the game said nothing of the point sent.

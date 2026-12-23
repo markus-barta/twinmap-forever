@@ -197,7 +197,7 @@ export default {
     sent: 'Отправлено',
     stopFollowing: 'Не следовать',
     addToRoute: 'В маршрут',
-    inRoute: 'Уже в маршруте',
+    removeStop: 'Из маршрута',
     save: 'Сохранить',
     remove: 'Удалить',
     noAnswer: 'Игра пока не ответила. Она примет точку, когда вы выйдете из боя.',

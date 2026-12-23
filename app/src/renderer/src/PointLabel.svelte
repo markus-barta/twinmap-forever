@@ -2,8 +2,8 @@
   // The label on a point of the map: its name, where it is, how far and how long on foot. It opens
   // on the side with the most room, some way off, and a gold line ties it to the point. Send to game has the game's
   // arrow follow the point, and says Sent once the addon tells it has it; on the point the game
-  // follows the same button is Stop following. Add to route puts it at the end of the route. Save keeps the point among My pins; a saved one is
-  // renamed by writing over its name, and Remove takes it away. On the door of a dungeon, Dungeon Map opens its own map.
+  // follows the same button is Stop following. Add to route puts it at the end of the route; on a stop of the route the same button takes it out. Save keeps the point among
+  // My pins; a saved one is renamed by writing over its name, and Remove takes it away, as it does a temporary one. On the door of a dungeon, Dungeon Map opens its own map.
   import type { Point } from '../../shared/geo'
   import { labelPlace, type Size } from '../../shared/point-label'
   import { arrived, type Inbox } from '../../shared/send'
@@ -31,8 +31,9 @@
     following = false, // the game's arrow follows this very point
     onunfollow, // asks the game to let it go: answers as onsend does
     routed, // the point is already a stop of the route
-    onroute, // adds the point to the route
+    onroute, // adds the point to the route, or takes it out
     saved, // the point is one of My pins
+    temp = false, // the point is a temporary pin, set in the game: there until the character is at it
     onsave,
     onrename,
     onremove,
@@ -60,6 +61,7 @@
     routed: boolean
     onroute: () => void
     saved: boolean
+    temp?: boolean
     onsave: () => void
     onrename: (name: string) => void
     onremove: () => void
@@ -144,8 +146,9 @@
   {/if}
   <div class="go">
     <button class="btn send" disabled={!sending.can} aria-busy={phase === 'sending'} onclick={go}>{phase === 'sending' ? t('map.label.sending') : phase === 'sent' ? t('map.label.sent') : following ? t('map.label.stopFollowing') : t('map.label.send')}</button>
-    <button class="btn" disabled={routed} onclick={onroute}>{routed ? t('map.label.inRoute') : t('map.label.addToRoute')}</button>
-    {#if saved}<button class="btn" onclick={onremove}>{t('map.label.remove')}</button>{:else}<button class="btn" onclick={onsave}>{t('map.label.save')}</button>{/if}
+    <button class="btn" onclick={onroute}>{routed ? t('map.label.removeStop') : t('map.label.addToRoute')}</button>
+    {#if !saved}<button class="btn" onclick={onsave}>{t('map.label.save')}</button>{/if}
+    {#if saved || temp}<button class="btn" onclick={onremove}>{t('map.label.remove')}</button>{/if}
   </div>
   {#if note || !sending.can}<p class="dim why" role="status">{note || sending.why}</p>{/if}
 </div>
@@ -254,13 +257,11 @@
   }
   .go {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 9px;
   }
   /* The maps take the whole row, and go on to the next one when there are many. */
-  .maps {
-    flex-wrap: wrap;
-  }
   .maps .btn {
     flex: 1;
   }

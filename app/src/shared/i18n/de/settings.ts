@@ -70,6 +70,15 @@ export default {
     hint: 'Als Weltkarte wird sie wie die Karte des Spiels gezeichnet, jede Zone wie erkundet, ohne die Ortsnamen von Twinmap. Die 3D-Ansicht bleibt bei der Minikarte.',
   },
 
+  again: {
+    label: 'Zurück zu Eurem Charakter',
+    after10: 'Nach 10 Sekunden',
+    after30: 'Nach 30 Sekunden',
+    after60: 'Nach 1 Minute',
+    after0: 'Nie',
+    hint: 'Wenn „Folgen“ an ist und Ihr die Karte verschiebt und dann in Ruhe lasst. Ist „Folgen“ aus, bleibt die Karte, wo Ihr sie hingeschoben habt.',
+  },
+
   arrow: {
     title: 'Pfeil',
     colour: 'Farbe',

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GameMap } from './maps'
-import { addStop, advance, bandOf, followed, gameRouteFrom, inRoute, inWalkOrder, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeNews, type Route, type Stop } from './route'
+import { addStop, advance, bandOf, followed, gameRouteFrom, inWalkOrder, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeLegs, routeNews, stopAt, type Route, type Stop } from './route'
 
 const stop = (name: string, x: number, y = 0, continent: 0 | 1 = 0): Stop => ({ name, continent, at: { x, y }, pin: { m: 1432, x: 10, y: 20 } })
 const five = (): Route => ['a', 'b', 'c', 'd', 'e'].reduce((route, name, i) => addStop(route, stop(name, i)), noRoute())
@@ -10,8 +10,9 @@ test('stops are added at the end, once each, up to a limit', () => {
   const route = five()
   expect(names(route)).toBe('abcde')
   expect(addStop(route, stop('again', 2)), 'the same point twice').toBe(route)
-  expect(inRoute(route, 0, { x: 2, y: 0 })).toBe(true)
-  expect(inRoute(route, 1, { x: 2, y: 0 }), 'the other continent').toBe(false)
+  expect(stopAt(route, 0, { x: 2, y: 0 })).toBe(2)
+  expect(stopAt(route, 1, { x: 2, y: 0 }), 'the other continent').toBe(-1)
+  expect(stopAt(advance(advance(advance(route))), 0, { x: 2, y: 0 }), 'a stop already walked to').toBe(-1)
   // A stop already done may be asked for again: the list of the stops (NextStop.svelte) may hold one place twice, never twice among those to walk.
   expect(names(addStop(advance(route), stop('a', 0)))).toBe('abcdea')
   let full = noRoute()
@@ -97,4 +98,15 @@ test('stops go in the order to walk them, each time the nearest on foot of those
   // No way known at all: as the crow flies. The character nowhere known: as given.
   expect((await inWalkOrder({ continent: 0, at: { x: 0, y: 0 } }, [c, a, b], async (_, to) => to.map(() => null))).map((s) => s.name).join('')).toBe('abc')
   expect((await inWalkOrder(null, [c, a], foot)).map((s) => s.name).join('')).toBe('ca')
+})
+
+test('the legs still to walk start at the last stop done, or at the next where the journey leads there, and none crosses the sea', () => {
+  const names = (route: Route, led: boolean): string[] => routeLegs(route, led).map((leg) => leg.map((s) => s.name).join('-'))
+  expect(names(five(), false)).toEqual(['a-b', 'b-c', 'c-d', 'd-e'])
+  const third = { ...five(), next: 2 }
+  expect(names(third, false)).toEqual(['b-c', 'c-d', 'd-e'])
+  expect(names(third, true)).toEqual(['c-d', 'd-e'])
+  expect(names({ ...five(), next: 5 }, false)).toEqual([])
+  const over = [stop('a', 0), stop('b', 1), stop('c', 0, 0, 1), stop('d', 1, 0, 1)].reduce(addStop, noRoute())
+  expect(names(over, false)).toEqual(['a-b', 'c-d'])
 })

@@ -1,11 +1,12 @@
 <script lang="ts">
   // The map: the game's own pictures of the two continents, the names of the zones, and the
-  // character as an arrow. It follows the character until the player drags the map away.
+  // character as an arrow. It follows the character until the player drags the map away, and again a little after.
   // Inside a dungeon or a raid it shows that instead: its rooms, its bosses, its entrance.
   import { TILES } from './web'
   import { battlePoints } from '../../shared/battleground'
   import { layout as sides, setMapRight } from './frame.svelte'
   import { arrow as arrowLook } from './arrow.svelte'
+  import { again } from './follow.svelte'
   import { graphics, setGraphics } from './graphics.svelte'
   import { lower, QUALITIES, qualityOf, type Quality } from '../../shared/quality'
   import DungeonsAsk from './DungeonsAsk.svelte'
@@ -54,7 +55,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { ARRIVE, inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, noRoute, routeLegs, stopAt, type Route, type Stop } from '../../shared/route'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -75,7 +76,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onunroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -103,6 +104,9 @@
   let maps = $state<GameMap[]>([])
   let continent = $state<Continent>(0)
   let following = $state(true)
+  // Follow is on, but the map was moved away by hand: it goes back to the character once it is left alone for as long as
+  // chosen in Settings (follow.svelte.ts). Not after Follow turned off, nor after a place opened on purpose.
+  let paused = $state(false)
   let zoom = $state(2)
   let offMap = $state(false)
   let interiors: Interiors | undefined
@@ -114,7 +118,7 @@
   // A dungeon or a raid opened from outside it (the button on its door, the search): the map shows it
   // until Back, or until the character goes into an instance or out of one. inst: the one the
   // character was in then. The rest is the view to go back to, and its name.
-  let browsing = $state<{ inst: number | null; continent: Continent; center: L.LatLng; zoom: number; following: boolean; dungeon: boolean; from: string } | null>(null)
+  let browsing = $state<{ inst: number | null; continent: Continent; center: L.LatLng; zoom: number; following: boolean; paused: boolean; dungeon: boolean; from: string } | null>(null)
 
   // The layers the player wants on the map: remembered from one run of the app to the next.
   // The flight routes started ticked until 1.3.1, and every choice is saved from the first run: they are unticked once
@@ -241,6 +245,7 @@
   const savedIndex = $derived(labelled ? savedAt(myPins, labelled.continent, labelled.units) : -1)
   const savedForGood = $derived(savedIndex >= 0 && !myPins[savedIndex]!.temp)
   const pointName = $derived(!labelled ? '' : savedIndex >= 0 ? myPins[savedIndex]!.name : labelled.plain ? `${labelled.title} ${labelled.where}` : labelled.title)
+  const stopIndex = $derived(labelled ? stopAt(route, labelled.continent, labelled.units) : -1)
   const asStop = (): Stop | null => labelled && { name: pointName, continent: labelled.continent, at: { ...labelled.units }, pin: labelled.pin && { ...labelled.pin } }
 
   // Leaflet's plain coordinates: a map unit is a pixel of zoom 0, north is up.
@@ -940,7 +945,7 @@
   let partShown = $state(0)
   function showPart(i: number): void {
     if (!map || !parts[i]) return
-    following = false
+    stay()
     partShown = i
     map.fitBounds(boundsOfBox(parts[i].box), { animate: false })
   }
@@ -984,9 +989,9 @@
     // Opened from another dungeon opened so: Back still goes to where the player was before the first.
     if (!browsing) {
       const center = map.getCenter(), found = inside ? undefined : zoneAt(maps, continent, { x: center.lng, y: -center.lat })
-      browsing = { inst: pos?.inst?.id ?? null, continent, center, zoom: map.getZoom(), following, dungeon: inside !== null, from: inside?.name ?? found?.zone.name ?? NAMES[continent] }
+      browsing = { inst: pos?.inst?.id ?? null, continent, center, zoom: map.getZoom(), following, paused, dungeon: inside !== null, from: inside?.name ?? found?.zone.name ?? NAMES[continent] }
     }
-    following = false
+    stay()
     showInside(m, wing)
     arrow.remove() // the character is not in there
     return true
@@ -998,6 +1003,7 @@
     if (!map || !from) return
     browsing = null
     following = from.following
+    paused = from.paused
     if (!from.dungeon) {
       show(from.continent, false)
       map.setView(from.center, from.zoom, { animate: false })
@@ -1008,8 +1014,8 @@
   // A continent picked while the character is in a dungeon stays on show, as a dungeon opened from outside does:
   // until Back, Follow, or the character going out of the instance or into another.
   function choose(which: Continent): void {
-    const keep = browsing?.inst != null ? browsing : inside && pos?.inst ? { inst: pos.inst.id, following: true, dungeon: true, from: inside.name } : null
-    following = false
+    const keep = browsing?.inst != null ? browsing : inside && pos?.inst ? { inst: pos.inst.id, following: true, paused: false, dungeon: true, from: inside.name } : null
+    stay()
     show(which, true)
     if (keep && map) browsing = { ...keep, continent: which, center: map.getCenter(), zoom: map.getZoom() }
   }
@@ -1023,7 +1029,7 @@
     // Someone inside a dungeon: its map, on that place, and the panel of the trainer standing there. Where the app has
     // no rooms of the dungeon, its door on the world map.
     if (to.dungeon?.at && openDungeon(to.dungeon.id, to.dungeon.wing)) {
-      following = false
+      stay()
       const id = to.dungeon.id, there = fixed.find((p) => p.inside?.map === id && p.name === to.title)
       // With the entrance it is walked to from: the one of its door, else the dungeon's.
       const door = MORE_DOORS.find((d) => d.map === id && d.entrance === there?.inside?.door)?.inside ?? [...DUNGEON_PINS, ...NEW_DUNGEON_PINS].find((d) => d.map === id && d.entrance)?.entrance
@@ -1032,7 +1038,7 @@
       if (there) insideNpc = { ...there }
       return
     }
-    following = false
+    stay()
     if (inside || continent !== to.continent) show(to.continent, false)
     const view = map
     // whole: a zone was asked for, and all of it is put in view.
@@ -1093,8 +1099,43 @@
     ring.setLatLng(at(to.at)).addTo(map)
   }
 
+  // The map goes to a place opened on purpose, and stays there until Follow.
+  function stay(): void {
+    following = paused = false
+  }
+  // The map is moved by hand: Follow only waits, unless it was off.
+  function letGo(): void {
+    paused ||= following
+    following = false
+  }
+  // The wait before the map goes back: the line on the Follow button, whose end is the end of the wait. It starts again at
+  // every touch of the map, and stands still while something is open on it or a button is held down.
+  const waits = $derived(paused && !following && again.after > 0)
+  let askDungeons = $state(false) // the question of switch3d
+  const busy = $derived(!!labelled || !!insideNpc || layersOpen || pvpOpen || askDungeons)
+  let held = $state(false)
+  let wait: Animation | undefined
+  function drain(line: HTMLElement): { destroy: () => void } {
+    const run = line.animate({ transform: ['scaleX(1)', 'scaleX(0)'] }, { duration: again.after * 1000, fill: 'forwards', easing: still() ? 'steps(10)' : 'linear' })
+    run.onfinish = follow
+    if (busy || held) run.pause()
+    wait = run
+    return { destroy: () => (run.cancel(), (wait = undefined)) }
+  }
+  function stir(): void {
+    if (wait) wait.currentTime = 0
+  }
+  $effect(() => {
+    const stop = busy || held
+    if (!waits || !again.after || !wait) return
+    stir()
+    if (stop) wait.pause()
+    else wait.play()
+  })
+
   function follow(): void {
     following = !following
+    paused = false
     if (!following) return
     browsing = null // back to the character, out of whatever was opened to look at
     place(true)
@@ -1295,7 +1336,6 @@
   // "3D Dungeon (Experimental)" is on in Settings > Graphics.
   const worldShown = (): string | undefined => (inside ? (graphics.dungeons ? dungeonFolder(inside.id) : undefined) : WORLDS.find((w) => w.continent === continent)?.name)
   // The 2D/3D switch and its key. Inside a dungeon with the option off it asks instead, and Settings is one click away.
-  let askDungeons = $state(false)
   function switch3d(): void {
     if (inside && !graphics.dungeons && !threeD) askDungeons = true
     else void view3d(!threeD)
@@ -1447,7 +1487,7 @@
         terrain ??= new Terrain(terrainHost, ready)
         // For the trials (design/terrain3d): the view within reach of a script, when the page is told so.
         if (localStorage.getItem('trial')) (window as unknown as { terrain3d: unknown }).terrain3d = terrain
-        terrain.onGrab = () => (following = false)
+        terrain.onGrab = letGo
         terrain.zoomAtCursor(!following)
         const body = new Arrow3d(terrain)
         terrain.onBefore = () => {
@@ -1556,7 +1596,20 @@
     made.setView([-128, 128], 2)
     made.setMaxBounds(WORLD_BOUNDS.pad(0.2)) // after a view: leaflet-rotate asks for the centre as the bounds are set
     pins.addTo(made)
-    made.on('dragstart', () => (following = false))
+    made.on('dragstart', letGo)
+    // What counts as touching the map: anything over it, its buttons and the 3D view included. A pointer the browser says
+    // moved, though it stands where it was, does not: the map moved under it.
+    const over = holder.parentElement!, off = new AbortController(), heard = { capture: true, passive: true, signal: off.signal }
+    let was = ''
+    over.addEventListener('pointermove', (e) => {
+      const now = `${e.clientX} ${e.clientY}`
+      if (now !== was) stir()
+      was = now
+    }, heard)
+    over.addEventListener('pointerdown', () => (held = true), heard)
+    for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, () => (held = false), heard)
+    window.addEventListener('blur', () => (held = false), { signal: off.signal }) // the window's own: not a field left inside it
+    for (const touch of ['wheel', 'keydown'] as const) over.addEventListener(touch, stir, heard)
     // The right button turns the 2D map round its middle as a knob is turned: the map goes round with the pointer, by
     // the angle it sweeps round the middle, above the middle as below it. Taken by hand, as a drag: the character is no
     // longer followed.
@@ -1572,7 +1625,7 @@
     })
     holder.addEventListener('pointermove', (e) => {
       if (!twist || (!twist.moved && Math.hypot(e.clientX - twist.x, e.clientY - twist.y) <= 3)) return
-      if (!twist.moved) ((twist.moved = true), (following = false), (northing = false))
+      if (!twist.moved) ((twist.moved = true), letGo(), (northing = false))
       const now = angleAt(e)
       twist.bearing += ((((now - twist.angle) % 360) + 540) % 360) - 180 // clockwise on screen, clockwise the map
       twist.angle = now
@@ -1688,6 +1741,7 @@
       map = undefined
       // Nothing of ours hears it any more: a move still running ends as the map goes, and what it called would find no map.
       made.off()
+      off.abort()
       made.remove()
     }
   })
@@ -2200,7 +2254,7 @@
   function openDock(v: number, i: number): void {
     const vessel = travel.vessels?.[v], stop = vessel?.stops[i]
     if (!map || !vessel || !stop || stop.continent === null) return
-    following = false
+    stay()
     if (stop.continent !== continent || inside) show(stop.continent, false)
     if (!map.getBounds().contains(at(stop))) map.setView(at(stop), Math.max(map.getZoom(), 4), { animate: false })
     labelPin({ x: stop.x, y: stop.y }, stop.name, [wordsOf(vessel, i)])
@@ -2217,6 +2271,21 @@
   // My pins: a small flag on each saved point of this continent. A click opens its label. The
   // point the game's arrow follows has a gold flag, as in the game, whether it is saved or not.
   const followedPart = $derived(gameFollows ? markPart(gameFollows) : '')
+  // The label on a point the player chose, one of My pins or a stop of the route, under the name it was kept by.
+  function labelKept(kept: Stop): void {
+    if (!map) return
+    if (holder.clientWidth < 640) layersOpen = false // on a narrow map the menu would lie over the label
+    const found = zoneAt(maps, kept.continent, kept.at)
+    labelled = {
+      units: { ...kept.at },
+      continent: kept.continent,
+      title: kept.name,
+      where: found ? placeText(found.place, found.zone.name) : '',
+      spot: spotOf(at(kept.at)),
+      box: frameSize(),
+      pin: kept.pin && { ...kept.pin },
+    }
+  }
   const myPinsLayer = L.layerGroup()
   $effect(() => {
     myPinsLayer.clearLayers()
@@ -2224,19 +2293,7 @@
       if (saved.continent !== continent) return
       L.marker(at(saved.at), { keyboard: false, zIndexOffset: gold ? 450 : 400, icon: L.divIcon({ className: 'door mine', iconSize: [16, 16], html: gold ? pin('flag').replaceAll(COLOURS.text, COLOURS.mine) : pin('flag') }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: gold ? t('map.pins.followed', { name: saved.name }) : saved.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
-        .on('click', () => {
-          if (!map) return
-          const found = zoneAt(maps, saved.continent, saved.at)
-          labelled = {
-            units: { ...saved.at },
-            continent: saved.continent,
-            title: saved.name,
-            where: found ? placeText(found.place, found.zone.name) : '',
-            spot: spotOf(at(saved.at)),
-            box: frameSize(),
-            pin: saved.pin && { ...saved.pin },
-          }
-        })
+        .on('click', () => labelKept(saved))
         .addTo(myPinsLayer)
     }
     let met = false
@@ -2545,22 +2602,52 @@
     else deathLayer.remove()
   })
 
-  // The route: a white line through its stops on this continent, and a disc on each. A stop done is
-  // a dull disc with no number; the last has a ring more.
+  // The route: a white line through its stops on this continent, along the way on foot from each to the next, and a disc
+  // on each. A stop done is a dull disc with no number; the last has a ring more. While the journey's gold line leads to
+  // the next stop, the white one starts there (routeLegs). A click on a disc opens its label.
+  const goldLeads = $derived.by(() => {
+    const stop = route.stops[route.next]
+    return !!stop && !!journeyGoal && journeyGoal.continent === stop.continent && Math.hypot(journeyGoal.at.x - stop.at.x, journeyGoal.at.y - stop.at.y) * YARDS_PER_UNIT < ARRIVE
+  })
+  const legs = $derived(routeLegs(route, goldLeads))
+  // The way of each leg, by its ends: asked one at a time, so that the journey's own is not kept waiting; null where there
+  // is none. Asked again when the maps are read again: another game folder has another grid.
+  let legWalks = $state.raw<Record<string, Point[] | null>>({})
+  let legAsking = false
+  $effect(() => {
+    void maps
+    legWalks = {}
+  })
+  const legKey = ([a, b]: [Stop, Stop]): string => `${side} ${a.continent} ${a.at.x} ${a.at.y} ${b.at.x} ${b.at.y}`
+  $effect(() => {
+    const kept = legWalks, leg = layers.route ? legs.find((l) => kept[legKey(l)] === undefined) : undefined
+    if (!leg || legAsking) return
+    legAsking = true
+    const key = legKey(leg), [a, b] = leg
+    void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, side: side as 'A' | 'H' }).then((path) => {
+      legAsking = false
+      legWalks = { ...legWalks, [key]: path?.points ?? null }
+    })
+  })
   const routeLayer = L.layerGroup()
   $effect(() => {
     routeLayer.clearLayers()
-    const line: L.LatLng[][] = [[]]
+    // A leg still asked is not drawn yet; one with no way on foot is a straight line.
+    const line = legs.flatMap((leg) => {
+      const way = leg[0].continent === continent ? legWalks[legKey(leg)] : undefined
+      return way === undefined ? [] : [(way ?? leg.map((stop) => stop.at)).map(at)]
+    })
     route.stops.forEach((stop, i) => {
-      if (stop.continent !== continent) return void line.push([]) // the line does not cross the sea
+      if (stop.continent !== continent) return
       const done = i < route.next, last = i === route.stops.length - 1
-      if (i >= route.next - 1) line.at(-1)!.push(at(stop.at))
       const html = `<i></i>${done ? '' : `<b>${i + 1}</b>`}`
       L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: stop.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
+        .on('click', () => labelKept(stop))
         .addTo(routeLayer)
     })
     for (const [color, weight] of [[COLOURS.edge, 5.5], [COLOURS.route, 3]] as const) L.polyline(line, { color, weight, interactive: false, lineJoin: 'round' }).addTo(routeLayer)
+    journeyLayer.invoke('bringToFront') // where the two share a road, the gold line is the one to follow now
   })
   $effect(() => {
     if (map && layers.route && !inside) routeLayer.addTo(map)
@@ -2677,7 +2764,7 @@
     else if (e.key === 'm' || e.key === 'M') setMapRight(!sides.mapRight)
     else if (e.key === '3') switch3d()
     else if (e.key === 'n' || e.key === 'N') setHeadingUp(!turning)
-    else if (e.target === holder && e.key.startsWith('Arrow')) following = false // moved by hand, like a drag
+    else if (e.target === holder && e.key.startsWith('Arrow')) letGo() // moved by hand, like a drag
     else if (e.key === ' ' && e.target === holder && map) {
       e.preventDefault()
       map.fire('click', { latlng: map.getCenter(), containerPoint: map.getSize().divideBy(2) })
@@ -2747,12 +2834,14 @@
       }}
       following={!!labelled.pin && markPart(labelled.pin) === followedPart}
       onunfollow={() => window.twinmap.sendUnfollow()}
-      routed={inRoute(route, labelled.continent, labelled.units)}
+      routed={stopIndex >= 0}
       onroute={() => {
+        if (stopIndex >= 0) return onunroute?.(stopIndex)
         const stop = asStop()
         if (stop) onroute?.(stop)
       }}
       saved={savedForGood}
+      temp={savedIndex >= 0 && !savedForGood}
       onsave={() => {
         const pin = asStop()
         if (pin) setPins(savePin(myPins, pin))
@@ -2907,7 +2996,7 @@
 <div class="corner bottom">
   <button class="btn" aria-label={t('map.corner.zoomIn')} title={t('map.corner.zoomInTip')} aria-disabled={zoom >= 9} onclick={() => map?.zoomIn()}><Glyph name="plus" /></button>
   <button class="btn" aria-label={t('map.corner.zoomOut')} title={t('map.corner.zoomOutTip')} aria-disabled={zoom <= 1} onclick={() => map?.zoomOut()}><Glyph name="minus" /></button>
-  <button class="btn" aria-pressed={following} title={t('map.corner.followTip')} onclick={follow}>{t('map.corner.follow')}</button>
+  <button class="btn" class:waits aria-pressed={following} title={t('map.corner.followTip')} onclick={follow}>{t('map.corner.follow')}{#if waits}{#key again.after}<i use:drain></i>{/key}{/if}</button>
 </div>
 {#if offMap}
   <p class="map-note" in:fly={drop(8)} out:fade={gone}>{t('map.offMap')}</p>
@@ -3088,6 +3177,23 @@
   .corner .btn {
     min-width: 32px;
     height: 32px;
+  }
+  /* Follow on, the map moved away by hand: the edge of a button that is on, and a line that shortens until the map goes back. */
+  .btn.waits {
+    position: relative;
+    color: var(--gold-pale);
+    box-shadow:
+      inset 0 0 0 1px var(--on-edge),
+      0 2px 4px #000d,
+      var(--halo);
+  }
+  .btn.waits i {
+    position: absolute;
+    inset: auto 4px 3px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--on-edge);
+    transform-origin: left;
   }
   @media (pointer: coarse) {
     .corner .btn {

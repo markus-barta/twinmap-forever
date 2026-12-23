@@ -99,6 +99,17 @@ export default {
     hint: "World map draws it as the game's own map, every zone as explored, without Twinmap's place names. The 3D view keeps the minimap.",
   },
 
+  // In Appearance, under the 2D map: a dropdown, how long after the player moves the map away by hand it goes back to the
+  // character and follows it again. Follow is the button of map.corner.follow, the same word. after10 to after60: seconds; after0: never.
+  again: {
+    label: 'Back to your character',
+    after10: 'After 10 seconds',
+    after30: 'After 30 seconds',
+    after60: 'After 1 minute',
+    after0: 'Never',
+    hint: 'With Follow on, when you move the map away and then leave it alone. With Follow off the map stays where you put it.',
+  },
+
   // In Appearance, under the 2D map: the character's arrow on the 2D map and on the 3D view (the Arrow of map.layers.names).
   arrow: {
     // Its subtitle, short.

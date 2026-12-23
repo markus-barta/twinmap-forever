@@ -70,6 +70,15 @@ export default {
     hint: 'Como mapa del mundo se dibuja igual que el mapa del juego, con cada zona explorada y sin los nombres de lugares de Twinmap. La vista 3D mantiene el minimapa.',
   },
 
+  again: {
+    label: 'Volver a tu personaje',
+    after10: 'Tras 10 segundos',
+    after30: 'Tras 30 segundos',
+    after60: 'Tras 1 minuto',
+    after0: 'Nunca',
+    hint: 'Con «Seguir» activado, cuando mueves el mapa y luego dejas de tocarlo. Con «Seguir» desactivado, el mapa se queda donde lo pongas.',
+  },
+
   arrow: {
     title: 'Flecha',
     colour: 'Color',

@@ -195,7 +195,7 @@ export default {
     stopFollowing: 'Dejar de seguir',
     // A stop of the route is a "parada": shorter than "Añadir a la ruta" on a small button.
     addToRoute: 'Añadir parada',
-    inRoute: 'Ya en la ruta',
+    removeStop: 'Quitar parada',
     save: 'Guardar',
     remove: 'Quitar',
     noAnswer: 'El juego aún no ha respondido. Recibirá la marca cuando salgas de combate.',

@@ -55,13 +55,22 @@ export function routeFrom(saved: string | null): Route {
   }
 }
 
-/** Whether a point is already a stop still to walk. */
-export const inRoute = (route: Route, continent: Continent, at: Point): boolean => route.stops.some((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
+/**
+ * The legs of the route still to walk, each from a stop to the next on the same continent: from the last stop done, or
+ * from the next one when another line already leads there (led).
+ */
+export function routeLegs(route: Route, led: boolean): [Stop, Stop][] {
+  const ahead = route.stops.slice(Math.max(0, led ? route.next : route.next - 1))
+  return ahead.slice(1).flatMap((stop, i): [Stop, Stop][] => (ahead[i]!.continent === stop.continent ? [[ahead[i]!, stop]] : []))
+}
+
+/** Which stop still to walk is on this very point, or -1. */
+export const stopAt = (route: Route, continent: Continent, at: Point): number => route.stops.findIndex((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
 
 /** A stop more, at the end. A route already walked to its end starts anew with it. */
 export function addStop(route: Route, stop: Stop): Route {
   if (route.next >= route.stops.length) return { stops: [stop], next: 0, sent: false }
-  if (route.stops.length >= MAX_STOPS || inRoute(route, stop.continent, stop.at)) return route
+  if (route.stops.length >= MAX_STOPS || stopAt(route, stop.continent, stop.at) >= 0) return route
   return { stops: [...route.stops, stop], next: route.next, sent: false }
 }
 

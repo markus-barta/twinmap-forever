@@ -70,6 +70,15 @@ export default {
     hint: 'En carte du monde, elle est dessinée comme la carte du jeu, chaque zone comme explorée, sans les noms de lieux de Twinmap. La vue 3D garde la minicarte.',
   },
 
+  again: {
+    label: 'Retour à votre personnage',
+    after10: 'Après 10 secondes',
+    after30: 'Après 30 secondes',
+    after60: 'Après 1 minute',
+    after0: 'Jamais',
+    hint: 'Quand « Suivre » est activé et que vous déplacez la carte, puis n’y touchez plus. Quand « Suivre » est désactivé, la carte reste où vous l’avez mise.',
+  },
+
   arrow: {
     title: 'Flèche',
     colour: 'Couleur',

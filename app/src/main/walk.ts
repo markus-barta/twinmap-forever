@@ -33,6 +33,11 @@ const TRACK_SLACK = 6 // steps a tracker searches past twice the cells between t
 const LEVEL = 3 // yards between two places to stand for one to be another floor
 const HIGH = 10 // yards a place must be over a character on foot in the open to be over its head (see the tracker)
 const NEAR = 1 // cells from the last place within which a place with no way to it is not believed (see the tracker)
+// The capitals built over their terrain, by continent: a box of yards (north from and to, west from and to) and how far over
+// that ground a place must be to be the city's. The grid keeps the ground, up to 35 yards under the streets, and a way that
+// ended on it went under the city, through its walls. Under Stormwind other floors lie just over it, no part of the city either.
+// ponytail: two boxes by hand, the only places where the grid has over 4,000 cells of covered ground in one piece (the next has 2,000 and is walked on).
+const BUILT_OVER: Record<number, [number, number, number, number, number]> = { 0: [-9160, -8255, 250, 1170, 10], 1: [1390, 2230, -4870, -3860, LEVEL] }
 const AREA = 25 // places to stand a floor over the character must lead to: the top of a tree or a lamp is an island
 const B64 = new Uint8Array(128)
 Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/').forEach((c, i) => (B64[c.charCodeAt(0)] = i))
@@ -653,6 +658,12 @@ export function walker(nav: NavData): Walker {
     for (let node = c.first[lc]!; node >= 0 && node < c.val.length && c.cell[node] === lc; node++) if (c.val[node] !== 0) out.push(k * KEY + node)
     return out
   }
+  // The places of a cell that are the city's, where it is built over its terrain: no one stands under it. All of them elsewhere, and where there is no other.
+  function overGround(here: number[], [x, y]: Yards): number[] {
+    const box = BUILT_OVER[nav.map], ground = box && x > box[0] && x < box[1] && y > box[2] && y < box[3] ? here.find(onGround) : undefined
+    const city = ground === undefined ? [] : here.filter((n) => zOf(n) > zOf(ground) + box![4])
+    return city.length ? city : here
+  }
   // The places to stand nearest to a point. Its height is not known here, so every surface of that cell counts.
   function snap([x, y]: Yards): number[] {
     const gx = Math.floor((x - nav.cx0 * BLOCK_YARDS) / cell), gy = Math.floor((y - nav.cy0 * BLOCK_YARDS) / cell)
@@ -664,7 +675,7 @@ export function walker(nav: NavData): Walker {
         if (here.length) (best = here), (least = dx * dx + dy * dy)
       }
     }
-    return best
+    return overGround(best, [x, y])
   }
   const middle = (gx: number, gy: number): Yards => [nav.cx0 * BLOCK_YARDS + (gx + 0.5) * cell, nav.cy0 * BLOCK_YARDS + (gy + 0.5) * cell]
 

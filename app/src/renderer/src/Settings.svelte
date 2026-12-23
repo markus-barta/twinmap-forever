@@ -15,6 +15,8 @@
   import { ZOOMS } from '../../shared/window'
   import { frame, layout, setMapRight } from './frame.svelte'
   import { arrow, setArrow } from './arrow.svelte'
+  import { again, setAgain } from './follow.svelte'
+  import { RETURNS, type Return } from '../../shared/follow'
   import { ARROW, ARROW_SIZES } from './look'
   import { mapLook, mapLooks, objectiveLooks, objectives, packs, questieHere, setMapLook, setObjectiveLook, setPack } from './packs.svelte'
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
@@ -210,6 +212,11 @@
       <div class="setting">
         <label class="choice">{t('settings.mapLook.label')} <select class="field size" value={mapLook.look} onchange={(e) => setMapLook(e.currentTarget.value as typeof mapLook.look)}>{#each mapLooks as look (look)}<option value={look}>{t(`settings.mapLook.${look}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.mapLook.hint')}</p>
+      </div>
+      <!-- When a map moved away by hand goes back to the character. -->
+      <div class="setting">
+        <label class="choice">{t('settings.again.label')} <select class="field size" value={again.after} onchange={(e) => setAgain(Number(e.currentTarget.value) as Return)}>{#each RETURNS as s (s)}<option value={s}>{t(`settings.again.after${s}`)}</option>{/each}</select></label>
+        <p class="hint">{t('settings.again.hint')}</p>
       </div>
       <!-- The character's arrow, on the 2D map and on the 3D view: any colour, and a size of the one first drawn. -->
       <div class="setting">

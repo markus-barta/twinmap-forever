@@ -81,6 +81,17 @@ test('past Brill the Alliance goes round the town and the Horde through it; a wa
   expect(find(east, west, undefined, undefined, horde.yards * 1.5, 'A')).not.toBeNull()
 })
 
+test('in a capital built over its terrain no way ends on the ground under it, through the walls', () => {
+  const lowest = (find: ReturnType<typeof walker>, from: Yards, to: Yards, z: number): number => Math.min(...find(from, to, z)!.heights)
+  // From the cathedral to the Dwarven District, and from Old Town to the flight master: the streets are at some 95 yards, the ground under them at 60 to 79.
+  const stormwind = walker(shipped)
+  expect(lowest(stormwind, [-8523, 849], [-8425, 609], 108)).toBeGreaterThan(90)
+  expect(lowest(stormwind, [-8752, 378], STORMWIND_FLIGHT, 102)).toBeGreaterThan(80)
+  // From the gate of Orgrimmar down into the Cleft of Shadow, whose floor is at -12 and the ground under it at -25.
+  const orgrimmar = walker(navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav1.json'), 'utf8'))!)
+  expect(orgrimmar([1400, -4370], [1835, -4363])!.heights.at(-1)).toBeGreaterThan(-15)
+})
+
 test('a line is thinned to its turns', () => {
   expect(thin([[0, 0], [1, 0.1], [2, 0], [3, 5], [4, 10]], 0.5)).toEqual([[0, 0], [2, 0], [4, 10]])
 })
