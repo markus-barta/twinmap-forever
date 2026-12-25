@@ -23,9 +23,14 @@
 // And the app's own reports of its health (/errors): the lines of its errors and how long its looks at
 // the minimap took, with no place and no name. A kind of data of its own too, "errors".
 //
+// And it takes the scans of the auction houses of the Chinese servers (/auction), from the players who chose to share them:
+// checked, stripped to the prices and the time, and left in the bucket of the prices for the hourly Action, which decides
+// which one is published (server/prices/cn.ts). Nothing kept says who sent it.
+//
 // And it answers the live demo of twinmap.app (/character): a character of WoW: Forever by its name, asked of Blizzard's
 // API (character.ts). Kept fifteen minutes in Cloudflare's cache and nowhere else, and its name never written to the log.
 import { characterOf, hash, whoFrom } from './character.ts'
+import { LARGEST_SCAN, scanFrom, waitingKey } from '../prices/scan.ts'
 
 export interface Env {
   INBOX: string // owner/name of the private repository
@@ -39,6 +44,8 @@ export interface Env {
   MAP_ALONE?: string // and of those where the app found the place, no more than this many with no true place beside it (alone); none sets no limit
   LOG_DAILY: string // sessions of the addon's log taken in a day, from everyone; 0 takes none
   ERRORS_DAILY?: string // reports of the app's health taken in a day, from everyone; 0 or none takes none
+  PRICES?: Bucket // the bucket behind prices.twinmap.app, where the scans of the Chinese auction houses wait; without it /auction is off
+  AUCTION_DAILY?: string // scans of the Chinese auction houses taken in a day, from everyone; 0 or none takes none
   ADMIN_TOKEN?: string // a secret: who has it may list and read the bucket (/kept); without it nobody may
   BNET_CLIENT_ID?: string // the client of Blizzard's API, both secrets; without them /character is off
   BNET_CLIENT_SECRET?: string
@@ -71,8 +78,8 @@ const place = /^-?\d{1,6}(\.\d{1,2})?$/
  * Barrow Deeps (3052). A dungeon the game adds is refused until it is here.
  */
 export const MAPS = new Set([33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 309, 329, 349, 389, 409, 429, 469, 509, 531, 533, 2959, 2970, 2974, 2981, 2994, 2998, 2999, 3001, 3039, 3052, 3065])
-/** How many of each kind one address may have taken in a day: a few runs of a hundred samples, a session an hour, a report every half hour. The rules may give another number for the samples (address). */
-export const BY_ADDRESS = { minimap: 300, log: 50, errors: 100 } as const
+/** How many of each kind one address may have taken in a day: a few runs of a hundred samples, a session an hour, a report every half hour, a scan of an auction house every quarter of an hour (the addon makes no more). The rules may give another number for the samples (address). */
+export const BY_ADDRESS = { minimap: 300, log: 50, errors: 100, auction: 100 } as const
 /** The most the rules may ask for in a day, whatever they say: a slip of the hand must not fill the bucket. */
 export const MOST_A_DAY = 20_000
 const FIELDS: Record<string, RegExp> = {
@@ -112,11 +119,12 @@ const placed = (fields: Record<string, string>): boolean => fields.a !== undefin
  */
 const alone = (fields: Record<string, string>): boolean => !lost(fields) && fields.x === undefined
 
-/** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the bytes of everything, how many from each version of the app, and how many were refused and why. */
+/** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the scans of auction houses, the bytes of everything, how many from each version of the app, and how many were refused and why. */
 interface Counts {
   all: number
   logs: number
   errors: number
+  auctions?: number // from the first of the day
   maps: Record<string, number[]> // found, failed and, since M15-F32, placed
   alone: Record<string, number> // for each dungeon, how many of those found have no true place
   bytes: number
@@ -127,7 +135,7 @@ interface Counts {
 /**
  * What is switched off without publishing the worker again, in the file rules of the bucket:
  *   { "off": ["minimap"], "maps": [36], "app": "0.14.0", "daily": 9000, "each": { "249": 1500 }, "address": 900 }
- * off: the kinds of data not taken, "minimap", "log" or "errors" ("*" for all of them); maps: the dungeons not taken, their samples and the bosses and rares of the log alike; app: the
+ * off: the kinds of data not taken, "minimap", "log", "errors" or "auction" ("*" for all of them); maps: the dungeons not taken, their samples and the bosses and rares of the log alike; app: the
  * oldest version of the app still taken. And the samples of the minimap taken in a day, in place of the worker's own
  * numbers: daily from everyone (DAILY), each from one dungeon, as many with a place found and as many without
  * (MAP_DAILY; a dungeon not named keeps the worker's), address from one address (BY_ADDRESS). No file, or a part
@@ -150,7 +158,7 @@ interface Rules {
 }
 /** A number of the day the rules give in place of the worker's own: none given, the worker's; not a whole number from 0 up, none taken. */
 const ruled = (given: unknown, own: number): number => (given === undefined ? own : Number.isInteger(given) && (given as number) >= 0 ? Math.min(given as number, MOST_A_DAY) : 0)
-type Kind = 'minimap' | 'log' | 'errors' | 'character'
+type Kind = 'minimap' | 'log' | 'errors' | 'auction' | 'character'
 
 /** How long the rules, and the count of the day /want answers from, are taken as they were last read. */
 const FRESH = 60_000
@@ -222,9 +230,9 @@ async function countsOf(env: Env, day: string, fresh = true): Promise<Counts> {
     // not ours: counted from nothing
   }
   if (typeof kept === 'number') kept = { all: kept } // as it was kept before the dungeons had their own counts
-  const { all, logs, errors, maps, alone, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
+  const { all, logs, errors, auctions, maps, alone, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
   const table = <T>(value: T | undefined): T => (typeof value === 'object' && value !== null ? value : {}) as T
-  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, maps: table(maps), alone: table(alone), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
+  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, ...(typeof auctions === 'number' ? { auctions } : {}), maps: table(maps), alone: table(alone), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
   memory.counts = { at: Date.now(), counts }
   return counts
 }
@@ -243,9 +251,9 @@ const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(
  * Keeps what was taken, then counts it, with the refusals not yet written. What is already kept (the app sent it
  * again after its answer was lost) is not kept or counted twice.
  */
-async function keep(env: Env, day: string, counts: Counts, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], counted: (counts: Counts) => Counts): Promise<Response> {
-  if (await env.SAMPLES.head(key)) return answer(201)
-  await env.SAMPLES.put(key, value, options)
+async function keep(env: Env, day: string, counts: Counts, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], counted: (counts: Counts) => Counts, bucket = env.SAMPLES): Promise<Response> {
+  if (await bucket.head(key)) return answer(201)
+  await bucket.put(key, value, options)
   const memory = memoryOf(env, day), refused = { ...counts.refused }
   for (const [why, n] of Object.entries(memory.refused)) refused[why] = (refused[why] ?? 0) + n
   const next = counted({ ...counts, refused })
@@ -414,8 +422,8 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
 }
 
 /** The body of a session or a report as text, or the answer that refuses it: too many from this address, or too large. */
-async function sentText(request: Request, env: Env, address: string, largest: number): Promise<string | Response> {
-  const { success } = await env.SAMPLE_LIMIT.limit({ key: address })
+async function sentText(request: Request, env: Env, address: string, largest: number, limit = env.SAMPLE_LIMIT): Promise<string | Response> {
+  const { success } = await limit.limit({ key: address })
   if (!success) return answer(429, 'too many samples, try again in a minute')
   if (Number(request.headers.get('content-length')) > largest) return answer(413, 'too large')
   const text = await request.text()
@@ -440,18 +448,23 @@ async function log(request: Request, env: Env, address: string): Promise<Respons
 }
 
 const MOST_LINES = 20, LONGEST_LINE = 300
+const OS = /^(win32|darwin|linux)$/ // as Node names Windows, macOS and Linux
 // A folder, as it would be written on Windows or elsewhere: a drive, a share, a home. The app takes them out; one that is still here refuses the report.
 const FOLDER = /[A-Za-z]:[\\/]|\\\\|(^|[\s('"=])\/(Users|home|mnt|Volumes|var|tmp|private)\/|[\\/]Users[\\/]/i
 /**
  * What is kept of a report of the app's health, or the reason it is refused. The address says
- * app, build and locale and nothing else; the body is { "id": 16 hex digits drawn anew,
+ * app, build and locale, the system the app runs on (os; the apps up to 1.12.0 do not say it) and
+ * nothing else; the body is { "id": 16 hex digits drawn anew,
  * "errors": [lines], "looks": n, "failed": n, "ms": [middle, 95 in 100, longest] } and nothing else:
  * at most twenty lines of printable text with no folder in them, whole numbers, and the times only
  * when there were looks.
  */
 export function errorsFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; body: string } | { error: string } {
-  const fields = saidFrom(said)
-  if (!fields) return { error: 'not a report' }
+  const os = said.get('os'), game = new URLSearchParams(said)
+  game.delete('os')
+  const fields = saidFrom(game)
+  if (!fields || (os !== null && !OS.test(os))) return { error: 'not a report' }
+  if (os !== null) fields.os = os
   let read: unknown
   try {
     read = JSON.parse(text)
@@ -468,7 +481,7 @@ export function errorsFor(said: URLSearchParams, text: string): { key: string; f
   return { key: `errors/${id}.json`, fields, body: JSON.stringify({ id, errors, looks, failed, ms }) }
 }
 
-/** The report is the body, what is said of the app and the game is in the address: /errors?app=...&build=...&locale=... A report sent twice is kept once. */
+/** The report is the body, what is said of the app and the game is in the address: /errors?app=...&build=...&locale=...&os=... A report sent twice is kept once. */
 async function errorsReport(request: Request, env: Env, address: string): Promise<Response> {
   const text = await sentText(request, env, address, LARGEST)
   if (typeof text !== 'string') return text
@@ -479,6 +492,31 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
   const why = ruledOut(await rulesOf(env), 'errors', null, app) ?? (wantedErrors(counts, env) > 0 ? null : 'enough')
   if (why) return refuse(env, why)
   return keep(env, day, counts, address, 'errors', `${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, errors: counts.errors + 1, bytes: counts.bytes + kept.body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
+}
+
+/**
+ * A scan of a Chinese auction house is the body (scan.ts), the version of the app is in the address: /auction?app=... The
+ * time and the prices are kept, under the number of the house; not the version of the addon, nor anything of the sender.
+ * Whether its prices are likely is seen by the Action (cn.ts), which has the time to read those before them.
+ */
+async function auction(request: Request, env: Env, address: string): Promise<Response> {
+  if (!env.PRICES) return answer(503, REFUSED.off)
+  const app = new URL(request.url).searchParams.get('app') ?? ''
+  if (!FIELDS.app!.test(app)) return answer(400, 'not an app')
+  // Five a minute, as the messages: a player has a scan for each house, and there are three where one can sell.
+  const text = await sentText(request, env, `auction ${address}`, LARGEST_SCAN, env.LIMIT)
+  if (typeof text !== 'string') return text
+  if (fromAddress(env, address, 'auction') >= BY_ADDRESS.auction) return refuse(env, 'address', 429)
+  const scan = scanFrom(text, Date.now())
+  if (!scan) return answer(400, 'not a scan')
+  const day = today(), counts = await countsOf(env, day)
+  const why = ruledOut(await rulesOf(env), 'auction', null, app) ?? (Number(env.AUCTION_DAILY ?? 0) > (counts.auctions ?? 0) ? null : 'enough')
+  if (why) return refuse(env, why)
+  const index = JSON.parse((await (await env.PRICES.get('prices/cn/index.json'))?.text()) ?? '{"houses":[]}') as { houses: { id: number; snapshot: string }[] }
+  const kept = index.houses.find((house) => house.id === scan.house)
+  if (kept && Date.parse(kept.snapshot) >= scan.at * 1000) return answer(409, 'not newer than the prices of this house')
+  const body = JSON.stringify({ items: scan.items })
+  return keep(env, day, counts, address, 'auction', waitingKey(scan.house, scan.at), body, { httpMetadata: { contentType: 'application/json' } }, (counts) => ({ ...counts, auctions: (counts.auctions ?? 0) + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }), env.PRICES)
 }
 
 /**
@@ -611,7 +649,7 @@ export default {
 }
 async function route(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname
-  if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/want' && path !== '/kept' && path !== '/character') return answer(404, 'not found')
+  if (path !== '/feedback' && path !== '/sample' && path !== '/log' && path !== '/errors' && path !== '/auction' && path !== '/want' && path !== '/kept' && path !== '/character') return answer(404, 'not found')
   if (path === '/kept') return request.method === 'GET' || request.method === 'DELETE' ? kept(request, env) : answer(404, 'not found')
   // The address is the key of the limits, kept in memory for the day (BY_ADDRESS) and not written anywhere; the count of
   // the characters keeps a fingerprint of it for an hour (Counter).
@@ -619,5 +657,5 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/character') return characterAsked(request, env, address)
   if (path === '/want') return request.method === 'GET' ? want(request, env, address) : answer(405, 'GET only')
   if (request.method !== 'POST') return answer(405, 'POST only')
-  return path === '/sample' ? sample(request, env, address) : path === '/log' ? log(request, env, address) : path === '/errors' ? errorsReport(request, env, address) : feedback(request, env, address)
+  return path === '/sample' ? sample(request, env, address) : path === '/log' ? log(request, env, address) : path === '/errors' ? errorsReport(request, env, address) : path === '/auction' ? auction(request, env, address) : feedback(request, env, address)
 }

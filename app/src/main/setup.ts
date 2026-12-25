@@ -32,6 +32,8 @@ export interface Settings {
   lanCode?: string
   /** The participation programme (Help improve Twinmap): its data is sent only when true. Missing until the player answers, then kept as said. */
   participate?: boolean
+  /** The scans of the Chinese auction houses (M30): made and sent only when true. Missing until the player answers. */
+  shareAuction?: boolean
   /** The place in dungeons and raids from the flight masters turned off: kept only when off, as it is on to begin with. */
   noFar?: boolean
   /** The look for a newer version on GitHub turned off (update.ts): kept only when off, as it is on to begin with. */
@@ -65,7 +67,7 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density, addons } = read as Record<string, unknown>
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, shareAuction, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density, addons } = read as Record<string, unknown>
     const spaces = workspacesOf(workspaces), pages = webKeptOf(web), others = extKeptOf(addons)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
@@ -77,6 +79,7 @@ export function readSettings(file: string): Settings {
       ...(noUpdates === true ? { noUpdates } : {}),
       ...(langAsked === true ? { langAsked } : {}),
       ...(typeof participate === 'boolean' ? { participate } : {}),
+      ...(typeof shareAuction === 'boolean' ? { shareAuction } : {}),
       ...(ZOOMS.some((z) => z === zoom) ? { zoom: zoom as number } : {}),
       ...(typeof lanCode === 'string' && /^[\w-]{8,64}$/.test(lanCode) ? { lanCode } : {}),
       ...(typeof lang === 'string' && /^([a-z]{2}[A-Z]{2}|pseudo(-[a-z]{2})?)$/.test(lang) ? { lang } : {}),
@@ -163,6 +166,7 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     version,
     onTop: settings.onTop === true,
     participate: settings.participate ?? null,
+    ...(settings.shareAuction !== undefined ? { shareAuction: settings.shareAuction } : {}),
     ...(settings.noFar === true ? { far: false } : {}),
     ...(settings.noUpdates === true ? { updates: false } : {}),
     theme: settings.theme ?? DEFAULT_THEME,

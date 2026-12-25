@@ -41,8 +41,9 @@
   import { clock, day, num, t } from '../../shared/i18n'
 
   // others: the houses beside, Blackwater (k bw) and the other side (k other), with their history. bought: buying N, how many and up to what price.
+  // scans: prices from the players' scans (M30), with no typical price where they were too few.
   // range: bound by the page, which fetches the days the range shows.
-  let { history, others = [], bought = null, snapshot, now, range = $bindable('24h') }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; bought?: { count: number; price: number } | null; snapshot: string; now: number; range?: Range } = $props()
+  let { history, others = [], bought = null, snapshot, now, scans = false, range = $bindable('24h') }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; bought?: { count: number; price: number } | null; snapshot: string; now: number; scans?: boolean; range?: Range } = $props()
   let zoom = $state<[number, number] | null>(null) // the first and last slot shown
   let hide = $state<Record<string, boolean>>({})
   let focus = $state<number | null>(null) // the slot of the point read
@@ -71,7 +72,7 @@
   const inView = (list: Placed[]): Placed[] => list.filter((x) => x.i >= from && x.i <= to)
   const seen = $derived(inView(pts))
   const LINES = $derived<Line[]>([
-    { k: 'typ', name: t('auction.page.typical'), color: 'var(--service)', w: 2.5, pts: seen, field: 'typ' },
+    { k: 'typ', name: t('auction.page.typical'), color: 'var(--service)', w: 2.5, pts: scans ? seen.filter((x) => x.typ) : seen, field: 'typ' },
     { k: 'low', name: t('auction.page.lowest'), color: 'var(--gold)', w: 1.5, pts: seen, field: 'low' },
     ...others.map((o): Line => ({ k: o.k, name: o.name, color: o.k === 'bw' ? 'var(--chart-blackwater)' : 'var(--chart-other)', w: 1.5, dash: o.k === 'bw' ? '5 3' : '2 3', pts: inView(placed(o.history, range, snapshot)), field: 'low' })),
   ])
@@ -99,8 +100,8 @@
   const ticks = $derived(zoom ? [...new Set([0, 1, 2, 3, 4].map((g) => Math.round(from + ((to - from) * g) / 4)))] : range === '24h' ? [0, 6, 12, 18, 23] : range === '7d' ? [0, 2, 4, 6] : [0, 7, 14, 21, 29])
   const said = (x: Placed): string =>
     range === '24h'
-      ? t('auction.chart.pointHour', { time: clock(Date.parse(x.at)), typical: money(x.typ), lowest: money(x.low), count: num(x.n) })
-      : t('auction.chart.pointDay', { time: dayName(Date.parse(x.at)), typical: money(x.typ), lowest: money(x.low), count: num(x.n) })
+      ? t('auction.chart.pointHour', { time: clock(Date.parse(x.at)), typical: x.typ ? money(x.typ) : '-', lowest: money(x.low), count: num(x.n) })
+      : t('auction.chart.pointDay', { time: dayName(Date.parse(x.at)), typical: x.typ ? money(x.typ) : '-', lowest: money(x.low), count: num(x.n) })
   // The slots before the first point: nothing collected yet.
   const emptyTo = $derived(!pts.length ? W - R : pts[0]!.i <= from ? L : X(pts[0]!.i) - 14)
 
@@ -217,7 +218,7 @@
       <b>{range === '24h' ? clock(Date.parse(at.at)) : dayName(Date.parse(at.at))}</b>
       {#each lines as { k, name, color, field, pts } (k)}
         {@const v = pts.find((x) => x.i === at.i)?.[field]}
-        {#if v !== undefined}<div><span><i style:background={color}></i>{name}</span><span>{money(v)}{above(v) ? ' ▲' : ''}{#if pts !== seen}{' '}<span class="dim">{num(v / at.low - 1, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })}</span>{/if}</span></div>{/if}
+        {#if v !== undefined}<div><span><i style:background={color}></i>{name}</span><span>{money(v)}{above(v) ? ' ▲' : ''}{#if k !== 'typ' && k !== 'low'}{' '}<span class="dim">{num(v / at.low - 1, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })}</span>{/if}</span></div>{/if}
       {/each}
       <div><span>{t('auction.page.available')}</span><span>{range === '24h' ? num(at.n) : t('auction.chart.meanCount', { count: num(at.n) })}</span></div>
       {#if lines.some((l) => l.pts.some((x) => x.i === at.i && above(x[l.field])))}<div class="dim">{t('auction.chart.aboveScale')}</div>{/if}
@@ -239,7 +240,7 @@
 </div>
 <p class="note">
   {zoom ? t('auction.chart.zoomed', { from: slotName(from), to: slotName(to) }) : t('auction.chart.drag')}
-  {range === '24h' ? t('auction.chart.noteHours') : t('auction.chart.noteDays')}
+  {range === '24h' ? t(scans ? 'auction.scans.notePoints' : 'auction.chart.noteHours') : t('auction.chart.noteDays')}
   {#if outside}<span class="peaks">{t('auction.chart.peaks', { count: outside })}</span>{/if}
 </p>
 

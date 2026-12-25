@@ -1089,7 +1089,7 @@ and the route through each dungeon and raid (app/src/shared/dungeon-routes.ts,
 made from Data/DefaultRoutes.lua, Data/Floors.lua and Data/Minimaps.lua of
 Forever Dungeon Routes 1.4.0); and, for Hyjal Summit and The Barrow Deeps, their
 routes (the same file, from Data/DefaultRoutes.lua and Data/Pictures.lua) and the
-places of four of their bosses (app/src/shared/more-boss-pins.ts), from Forever
+places of three of their bosses (app/src/shared/more-boss-pins.ts), from Forever
 Dungeon Routes 1.7.3, which after its version 1.5.6 is licensed under
 the GNU General Public License, version 3 or later:
 https://www.gnu.org/licenses/gpl-3.0.html. The other data is of versions under

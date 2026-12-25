@@ -217,6 +217,9 @@ export default {
     share: 'Share anonymous data about the world of Forever',
     // Under the switch, followed on the same line by the link participate.full.
     what: "Off unless you turn it on. Twinmap sends what helps it find you better inside dungeons and fill in what the map lacks: the minimap inside dungeons, where bosses and rares die, the doors of dungeons, what trainers teach, the creatures, objects and quests that Questie does not know, and Twinmap's own errors. Never a name, a character, an account, the chat, or the rest of your screen. Turn it off and nothing more is sent.",
+    // The Chinese servers (M30): a switch of its own, shown to who has a character there. Its heading is auction.share.title.
+    shareAh: 'Scan the auction house and share its prices',
+    shareAhWhat: "For the Chinese servers, whose prices Blizzard does not publish. Off unless you turn it on. The addon scans the auction house when you open it, for about a minute and at most every 15 minutes; Twinmap sends item numbers, lowest prices, quantities, the time and the house. Never a name: not yours, not your characters', not a seller's. Turn it off and the addon stops scanning.",
   },
   // In Privacy, over Help improve Twinmap (M11-F1): the look for a newer version of the app (update.ts). A checkbox, on to begin with.
   updates: {

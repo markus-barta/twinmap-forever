@@ -30,6 +30,7 @@ import { homeAddress, LAN_PORT, startLan, type Lan, type Served } from './lan'
 import { startLink } from './link'
 import { startBosses } from './bosses'
 import { sendLog, startGameLog, type Ask } from './gamelog'
+import { startScans } from './scans'
 import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
 import { questieStamp } from './questie'
@@ -42,7 +43,7 @@ import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, farPart, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
-import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
+import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
@@ -509,6 +510,10 @@ function createWindow(): void {
       return quests.placed(asks, made.state === 'ready' ? join(made.folder, MAPS_FILE) : null)
     },
   )
+  // The scans of the Chinese auction houses (M30): a yes of their own. TWINMAP_AUCTION, for trials, names another address: a
+  // Twinmap run from its sources sends none without it.
+  const sharesAuction = (): boolean => settings.shareAuction === true
+  const scans = startScans(() => gameFolder, join(app.getPath('userData'), 'scans-sent.json'), app.getVersion(), () => sharesAuction() && (app.isPackaged || process.env.TWINMAP_AUCTION !== undefined), record.say, process.env.TWINMAP_AUCTION)
   // The app's health, for the same programme: its errors and the times of its looks at the minimap (health.ts).
   const health = startHealth(
     sends,
@@ -786,6 +791,18 @@ function createWindow(): void {
       // the way to the game is not there: it is told at the next start
     }
   })
+  // Share auction prices (M30): the addon scans only after a yes, and at a no throws away what it kept (the part "scan").
+  ipcMain.handle('set-share-auction', (_event, on: unknown) => {
+    settings.shareAuction = on === true
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+    if (!gameFolder || !channel) return
+    try {
+      send(addonsFolder(gameFolder), { scan: sharesAuction() }, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there: it is told at the next start
+    }
+  })
   let setup = lookSetup()
   let extOpen = panelsIn(settings.workspaces), feedsOpen = hasFeeds(settings.workspaces) // the panels of other addons in the workspaces, and that of their feeds
   // The way back to the game: once the addon is there, the bank of font names and the slots go next
@@ -1043,10 +1060,15 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
-      .catch(() => {})
+      // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
+      // of other addons would never be asked for in this run of the app.
+      .catch((e: NodeJS.ErrnoException) => {
+        record.note('start send', `failed, ${e.code ?? e.name}`)
+        if (channelInstalled(addons)) channel = null
+      })
   }
   readyChannel()
   // The addon cannot tell the app was closed: the fonts it reads stay in the game folder. So while the app runs it is told
@@ -1264,8 +1286,8 @@ function createWindow(): void {
     record.note('addon', setup.addon ?? 'not installed')
     record.note('optional addons', `Questie ${setup.questie ? 'yes' : 'no'}, Shortest Path ${setup.shortestPath ? 'yes' : 'no'}`)
     record.note('map', made.state === 'converting' ? 'being built' : tilesLine(made))
-    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' ? `${heard.word}: ${heard.line}` : heard.word)
-    if ((heard.kind === 'lost' || heard.kind === 'unreadable') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
+    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' || heard.kind === 'hidden' ? `${heard.word}: ${heard.line}` : heard.word)
+    if ((heard.kind === 'lost' || heard.kind === 'unreadable' || heard.kind === 'hidden') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
       const strip = link.strip()
       if (strip) (stripLookedAt = Date.now()), record.say(`strip: ${strip}`)
     }
@@ -1498,6 +1520,7 @@ function createWindow(): void {
     ipcMain.removeHandler('zoom-by')
     ipcMain.removeHandler('set-lan')
     ipcMain.removeHandler('set-participate')
+    ipcMain.removeHandler('set-share-auction')
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
     ipcMain.removeHandler('save-portrait')
@@ -1508,6 +1531,7 @@ function createWindow(): void {
     link.stop()
     stopCapture()
     gameLog.stop()
+    scans.stop()
     health.stop()
     tiles.stop()
     quests.stop()

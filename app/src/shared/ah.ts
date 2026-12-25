@@ -8,8 +8,10 @@ import { readTable, type Table } from './wdc5'
 import { t } from './i18n'
 
 export const PRICES_URL = 'https://prices.twinmap.app/prices'
-export const REGIONS = ['EU', 'US', 'KR', 'TW'] as const
+export const REGIONS = ['EU', 'US', 'KR', 'TW', 'CN'] as const
 export type Region = (typeof REGIONS)[number]
+/** Whether the prices of a region come from the players' scans (M30, server/prices/cn.ts): one lot for each kind, at its lowest, and a typical price of its own. */
+export const scanned = (region: string | null | undefined): boolean => region?.toUpperCase() === 'CN'
 
 /** The rulesets a player can choose, by the API's number, with the names the game gives each in every language (design/bnet/rulesets.json). The name shown is auction.ruleset.<key>. */
 export const RULESETS: { id: number; key: 'normal' | 'pvp' | 'roleplay' | 'roleplayPvp'; names: string[] }[] = [
@@ -83,6 +85,8 @@ export interface Listing {
   /** When Blizzard took the snapshot (ISO). */
   snapshot: string
   items: Record<string, [number, number][]>
+  /** Of a scanned region alone: the typical price of each kind, from the hours; none or 0 where there are too few scans. */
+  typ?: Record<string, number>
 }
 
 /** A listing read from the bucket or the disk, checked; null for anything else. */
@@ -108,6 +112,12 @@ export const KEEP_DAYS = 30
 
 /** When the next prices should be on the bucket: an hour after the snapshot, and the time the hourly Action takes. */
 export const nextPrices = (snapshot: string): number => Date.parse(snapshot) + 75 * 60_000
+
+/** When to look for new scans: the Action runs at minute 35 and takes some 6, the bucket's cache 5 more. The age of the last scan says nothing of the next. */
+export function nextScans(now: number): number {
+  const at = Math.floor(now / 3_600_000) * 3_600_000 + 46 * 60_000
+  return at > now ? at : at + 3_600_000
+}
 
 // The history of the prices (M18-F9), as server/prices/prices.ts writes it beside the listing.
 
@@ -148,21 +158,26 @@ export const pointOf = (ladder: [number, number][]): Point => [Math.min(...ladde
 export function withListing(hours: HoursFile | null, listing: Listing | null): HoursFile | null {
   if (!listing || (hours && hours.hours.at(-1)! >= listing.snapshot)) return hours
   const before = hours ?? { hours: [], keys: {} }
+  const point = (key: string, lots: unknown): Point | null => {
+    if (!Array.isArray(lots) || !lots.length) return null
+    const [low, typ, n] = pointOf(lots as [number, number][])
+    return [low, scanned(listing.region) ? (listing.typ?.[key] ?? 0) : typ, n]
+  }
   const keys: HoursFile['keys'] = {}
   for (const key of new Set([...Object.keys(before.keys), ...Object.keys(listing.items)])) {
     const lots = listing.items[key]
-    keys[key] = [...(before.keys[key] ?? before.hours.map(() => null)), Array.isArray(lots) && lots.length ? pointOf(lots) : null].slice(-24)
+    keys[key] = [...(before.keys[key] ?? before.hours.map(() => null)), point(key, lots)].slice(-24)
   }
   return { hours: [...before.hours, listing.snapshot].slice(-24), keys }
 }
 
-/** The day of a key from the snapshots of that day in the hours, added up as the server adds up the day's file. */
-export function dayOfHours(hours: HoursFile, key: string, day: string): DayPoint | null {
+/** The day of a key from the snapshots of that day in the hours, added up as the server adds up the day's file. scans: of a scanned region, whose typical is the last of the day that is not 0. */
+export function dayOfHours(hours: HoursFile, key: string, day: string, scans = false): DayPoint | null {
   let p: DayPoint | null = null
   hours.hours.forEach((at, i) => {
     const x = hours.keys[key]?.[i]
     if (!x || !at.startsWith(day)) return
-    p = p ? [Math.min(p[0], x[0]), Math.round((p[1] * p[3] + x[1]) / (p[3] + 1)), Math.round((p[2] * p[3] + x[2]) / (p[3] + 1)), p[3] + 1] : [x[0], x[1], x[2], 1]
+    p = p ? [Math.min(p[0], x[0]), scans ? x[1] || p[1] : Math.round((p[1] * p[3] + x[1]) / (p[3] + 1)), Math.round((p[2] * p[3] + x[2]) / (p[3] + 1)), p[3] + 1] : [x[0], x[1], x[2], 1]
   })
   return p
 }
@@ -171,14 +186,14 @@ export function dayOfHours(hours: HoursFile, key: string, day: string): DayPoint
 export const chartDays = (snapshot: string, count = 7): string[] => Array.from({ length: count }, (_, i) => new Date(Date.parse(snapshot.slice(0, 10)) - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10))
 
 /** The history of a key: each hour and each day it was on sale. The day of the snapshot comes from the hours, the others from their files. */
-export function historyOf(key: string, hours: HoursFile | null, days: Record<string, DayFile | null>, today: string | null): History {
+export function historyOf(key: string, hours: HoursFile | null, days: Record<string, DayFile | null>, today: string | null, scans = false): History {
   const out: History = { hours: [], days: [] }
   hours?.hours.forEach((at, i) => {
     const p = hours.keys[key]?.[i]
     if (p) out.hours.push({ at, p })
   })
   for (const day of Object.keys(days).sort()) {
-    const p = day === today ? (hours ? dayOfHours(hours, key, day) : null) : (days[day]?.keys[key] ?? null)
+    const p = day === today ? (hours ? dayOfHours(hours, key, day, scans) : null) : (days[day]?.keys[key] ?? null)
     if (p) out.days.push({ day, p })
   }
   return out
@@ -370,7 +385,7 @@ export function ahItems(listing: Listing, facts: ItemFacts, names: AhNames): AhI
     if (!Number.isInteger(id) || !Array.isArray(lots)) continue
     const ladder = lots.filter((l): l is [number, number] => Array.isArray(l) && l[0]! > 0 && l[1]! > 0).sort((a, b) => a[0] - b[0])
     if (!ladder.length) continue
-    const kind: Kind = { key, suffix: suffixOf(key, names), lowest: ladder[0]![0], typical: typical(ladder), available: ladder.reduce((n, [, q]) => n + q, 0), ladder }
+    const kind: Kind = { key, suffix: suffixOf(key, names), lowest: ladder[0]![0], typical: scanned(listing.region) ? (listing.typ?.[key] ?? 0) : typical(ladder), available: ladder.reduce((n, [, q]) => n + q, 0), ladder }
     byId.set(id, [...(byId.get(id) ?? []), kind])
   }
   return [...byId].map(([id, kinds]) => {

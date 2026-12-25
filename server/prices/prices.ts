@@ -14,7 +14,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { dirname, join } from 'node:path'
 import type { DayFile as Day, HoursFile as Hours, Listing as ListingFile, Point } from '../../app/src/shared/ah'
 
-const REGIONS = ['eu', 'us', 'kr', 'tw'] // every region Forever is played in; China has an API of its own
+const REGIONS = ['eu', 'us', 'kr', 'tw'] // every region Forever is played in; China is made from the scans of the players (cn.ts)
 const RULESET = 1 // every ruleset lists the same houses with the same auctions (seen 21 November 2026)
 const HOURS = 24
 const DAYS = 30 // the days' files kept, today the last of them: the most the API's terms allow

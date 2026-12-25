@@ -201,6 +201,9 @@ export default {
       library: 'Library',
       armory: 'Armory',
       cathedral: 'Cathedral',
+      // The two entrances of The Barrow Deeps, by the zone each is in, named as the game names the zone.
+      winterspring: 'Winterspring entrance',
+      mountHyjal: 'Mount Hyjal entrance',
     },
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.
     shipTo: 'Ship to {place}',

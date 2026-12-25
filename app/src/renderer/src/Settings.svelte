@@ -25,7 +25,7 @@
   import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
   import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
-  let { setup, tiles, ext, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
+  let { setup, tiles, ext, china, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; china: boolean; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
@@ -359,6 +359,14 @@
         <label class="choice"><input type="checkbox" class="check" checked={setup.participate === true} onchange={(e) => window.twinmap.setParticipate(e.currentTarget.checked)} />{t('settings.participate.share')}</label>
         <p class="hint">{t('settings.participate.what')} <button class="link" onclick={() => void window.twinmap.openFeedback('participation', '')}>{t('participate.full')}</button></p>
       </div>
+      <!-- The scans of the Chinese auction houses (M30): shown to who has a character there, or said yes once. -->
+      {#if china || setup.shareAuction}
+        <div class="setting">
+          <h3 class="sub">{t('auction.share.title')}</h3>
+          <label class="choice"><input type="checkbox" class="check" checked={setup.shareAuction === true} onchange={(e) => window.twinmap.setShareAuction(e.currentTarget.checked)} />{t('settings.participate.shareAh')}</label>
+          <p class="hint">{t('settings.participate.shareAhWhat')} <button class="link" onclick={() => void window.twinmap.openFeedback('sharePrices', '')}>{t('participate.full')}</button></p>
+        </div>
+      {/if}
     {:else if cat === 'keys'}
       <dl class="keys">
         <div><dt><kbd>L</kbd></dt><dd>{t('settings.keys.layers')}</dd></div>

@@ -1110,16 +1110,15 @@
     following = false
   }
   // The wait before the map goes back: the line on the Follow button, whose end is the end of the wait. It starts again at
-  // every touch of the map, and stands still while something is open on it or a button is held down.
+  // every touch of the map, and stands still only while a button is held down: a label or Filters left open does not keep it.
   const waits = $derived(paused && !following && again.after > 0)
   let askDungeons = $state(false) // the question of switch3d
-  const busy = $derived(!!labelled || !!insideNpc || layersOpen || pvpOpen || askDungeons)
   let held = $state(false)
   let wait: Animation | undefined
   function drain(line: HTMLElement): { destroy: () => void } {
     const run = line.animate({ transform: ['scaleX(1)', 'scaleX(0)'] }, { duration: again.after * 1000, fill: 'forwards', easing: still() ? 'steps(10)' : 'linear' })
     run.onfinish = follow
-    if (busy || held) run.pause()
+    if (held) run.pause()
     wait = run
     return { destroy: () => (run.cancel(), (wait = undefined)) }
   }
@@ -1127,7 +1126,7 @@
     if (wait) wait.currentTime = 0
   }
   $effect(() => {
-    const stop = busy || held
+    const stop = held
     if (!waits || !again.after || !wait) return
     stir()
     if (stop) wait.pause()

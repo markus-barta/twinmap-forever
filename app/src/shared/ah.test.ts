@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as ah from './ah'
-import { ahItems, categoriesOf, chartDays, dayOfHours, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, priceScale, search, typical, type AhNames, type Listing } from './ah'
+import { ahItems, categoriesOf, chartDays, dayOfHours, nextScans, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, priceScale, search, typical, type AhNames, type Listing } from './ah'
 import type { ItemFacts } from './items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from '../main/client-files'
 import { sentKeys } from '../main/keys'
@@ -18,7 +18,10 @@ test('the house comes from the region, the ruleset in any language of the game a
   expect(at({ region: 'eu', rs: 'jcj', side: 'H' })).toBe(113)
   // Something not told, or not known: no house.
   expect(at({ region: 'EU', rs: 'Hardcore', side: 'A' })).toBeNull()
-  expect(at({ region: 'CN', rs: 'Normal', side: 'A' })).toBeNull()
+  expect(at({ region: 'XX', rs: 'Normal', side: 'A' })).toBeNull()
+  // The Chinese servers (M30), with the ruleset as their game names it.
+  expect(at({ region: 'CN', rs: '普通', side: 'A' })).toBe(111)
+  expect(at({ region: 'CN', rs: '角色扮演PvP', side: 'H', nh: true })).toBe(125)
   expect(at({ region: 'EU', rs: 'Normal' })).toBeNull()
   expect(at(undefined)).toBeNull()
   expect(houseFrom({ region: 'EU', ruleset: 2, side: 'N' })).toEqual({ region: 'EU', ruleset: 2, side: 'N' })
@@ -308,4 +311,19 @@ test('a recipe costs its materials at the lowest or a vendor, sells at the lower
   // From the cheapest lots: 12 is 10 at 40 and 2 at 50; more than on sale takes all there is.
   expect(ah.cheapestOf(listing, '1', 12)).toEqual({ got: 12, cost: 500, lots: [[40, 10], [50, 2]] })
   expect(ah.cheapestOf(listing, '1', 99).got).toBe(13)
+})
+
+test('the prices of the Chinese servers: the typical is the one of the scans, none under four of them, and the next ones go by the clock', () => {
+  const at = (h: number): string => `2026-12-23T0${h}:10:00.000Z`
+  const listing = { region: 'cn', house: 111, name: '', snapshot: at(5), items: { 2589: [[90, 40]], 2592: [[50, 3]] } as Record<string, [number, number][]> }
+  const names = { classes: {}, subs: {}, suffixes: {} }
+  const typicals = (typ?: Record<string, number>): number[] => ahItems({ ...listing, ...(typ && { typ }) }, {}, names).map((it) => it.kinds[0]!.typical)
+  expect(typicals()).toEqual([0, 0])
+  expect(typicals({ 2589: 120 })).toEqual([120, 0])
+  const hours = { hours: [at(3), at(4)], keys: { 2589: [[100, 0, 5], [110, 130, 6]] as [number, number, number][] } }
+  expect(withListing(hours, { ...listing, typ: { 2589: 120 } })!.keys['2589']!.at(-1)).toEqual([90, 120, 40])
+  expect(withListing(hours, listing)!.keys['2589']!.at(-1)).toEqual([90, 0, 40])
+  expect(dayOfHours(withListing(hours, listing)!, '2589', '2026-12-23', true)!.slice(0, 2)).toEqual([90, 130]) // the last there was, never a mean with zeros
+  expect(new Date(nextScans(Date.parse('2026-12-23T05:20:00Z'))).toISOString()).toBe('2026-12-23T05:46:00.000Z')
+  expect(new Date(nextScans(Date.parse('2026-12-23T05:46:00Z'))).toISOString()).toBe('2026-12-23T06:46:00.000Z')
 })

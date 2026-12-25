@@ -16,6 +16,8 @@ export interface LinkSnapshot {
   cpu: number
   /** Inside a dungeon or a raid: why the place is not known, when it is not, and for how many milliseconds. */
   inside?: { why?: string; lostFor?: number } | null
+  /** No strip reads, and the top left corner of the game's window, where it starts, is off the screens or covered; the right edge is not. */
+  cornerHidden?: true
   /** The player pressed Pause: the strip is not read, and the addon was asked to stop drawing it. */
   paused?: boolean
   /** When the pause was last taken back (ms since 1970): the addon takes a few seconds to draw again. */
@@ -50,12 +52,12 @@ export function forWindow(link: LinkSnapshot): LinkSnapshot {
  * not known inside. Seconds, reads and cpu are not in it: they change at every snapshot, and the heartbeat carries them.
  */
 export function linkKey(link: LinkSnapshot): string {
-  return JSON.stringify([link.state.updatedAt, link.game, link.paused, link.resumedAt, link.inside?.why, link.screenRecording, link.state.protocol?.addon])
+  return JSON.stringify([link.state.updatedAt, link.game, link.paused, link.resumedAt, link.inside?.why, link.cornerHidden, link.screenRecording, link.state.protocol?.addon])
 }
 
 /** How the link is, for the top row: a word, its colour, and a sentence for the map when the player has something to do. */
 export interface LinkStatus {
-  kind: 'paused' | 'connected' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'unreadable' | 'update-app' | 'update-addon'
+  kind: 'paused' | 'connected' | 'waiting' | 'closed' | 'minimized' | 'lost' | 'unreadable' | 'hidden' | 'update-app' | 'update-addon'
   word: string
   /** Green: all well. Red: no position is coming. Dim: not known yet. */
   tone: 'done' | 'objective' | 'dim'
@@ -85,6 +87,7 @@ export function linkStatus(link: LinkSnapshot, now: number): LinkStatus {
     // Strips seen of late that did not read: the addon draws, and something changes the colours of its strip or covers part of it.
     if (state.corruptAt !== undefined && now - state.corruptAt < LOST_AFTER)
       return { kind: 'unreadable', word: t('app.link.lost'), tone: 'objective', line: t('app.link.unreadable') }
+    if (link.cornerHidden) return { kind: 'hidden', word: t('app.link.lost'), tone: 'objective', line: t('app.link.cornerHidden') }
     return { kind: 'lost', word: t('app.link.lost'), tone: 'objective', line: t('app.link.lostLine') }
   }
   // The arrow standing on the place from the flight masters (its height told): nothing to say of the minimap.

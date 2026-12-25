@@ -58,6 +58,7 @@ export default {
     perStack: 'Por montón',
     pricesOf: 'Precios de las {time}',
     notUpdated: '{age}, sin actualizar',
+    scannedAt: 'Escaneo de las {time}',
     nextAround: 'próximos sobre las {time}',
   },
   // "min" and "h" are the game's abbreviations (GS MINUTES_ABBR, HOURS_ABBR).
@@ -143,6 +144,31 @@ export default {
     getting: 'Obteniendo los precios',
     // {house} first: "De Subastas 2" reads badly.
     of: '{house}, desde prices.twinmap.app.',
+  },
+
+  scans: {
+    typicalTip: 'La mediana de los precios mínimos de los escaneos de las últimas 24 horas, uno por hora como máximo. Vacío si hay menos de 4.',
+    typicalNote: 'Habitual: según los escaneos de las últimas 24 horas, uno por hora como máximo. Vacío si hay menos de 4.',
+    onSale: 'En venta en el último escaneo',
+    from: '{count} desde {price}',
+    noLots: 'Un escaneo lee el precio mínimo de un objeto y cuántos hay en venta, no el precio de cada lote. Después de los primeros, el precio puede ser mayor.',
+    sellNote: '"Subastar a": 1 de cobre por debajo del mínimo del último escaneo. "!": ese mínimo está muy por debajo del precio habitual, así que compruébalo antes en el juego.',
+    sellLow: 'El mínimo está muy por debajo del precio habitual de las últimas 24 horas, {price}. Puede ser una sola unidad puesta a la venta por error.',
+    download: 'Blizzard no publica los precios de los servidores chinos. Estos vienen de jugadores que escanean la casa de subastas con Twinmap. Para verlos no se envía nada sobre ti.',
+    source: 'Precios de subastas: escaneos de jugadores de Twinmap',
+    foot: '{source}. Pueden llegar tarde, estar incompletos o ser erróneos. Twinmap no está afiliado a Blizzard ni cuenta con su aprobación.',
+    none: 'Aún no hay ningún escaneo de esta casa de subastas',
+    noneWhy: 'Blizzard no publica los precios de los servidores chinos, así que los jugadores los recogen en el juego. Nadie ha compartido un escaneo de esta casa de subastas en los últimos 30 días.',
+    noneOn: 'Abre la casa de subastas en el juego y mantenla abierta alrededor de un minuto. El escaneo se envía cuando el juego guarda sus archivos: al desconectarte o al escribir /reload. Sus precios aparecen aquí en una hora aproximadamente.',
+    noneOff: 'Puedes empezar tú: comparte los precios que ven tus personajes.',
+    checked: 'Se comprueba con cada nuevo escaneo mientras Twinmap está abierto.',
+    notePoints: 'Solo se dibujan los precios recogidos de verdad: un punto por escaneo, uno por hora como máximo. El precio habitual empieza en el cuarto punto de 24 horas.',
+  },
+  share: {
+    title: 'Compartir precios de subastas',
+    what: 'Blizzard no publica los precios de los servidores chinos, así que los recogen los jugadores. Si compartes, el addon escanea la casa de subastas cuando la abres, durante un minuto aproximadamente y como máximo cada 15 minutos, y Twinmap envía los precios para que todos los vean.',
+    sent: 'Se envían: números de objeto, precios mínimos, cantidades, la hora y la casa de subastas. Nunca un nombre: ni el tuyo, ni el de tus personajes, ni el de un vendedor.',
+    later: 'Desactivado mientras no digas que sí. Ves los precios en cualquier caso, y puedes cambiar de opinión en Opciones, en Privacidad.',
   },
 
   nav: {

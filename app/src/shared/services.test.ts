@@ -159,6 +159,12 @@ test('a dungeon with more than one door has them all, the one of the table first
   // Scarlet Monastery: the table's, in the middle of the courtyard, then the door of each wing round it, found at its own.
   expect(doors.filter((d) => d.maps?.includes(189)).map((d) => `${d.entrance ?? ''} ${d.wing ?? ''}`)).toEqual([' ', 'graveyard Scarlet Monastery: Graveyard', 'library Scarlet Monastery: Library', 'armory Scarlet Monastery: Armory', 'cathedral Scarlet Monastery: Cathedral'])
   expect(found.find((d) => d.name === 'Scarlet Monastery: Library')!.at).toEqual(unitsOfWorld(2869.32, -820.818))
+  // The Barrow Deeps, whose first door is not the table's: each of its two named by its zone, both of a raid.
+  const winterspring: GameMap = { id: 1452, name: '', parent: 0, level: 'zone', continent: 1, rect: { minX: 3800, minY: -7400, maxX: 8500, maxY: -300 }, area: 0 }
+  const barrow = travel(table([{ id: 3052, cols: { 1: 'The Barrow Deeps', 8: 2, 17: -1 } }]), table([]), table([]), [winterspring]).doors
+  expect(barrow.map((d) => `${d.maps} ${d.entrance} ${d.raid}`)).toEqual(['3052 winterspring true', '3052 mountHyjal true'])
+  expect(barrow[1]).toMatchObject({ continent: 1, ...unitsOfWorld(4868.7, -3380) })
+  expect(dungeonsOf(barrow)).toHaveLength(1)
   // A dungeon the table gives no door for gets none of these.
   expect(travel(table([]), table([]), table([])).doors).toEqual([])
 })

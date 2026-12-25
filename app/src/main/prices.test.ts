@@ -124,3 +124,42 @@ test('the history comes once: the hours once a snapshot, a past day once it is o
     server.close()
   }
 })
+
+test('a Chinese house is told with the typical price its hours have, asked again while they are behind', async () => {
+  const snapshot = new Date(Date.now() - 3 * 3_600_000).toISOString() // a scan comes out long after it was made
+  const listing = { region: 'cn', house: 111, name: '', snapshot, items: { 2589: [[90, 40]] } }
+  let hours: unknown = { hours: [], keys: {} }
+  const server = createServer((req, res) => {
+    if (req.url === '/cn/111.json') return void (req.headers['if-none-match'] ? res.writeHead(304).end() : res.writeHead(200, { etag: '"a"' }).end(JSON.stringify(listing)))
+    if (req.url === '/cn/111/hours.json') return void res.end(JSON.stringify(hours))
+    res.writeHead(404).end()
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  const told: PricesTold[] = []
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-prices-'))
+  const until = async (ok: () => boolean): Promise<void> => {
+    for (let i = 0; !ok(); i++) {
+      if (i > 100) throw new Error('never')
+      await new Promise((r) => setTimeout(r, 20))
+    }
+  }
+  const prices = startPrices(folder, (x) => told.push(x), `http://127.0.0.1:${(server.address() as { port: number }).port}`)
+  try {
+    prices.want('CN', 111)
+    await until(() => !!told.at(-1)?.listing)
+    expect(told.at(-1)!.listing!.typ).toBeUndefined() // the hours do not have the scan yet
+    hours = { hours: [snapshot], keys: { 2589: [[90, 120, 40]] } }
+    prices.again()
+    await until(() => !!told.at(-1)?.listing?.typ)
+    expect(told.at(-1)!.listing!.typ).toEqual({ 2589: 120 })
+    expect((await prices.history(['2589']))['2589']!.hours).toEqual([{ at: snapshot, p: [90, 120, 40] }])
+    // The next start has it at once, from the disk.
+    const again = startPrices(folder, (x) => told.push(x), 'http://127.0.0.1:9')
+    again.want('CN', 111)
+    expect(again.told().listing!.typ).toEqual({ 2589: 120 })
+    again.stop()
+  } finally {
+    prices.stop()
+    server.close()
+  }
+})

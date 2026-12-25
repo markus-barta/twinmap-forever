@@ -56,7 +56,7 @@ test('the Deadmines: from the door to VanCleef, on two floors, Miner Johnson a r
 })
 
 test('the raids of 9 December 2026: every stop has its skull, named as the skull is and near enough for the number to go on it', () => {
-  for (const [key, map, bosses] of [['hyjalsummit', 2981, 13], ['barrowdeeps', 3052, 8]] as const) {
+  for (const [key, map, bosses] of [['hyjalsummit', 2981, 13], ['barrowdeeps', 3052, 9]] as const) {
     const r = DUNGEON_ROUTES.find((r) => r.key === key)!, skulls = MORE_BOSS_PINS.filter((p) => p[0] === map)
     expect(r.map).toBe(map)
     expect(r.stops.map((s) => s[1]).sort()).toEqual(skulls.map((s) => s[1]).sort())

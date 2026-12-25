@@ -121,6 +121,83 @@ const DARK_RIM = 0.005 // of the middle up to there, at least, stands out: less 
 // true place, the minimaps are like the ground 0.77 as they are and 0.89 with the brightest 2% held down.
 const NOT_DOTS = 0.98
 
+// The marks of the creatures around, on the minimaps of some players: a disc of plain red or green in a ring of gold, some with a light arrow
+// over or under them. A room full of them is like no picture (at the true place 0.26 to 0.64, without what they cover 0.56 to 0.92): that is
+// left out. In pixels of a minimap of 238.
+const MARK_WIDE = 6 // from any pixel of the disc to past its ring
+const MARK_ARROW = 16 // from the disc to the far end of its arrow
+const MARKS_LEAST = 0.01 // of the round middle: fewer weigh nothing, as the dots of a party (NOT_DOTS)
+
+/** Which pixels of a minimap the marks of the creatures cover; null when they are none or few. */
+function marksOf(box: Box): Uint8Array | null {
+  const { size, rgb } = box, scale = size / 238, wide = Math.round(MARK_WIDE * scale), arrow = Math.round(MARK_ARROW * scale)
+  const gold = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return false
+    const i = (y * size + x) * 3
+    return rgb[i]! > 190 && rgb[i + 1]! > 150 && rgb[i + 2]! < 130
+  }
+  let out: Uint8Array | null = null
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = (y * size + x) * 3, r = rgb[i]!, g = rgb[i + 1]!, b = rgb[i + 2]!
+    if (b > 40 || !((r > 150 && g < 40) || (g > 120 && r < 40))) continue
+    let ringed = false
+    for (let d = 1; d <= wide && !ringed; d++) ringed = gold(x - d, y) || gold(x + d, y) || gold(x, y - d) || gold(x, y + d)
+    if (!ringed) continue
+    out ??= new Uint8Array(size * size)
+    for (let dy = -arrow; dy <= arrow; dy++) for (let dx = -arrow; dx <= arrow; dx++) {
+      const X = x + dx, Y = y + dy
+      if (X < 0 || Y < 0 || X >= size || Y >= size || out[Y * size + X]) continue
+      if (Math.hypot(dx, dy) <= wide) { out[Y * size + X] = 1; continue }
+      if (Math.abs(dx) > wide + 1) continue
+      // The arrow: light and without a colour, with its dark outline.
+      const j = (Y * size + X) * 3, most = Math.max(rgb[j]!, rgb[j + 1]!, rgb[j + 2]!), least = Math.min(rgb[j]!, rgb[j + 1]!, rgb[j + 2]!)
+      if (least > 170 && most - least < 20) for (let v = Math.max(0, Y - 2); v <= Math.min(size - 1, Y + 2); v++) for (let u = Math.max(0, X - 2); u <= Math.min(size - 1, X + 2); u++) out[v * size + u] = 1
+    }
+  }
+  if (!out) return null
+  let all = 0, under = 0
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) < (KEEP * size) / 2) all++, (under += out[y * size + x]!)
+  return under < all * MARKS_LEAST ? null : out
+}
+
+// The dots of the party and the icons, in a small room alone on the black: they cover as much as half of what it shows, and at the true place the
+// likeness falls to 0.56-0.78. There the small spots brighter, or of a plainer colour, than a room are left out. In pixels of a minimap of 238.
+const SMALL = 0.1 // of the round middle: a minimap that shows less than this
+const BRIGHT = 225 // of 255, the highest of the three colours
+const PLAINLY = 110 // of 255, between the highest and the lowest
+const SPOT = 22 // across: a few dots one over the other; a wider spot is a bright room
+const SPECK = 25 // in all: a smaller one is a speck in the picture of a bright corridor (Dire Maul)
+const DOT_RIM = 3 // the dark outline of a dot
+const ROOM_LEAST = 0.35 // of what the minimap shows, still there without the spots: with less they were the room itself, on a bright minimap
+
+/** Which pixels of a minimap the dots of the party and the icons cover, with those of marks, if any. */
+function dotsOf(box: Box, marks: Uint8Array | null): Uint8Array {
+  const { size, rgb } = box, scale = size / 238, rim = Math.max(1, Math.round(DOT_RIM * scale)), wide = Math.round(SPOT * scale), least = SPECK * scale ** 2
+  const out = marks ? marks.slice() : new Uint8Array(size * size), stands = new Uint8Array(size * size)
+  for (let i = 0; i < stands.length; i++) {
+    const r = rgb[i * 3]!, g = rgb[i * 3 + 1]!, b = rgb[i * 3 + 2]!, most = Math.max(r, g, b)
+    if (most >= BRIGHT || most - Math.min(r, g, b) >= PLAINLY) stands[i] = 1
+  }
+  for (let from = 0; from < stands.length; from++) {
+    if (!stands[from]) continue
+    // The whole spot this pixel is of.
+    const spot = [from]
+    let x0 = size, x1 = 0, y0 = size, y1 = 0
+    stands[from] = 0
+    for (let n = 0; n < spot.length; n++) {
+      const x = spot[n]! % size, y = Math.floor(spot[n]! / size)
+      ;(x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y))
+      for (const [u, v] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) if (u >= 0 && v >= 0 && u < size && v < size && stands[v * size + u]) (stands[v * size + u] = 0), spot.push(v * size + u)
+    }
+    if (x1 - x0 >= wide || y1 - y0 >= wide || spot.length < least) continue
+    for (const at of spot) {
+      const x = at % size, y = Math.floor(at / size)
+      for (let v = Math.max(0, y - rim); v <= Math.min(size - 1, y + rim); v++) for (let u = Math.max(0, x - rim); u <= Math.min(size - 1, x + rim); u++) if (Math.hypot(u - x, v - y) <= rim) out[v * size + u] = 1
+    }
+  }
+  return out
+}
+
 const grey = (rgb: Uint8Array, i: number): number => rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114
 
 /** What a minimap shows: how much of its round middle shows something, 0 to 1, over which grey (LIT, or less on a dark one), and up to which part of its radius it is looked at. */
@@ -131,13 +208,13 @@ interface Shown {
 }
 
 /** The greys of the middle of a minimap up to a part of its radius, the arrow left out: how many pixels, how many over LIT, and of each grey. */
-function greysOf(box: Box, keep: number): { all: number; lit: number; counts: Int32Array } {
+function greysOf(box: Box, keep: number, marks: Uint8Array | null): { all: number; lit: number; counts: Int32Array } {
   let all = 0, lit = 0
   const half = box.size / 2, counts = new Int32Array(256)
   for (let y = 0; y < box.size; y++) {
     for (let x = 0; x < box.size; x++) {
       const far = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half
-      if (far >= keep || far <= ARROW) continue
+      if (far >= keep || far <= ARROW || marks?.[y * box.size + x]) continue
       all++
       const g = grey(box.rgb, (y * box.size + x) * 3)
       counts[Math.round(g)]!++
@@ -147,8 +224,8 @@ function greysOf(box: Box, keep: number): { all: number; lit: number; counts: In
   return { all, lit, counts }
 }
 
-function shownPart(box: Box): Shown {
-  const { all, lit, counts } = greysOf(box, KEEP), plain = { shown: all ? lit / all : 0, over: LIT, keep: KEEP }
+function shownPart(box: Box, marks: Uint8Array | null): Shown {
+  const { all, lit, counts } = greysOf(box, KEEP, marks), plain = { shown: all ? lit / all : 0, over: LIT, keep: KEEP }
   if (plain.shown >= FEW_LIT) return plain
   let middle = 0
   for (let n = counts[0]!; n < all / 2; ) n += counts[++middle]!
@@ -159,7 +236,7 @@ function shownPart(box: Box): Shown {
   const dark = outOf(counts)
   if (dark >= all * DARK && (plain.shown < SHOWN || dark > lit)) return { shown: dark / all, over, keep: KEEP }
   if (plain.shown >= SHOWN) return plain
-  const wide = greysOf(box, KEEP_DARK), rim = outOf(wide.counts) / wide.all
+  const wide = greysOf(box, KEEP_DARK, marks), rim = outOf(wide.counts) / wide.all
   return rim >= DARK_RIM ? { shown: rim, over, keep: KEEP_DARK } : plain
 }
 
@@ -195,16 +272,27 @@ interface Template {
 }
 
 // What was made of a minimap, while it is the one being looked for: a dungeon has up to some eighty pictures it is looked for in.
-const made = new WeakMap<Box, Shown & { templates: Map<string, Template> }>()
-const madeOf = (box: Box): Shown & { templates: Map<string, Template> } => made.get(box) ?? (made.set(box, { ...shownPart(box), templates: new Map() }), made.get(box)!)
+const made = new WeakMap<Box, Shown & { marks: Uint8Array | null; templates: Map<string, Template> }>()
+const madeOf = (box: Box): Shown & { marks: Uint8Array | null; templates: Map<string, Template> } => {
+  if (!made.has(box)) {
+    let marks = marksOf(box)
+    const shown = shownPart(box, marks)
+    if (shown.over === LIT && shown.shown >= SHOWN_NEAR && shown.shown < SMALL) {
+      const dots = dotsOf(box, marks), left = greysOf(box, KEEP, dots)
+      if (left.lit >= left.all * shown.shown * ROOM_LEAST) marks = dots
+    }
+    made.set(box, { ...shown, marks, templates: new Map() })
+  }
+  return made.get(box)!
+}
 
 function templateOf(box: Box, across: number, step: number, thin: number): Template {
-  const { templates, over, keep } = madeOf(box), key = `${across} ${step} ${thin}`
-  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin, over, keep))
+  const { templates, over, keep, marks } = madeOf(box), key = `${across} ${step} ${thin}`
+  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin, over, keep, marks))
   return templates.get(key)!
 }
 
-function newTemplate(box: Box, across: number, step: number, thin: number, over: number, keep: number): Template {
+function newTemplate(box: Box, across: number, step: number, thin: number, over: number, keep: number, marks: Uint8Array | null): Template {
   const size = Math.round(across / step), per = box.size / size
   // Every pixel of the round middle first: its grey, and whether the minimap shows anything there.
   const greys = new Float32Array(size * size), counts = new Uint8Array(size * size), lit = new Uint8Array(size * size)
@@ -214,9 +302,10 @@ function newTemplate(box: Box, across: number, step: number, thin: number, over:
       if (far >= keep || far <= ARROW) continue
       // The mean of the pixels of the screen under this one.
       const x0 = Math.floor(x * per), x1 = Math.max(x0 + 1, Math.floor((x + 1) * per)), y0 = Math.floor(y * per), y1 = Math.max(y0 + 1, Math.floor((y + 1) * per))
-      let g = 0
-      for (let sy = y0; sy < y1; sy++) for (let sx = x0; sx < x1; sx++) g += grey(box.rgb, (sy * box.size + sx) * 3)
-      g /= (x1 - x0) * (y1 - y0)
+      let g = 0, n = 0
+      for (let sy = y0; sy < y1; sy++) for (let sx = x0; sx < x1; sx++) if (!marks?.[sy * box.size + sx]) (g += grey(box.rgb, (sy * box.size + sx) * 3)), n++
+      if (n === 0) continue // under a mark
+      g /= n
       if (over < LIT && g > LIT) continue // on a dark map only the dots of a party and the icons are as bright
       greys[y * size + x] = g
       counts[y * size + x] = 1

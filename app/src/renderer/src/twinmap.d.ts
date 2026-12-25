@@ -65,6 +65,7 @@ declare global {
       zoomBy: (by: 1 | -1) => Promise<void>
       setLan: (on: boolean) => Promise<void>
       setParticipate: (on: boolean) => Promise<void>
+      setShareAuction: (on: boolean) => Promise<void>
       setFar: (on: boolean) => Promise<void>
       setUpdates: (on: boolean) => Promise<void>
       setPause: (on: boolean) => Promise<void>

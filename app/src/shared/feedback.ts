@@ -5,7 +5,7 @@ import { tilesLine, type TilesStatus } from './tiles-status'
 import type { SetupStatus } from './setup'
 import { t } from './i18n'
 
-export const FEEDBACK = { github: 'https://github.com/catubba/twinmap-forever/issues/new', email: 'dev@twinmap.app', privacy: 'https://twinmap.app/privacy.html', participation: 'https://twinmap.app/privacy.html#participation' } as const
+export const FEEDBACK = { github: 'https://github.com/catubba/twinmap-forever/issues/new', email: 'dev@twinmap.app', privacy: 'https://twinmap.app/privacy.html', participation: 'https://twinmap.app/privacy.html#participation', sharePrices: 'https://twinmap.app/privacy.html#share-prices' } as const
 export type FeedbackWay = keyof typeof FEEDBACK
 
 /** A text with the name of the account left out of any folder it names: under Users on Windows and macOS, under home on Linux. */
@@ -33,7 +33,7 @@ export function feedbackDetails(setup: SetupStatus, tiles: TilesStatus | null, l
 
 /** The address that opens the report, with the details under the room for the player's words, or the page that says what a sent message carries. `details` may come from anywhere: only its text is used, cut short. */
 export function feedbackLink(way: unknown, details: unknown): string | null {
-  if (way === 'privacy' || way === 'participation') return FEEDBACK[way]
+  if (way === 'privacy' || way === 'participation' || way === 'sharePrices') return FEEDBACK[way]
   if (way !== 'github' && way !== 'email') return null
   const body = encodeURIComponent(`${t('settings.feedback.letterTop')}\n\n\n\n---\n${typeof details === 'string' ? details.slice(0, LONGEST) : ''}`)
   return way === 'github' ? `${FEEDBACK.github}?body=${body}` : `mailto:${FEEDBACK.email}?subject=${encodeURIComponent('Twinmap feedback')}&body=${body}`

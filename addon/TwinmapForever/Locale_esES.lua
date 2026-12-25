@@ -46,6 +46,10 @@ ns.texts.esES = {
   ["alerts.aboveHour"] = "{item} está a {price} en la casa de subastas, por encima de {limit} (precios de las {hour}).",
   ["alerts.undercut"] = "Han superado tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas.",
   ["alerts.undercutHour"] = "Han superado tu subasta de {item} a {limit} por unidad: {price} en la casa de subastas (precios de las {hour}).",
+  ["auction.reading"] = "Twinmap: leyendo los precios",
+  ["auction.readingPercent"] = "Twinmap: leyendo los precios, {percent}%",
+  ["auction.read"] = "Twinmap: precios leídos",
+  ["auction.stopped"] = "Twinmap: tu búsqueda ha interrumpido la lectura de los precios. Volverá a empezar la próxima vez que abras la casa de subastas.",
 
   ["strip.reminder"] = "Twinmap: minimapa despejado,\nsin rotar y con el zoom al mínimo",
   ["strip.tipInside"] = "En las mazmorras y los campos de batalla, Twinmap te sitúa gracias a este minimapa.",

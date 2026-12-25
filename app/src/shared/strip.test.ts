@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { createGame } from './game'
-import { decodeRow, PROTOCOL, readStrip, rowLooks, stretchAfter, type Block } from './strip'
+import { decodeRow, PROTOCOL, readStrip, rowLooks, startHidden, stretchAfter, type Block } from './strip'
 
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
@@ -330,6 +330,16 @@ test("another character: what the one before had and the new one does not send i
   id = 0
   send('char', { level: 13, name: 'Pollux Twinmap' }, 9000)
   expect(game.state.sections.guide).toEqual({ src: 'Polestar', id: 'dunmorogh' })
+})
+
+test('a strip at rest whose start is past the screens is told from the picture and from a strip that is whole', () => {
+  const row = (...runs: [number, number][]): Uint8Array => Uint8Array.from(runs.flatMap(([n, v]) => Array.from({ length: n }, () => [v, v, v, 0]).flat()))
+  expect(startHidden(row([960, 0], [2560, 25]))).toBe(true)
+  expect(startHidden(row([3520, 25]))).toBe(false) // whole: nothing hides it
+  expect(startHidden(row([3520, 0]))).toBe(false) // a black screen
+  expect(startHidden(row([960, 0], [2500, 25], [60, 90]))).toBe(false) // the game's picture
+  expect(startHidden(pixels(strips.session[0]!))).toBe(false)
+  expect(startHidden(new Uint8Array())).toBe(false)
 })
 
 test('the log says what an edge shows when no strip reads there', () => {

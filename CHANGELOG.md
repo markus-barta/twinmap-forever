@@ -2,6 +2,29 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.13.0 - 2026-12-24
+
+### New
+
+- **Auction prices for the Chinese servers.** Blizzard does not publish them, so players collect them. If you say yes to Share auction prices, the addon scans the auction house when you open it, for about a minute and at most every 15 minutes, and Twinmap sends item numbers, lowest prices, quantities, the time and the house, for everyone to see. Never a name. It is off until you say yes, and you see the prices either way. Nobody has tried it on a real Chinese server yet: if the prices do not show, tell us with Feedback.
+- **The map goes back to your character.** With Follow on, when you move the map away and then leave it alone, it goes back to your character after 10 seconds. A line on the Follow button shows the wait. In Settings > Appearance, Back to your character makes it 30 seconds, 1 minute or never.
+- **Remove stops and temporary pins on the map.** Click a stop of your route to open its label, then Remove stop. A temporary pin, set in the game with Alt and a click, can be removed from its label too.
+
+### Changed
+
+- **Trainers of the gathering professions.** The trainer panel was empty for 100 trainers of Herbalism, Mining, Skinning and Fishing. It now shows the ranks and recipes they teach, the skill they ask for and what they cost.
+- **The Barrow Deeps.** The map shows its entrance in Mount Hyjal too, as well as the one in Winterspring. All nine of its bosses now have their skull: The Fallen Warden is now in the hall where players fight him, and Umbrinoth is in an approximate place for now.
+- **Your route follows the roads.** The white line between the stops of a route went straight, through walls. It now follows the way on foot, wherever there is one.
+- **Fishing.** Players who share data found 57 more places where wreckage and debris may float, 29 of them in Stranglethorn Vale, and more catches. What the map called Battered Chest is now what it always was: a Firefin Snapper School.
+- **Your arrow in dungeons.** Some players' minimaps mark every creature around, and in a full room the arrow was lost for minutes. Twinmap now leaves those marks out and finds your place more often.
+- **Quests and NPCs where players find them.** Saera Wirraway, in Stormwind City, is now where players find this NPC, 792 yards from the old place. Twinmap now knows both places of Karana and Thylaen, and marks the Gurubashi Arena for a quest that QuestieDB does not have.
+- **What Help improve Twinmap sends.** With it on, each catch when fishing now also says which way your character faces and which pool is under your mouse, and the reports of Twinmap's own errors say whether you use Windows, macOS or Linux.
+
+### Fixed
+
+- **Ways under Stormwind and Orgrimmar.** Some ways on foot ended on the ground under the city, and were drawn through walls and buildings. They now stay on its streets.
+- **The trainer panel.** Some spells showed as a number instead of a name, some were listed as ready to learn whatever your level, and weapon masters seemed to teach one class only. All three are corrected.
+
 ## 1.12.0 - 2026-12-23
 
 ### New

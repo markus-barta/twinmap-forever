@@ -58,6 +58,7 @@ export default {
     perStack: 'Pro Stapel',
     pricesOf: 'Preise von {time}',
     notUpdated: '{age}, nicht aktualisiert',
+    scannedAt: 'Scan von {time}',
     nextAround: 'nächste gegen {time}',
   },
   // "Min." and "Std." are the game's abbreviations (GS MINUTES_ABBR, HOURS_ABBR).
@@ -142,6 +143,31 @@ export default {
     again: 'Erneut versuchen',
     getting: 'Preise werden geladen',
     of: 'Für {house}, von prices.twinmap.app.',
+  },
+
+  scans: {
+    typicalTip: 'Der Median der Tiefstpreise aus den Scans der letzten 24 Stunden, höchstens einer pro Stunde. Leer bei weniger als 4.',
+    typicalNote: 'Üblich: aus den Scans der letzten 24 Stunden, höchstens einer pro Stunde. Leer bei weniger als 4.',
+    onSale: 'Beim letzten Scan im Angebot',
+    from: '{count} ab {price}',
+    noLots: 'Ein Scan liest den Tiefstpreis eines Gegenstands und die angebotene Menge, nicht den Preis jedes Postens. Nach den ersten kann der Preis höher sein.',
+    sellNote: '"Einstellen für": 1 Kupfer unter dem Tiefstpreis des letzten Scans. "!": Dieser Tiefstpreis liegt weit unter dem üblichen Preis, prüft ihn also zuerst im Spiel.',
+    sellLow: 'Der Tiefstpreis liegt weit unter dem üblichen Preis der letzten 24 Stunden, {price}. Vielleicht ist es ein einzelnes Stück, das versehentlich so eingestellt wurde.',
+    download: 'Blizzard veröffentlicht die Preise der chinesischen Server nicht. Diese stammen von Spielern, die das Auktionshaus mit Twinmap scannen. Um sie zu sehen, wird nichts über Euch gesendet.',
+    source: 'Auktionspreise: Scans von Twinmap-Spielern',
+    foot: '{source}. Sie können verspätet, unvollständig oder falsch sein. Twinmap ist weder mit Blizzard verbunden noch von Blizzard unterstützt.',
+    none: 'Noch kein Scan dieses Auktionshauses',
+    noneWhy: 'Blizzard veröffentlicht die Preise der chinesischen Server nicht, deshalb sammeln Spieler sie im Spiel. In den letzten 30 Tagen hat niemand einen Scan dieses Auktionshauses geteilt.',
+    noneOn: 'Öffnet das Auktionshaus im Spiel und lasst es etwa eine Minute offen. Der Scan wird gesendet, wenn das Spiel seine Dateien speichert: beim Ausloggen oder wenn Ihr /reload eingebt. Seine Preise erscheinen hier innerhalb von etwa einer Stunde.',
+    noneOff: 'Ihr könnt den Anfang machen: Teilt die Preise, die Eure Charaktere sehen.',
+    checked: 'Wird bei jedem neuen Scan geprüft, solange Twinmap geöffnet ist.',
+    notePoints: 'Gezeichnet werden nur wirklich gesammelte Preise: ein Punkt pro Scan, höchstens einer pro Stunde. Der übliche Preis beginnt beim vierten Punkt innerhalb von 24 Stunden.',
+  },
+  share: {
+    title: 'Auktionspreise teilen',
+    what: 'Blizzard veröffentlicht die Preise der chinesischen Server nicht, deshalb sammeln Spieler sie. Wenn Ihr teilt, scannt das Addon das Auktionshaus, sobald Ihr es öffnet, etwa eine Minute lang und höchstens alle 15 Minuten, und Twinmap sendet die Preise, damit alle sie sehen können.',
+    sent: 'Gesendet werden: Nummern der Gegenstände, Tiefstpreise, Mengen, die Zeit und das Auktionshaus. Nie ein Name: weder Eurer noch der Eurer Charaktere oder eines Verkäufers.',
+    later: 'Aus, solange Ihr nicht zustimmt. Die Preise seht Ihr in jedem Fall, und Ihr könnt es Euch in den Optionen unter Datenschutz anders überlegen.',
   },
 
   nav: {

@@ -29,6 +29,8 @@ export interface SetupStatus {
   onTop: boolean
   /** The player's answer to Help improve Twinmap (the participation programme): null while never asked. */
   participate: boolean | null
+  /** The player's answer to Share auction prices, for the Chinese servers (M30): missing while never asked. */
+  shareAuction?: boolean
   /** False when the player turned off the place in dungeons and raids from the flight masters; missing while it is on. */
   far?: boolean
   /** False when the player turned off the look for a newer version; missing while it is on. */
@@ -155,7 +157,7 @@ export function setupPages(setup: SetupStatus, tiles: TilesStatus | null, link: 
       ? { state: 'done', lines: [t('app.firstRun.play.connected')] }
       : setup.screenRecording === false
         ? { state: 'problem', lines: [t('app.link.screenRecording'), t('app.firstRun.play.tick')] }
-        : link?.kind === 'update-app' || link?.kind === 'update-addon' || link?.kind === 'unreadable'
+        : link?.kind === 'update-app' || link?.kind === 'update-addon' || link?.kind === 'unreadable' || link?.kind === 'hidden'
           ? { state: 'problem', lines: [link.line ?? link.word] }
           : {
               state: 'todo',

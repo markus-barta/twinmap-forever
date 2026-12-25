@@ -1,9 +1,9 @@
 // The app's health, for the participation programme (M15-F17): off until the player turns it on.
 // While it is on, the lines of the app's errors and the looks at the minimap inside a dungeon (how
 // many, how many found no place, how long they took) are kept in memory, and sent to the server
-// (server/src/index.ts, /errors) at most every half hour, with the version of the app and the build
-// and language of the game. No place, no character: before a line leaves, the folders of the player
-// are taken out of it (a folder the app knows becomes a word in brackets, any other becomes its last
+// (server/src/index.ts, /errors) at most every half hour, with the version of the app, the build
+// and language of the game and the system the app runs on (Windows, macOS or Linux, no version).
+// No place, no character: before a line leaves, the folders of the player are taken out of it (a folder the app knows becomes a word in brackets, any other becomes its last
 // name) and so are the names of the Windows account, of the computer and of the characters; a line
 // that still holds a folder is not sent at all. With the choice off nothing is kept and nothing is sent.
 // Every error line goes into the app's own record too, whatever the choice.
@@ -134,7 +134,7 @@ export function startHealth(
       const answer = await fetch(`${to.replace(/errors$/, 'want')}?${new URLSearchParams({ app: told.app })}`, { signal: AbortSignal.timeout(15_000) })
       const want = answer.ok ? ((await answer.json()) as { errors?: { reports?: unknown } }).errors?.reports : 0
       if (!(Number(want) > 0) || !on()) return say('health: not wanted')
-      const sent = await fetch(`${to}?${new URLSearchParams(told)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
+      const sent = await fetch(`${to}?${new URLSearchParams({ ...told, os: process.platform })}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
       say(`health: ${sent.ok ? 'sent' : `not sent (${sent.status})`}, ${body.errors.length} errors, ${body.looks} looks`)
     } catch {
       say('health: not sent, no answer')

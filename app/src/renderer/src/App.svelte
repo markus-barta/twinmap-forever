@@ -46,7 +46,7 @@
   import Feeds from './Feeds.svelte'
   import { addonOf, extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
   import Auction from './Auction.svelte'
-  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
+  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, scanned, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
   import SpellPopup from './SpellPopup.svelte'
   import NpcPanel from './NpcPanel.svelte'
@@ -351,6 +351,8 @@
     homes = { ...homes, [name]: home }
     if (!demo) localStorage.setItem('ahHomes', JSON.stringify(homes))
   })
+  // Someone plays on a Chinese server (M30): asked whether to share the prices of its auction houses, in the Auction House and in Settings.
+  const china = $derived(inApp && (scanned(String(char?.region ?? '')) || Object.values(homes).some((h) => scanned(h.region))))
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)
   const shown = $derived(shownOf(characters, picked))
@@ -577,7 +579,7 @@
 {/if}
 <!-- Settings is a window over what is on screen: the map, Items or the Auction House stay under it. -->
 {#if onSettings && setup && onSetup === false}
-  <Settings {setup} {tiles} {ext} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
+  <Settings {setup} {tiles} {ext} {china} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
 {/if}
 {#if onSetup === false}
 <!-- The workspaces; the sections made once, in the stash until a panel of the open workspace takes them (frame.svelte.ts). -->
@@ -763,7 +765,7 @@
     <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
   {/each}
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
-  <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
+  <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {china} shares={setup?.shareAuction} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>
 {/if}
 

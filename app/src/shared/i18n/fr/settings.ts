@@ -151,6 +151,8 @@ export default {
     share: 'Partager des données anonymes sur le monde de Forever',
     // "the doors of dungeons" are the entrances on the map: "entrées", as French players name them. Chat is "Discussion", as in the game.
     what: 'Désactivé tant que vous ne l’activez pas. Twinmap envoie ce qui l’aide à mieux vous situer dans les donjons et à compléter ce qui manque à la carte : la minicarte dans les donjons, l’endroit où meurent les boss et les rares, les entrées des donjons, ce qu’enseignent les maîtres, les créatures, objets et quêtes que Questie ne connaît pas, et ses propres erreurs. Jamais un nom, un personnage, un compte, la discussion ou le reste de votre écran. Désactivez-le et plus rien n’est envoyé.',
+    shareAh: 'Scanner l’Hôtel des ventes et partager ses prix',
+    shareAhWhat: 'Pour les serveurs chinois, dont Blizzard ne publie pas les prix. Désactivé tant que vous ne l’activez pas. L’addon scanne l’Hôtel des ventes quand vous l’ouvrez, pendant environ une minute et au plus toutes les 15 minutes ; Twinmap envoie les numéros des objets, les prix les plus bas, les quantités, l’heure et l’Hôtel des ventes. Jamais un nom : ni le vôtre, ni celui de vos personnages, ni celui d’un vendeur. Désactivez-le et l’addon ne scanne plus.',
   },
   updates: {
     title: 'Mises à jour',

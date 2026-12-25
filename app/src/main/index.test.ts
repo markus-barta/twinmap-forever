@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   model: null as unknown,
   cut: vi.fn(),
   sent: [] as Record<string, unknown>[],
+  held: false, // a font of the bank open in another program: nothing can be sent
 }))
 const worker = (kind: 'tiles' | 'quests' | 'walks') => (options: { workerData: Worker['workerData'] }): Worker => {
   const made = Object.assign(new EventEmitter(), { workerData: options.workerData, posted: [] as unknown[], terminated: false }) as Worker & { postMessage: (m: unknown) => void; terminate: () => Promise<number> }
@@ -73,7 +74,12 @@ vi.mock('./link', () => ({
 vi.mock('./signal', async (original) => ({
   ...(await original<typeof import('./signal')>()),
   installChannel: () => Promise.resolve(false),
-  send: (_addons: string, changed: Record<string, unknown>) => (h.sent.push(changed), { seq: h.sent.length, pieces: 1, bytes: 0 }),
+  channelInstalled: () => true,
+  send: (_addons: string, changed: Record<string, unknown>) => {
+    if (h.held) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    h.sent.push(changed)
+    return { seq: h.sent.length, pieces: 1, bytes: 0 }
+  },
   sentParts: () => ({}),
   hear: () => {},
   removeSlots: () => 0,
@@ -106,6 +112,7 @@ beforeEach(() => {
   h.model = null
   h.cut.mockReset()
   h.sent = []
+  h.held = false
   process.env.TWINMAP_GAME = h.game
 })
 afterEach(() => {
@@ -225,5 +232,21 @@ test('the panels of other addons in sight are asked of the game, once it has hea
   await until(() => h.sent.some((s) => 'sync' in s))
   expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ ext: false })
   await vi.advanceTimersByTimeAsync(1000)
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+})
+
+test('a font held by another program as the app starts: the start send goes at a later look, and the panels are asked for', async () => {
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(join(addon, 'TwinmapForever.toc'), '## Version: 1.5.0\n## X-Channel: 2\n')
+  h.held = true
+  await start()
+  await ask('set-workspaces', { version: 1, open: 0, spaces: [{ id: 'map', layout: { grid: {}, panels: { map: {}, 'ext:MyFarm:session': {} } } }] })
+  await ask('ext-sight', ['MyFarm:session'])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(h.sent).toEqual([])
+  h.held = false
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(h.sent.filter((s) => 'sync' in s)).toHaveLength(1)
   expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
 })

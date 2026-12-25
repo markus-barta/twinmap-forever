@@ -47,6 +47,10 @@ ns.texts.ruRU = {
   ["alerts.aboveHour"] = "на аукционе: {item} за {price}, выше {limit} (цены на {hour}).",
   ["alerts.undercut"] = "ваш лот перебит: {item} по {limit} за шт., на аукционе {price}.",
   ["alerts.undercutHour"] = "ваш лот перебит: {item} по {limit} за шт., на аукционе {price} (цены на {hour}).",
+  ["auction.reading"] = "Twinmap: чтение цен",
+  ["auction.readingPercent"] = "Twinmap: чтение цен, {percent}%",
+  ["auction.read"] = "Twinmap: цены прочитаны",
+  ["auction.stopped"] = "Twinmap: ваш поиск прервал чтение цен. Оно начнется заново, когда вы снова откроете аукцион.",
 
   ["strip.reminder"] = "Twinmap: мини-карту не закрывать,\nне поворачивать, отдалить до конца",
   ["strip.tipInside"] = "В подземельях и на полях боя приложение находит вас по этой мини-карте.",

@@ -40,10 +40,10 @@ export const DUNGEON_DOORS: DungeonDoor[] = [
 ]
 
 /** Which door of a dungeon with several it is, as its label names it (map.pins.doors in the files of the languages). */
-export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'westSide' | 'east' | 'eastSide' | 'eastBack' | 'graveyard' | 'library' | 'armory' | 'cathedral'
+export type Entrance = 'front' | 'back' | 'purple' | 'orange' | 'north' | 'west' | 'westSide' | 'east' | 'eastSide' | 'eastBack' | 'graveyard' | 'library' | 'armory' | 'cathedral' | 'winterspring' | 'mountHyjal'
 
-/** The name of the door the game's table gives, where the dungeon has others and it is not the plain entrance. */
-export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front', 90: 'front', 329: 'front' }
+/** The name of the first door (the game's table's, or the one of DUNGEON_DOORS), where the dungeon has others and it is not the plain entrance. */
+export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front', 90: 'front', 329: 'front', 3052: 'winterspring' }
 
 /**
  * Where the players walk in, for a door of the game's table some way off it: by the dungeon's map, in yards of its
@@ -53,7 +53,7 @@ export const FIRST_ENTRANCE: Partial<Record<number, Entrance>> = { 70: 'front', 
  */
 export const TABLE_DOOR_AT: Partial<Record<number, [number, number]>> = { 349: [-1381.6, 2918] }
 
-/** A door more of a dungeon the game's table gives one door for: in yards of its continent, as the game counts them. */
+/** A door more of a dungeon the game's table or DUNGEON_DOORS gives one door for: in yards of its continent, as the game counts them. */
 interface MoreDoor {
   map: number
   continent: 0 | 1
@@ -96,4 +96,7 @@ export const MORE_DOORS: MoreDoor[] = [
   { map: 189, continent: 0, x: 2869.32, y: -820.818, entrance: 'library', wing: 'Scarlet Monastery: Library' },
   { map: 189, continent: 0, x: 2885.96, y: -835.802, entrance: 'armory', wing: 'Scarlet Monastery: Armory' },
   { map: 189, continent: 0, x: 2915.13, y: -823.637, entrance: 'cathedral', wing: 'Scarlet Monastery: Cathedral' },
+  // The Barrow Deeps from Mount Hyjal (70.7 62): where players who share data walked in, 6 times in 4 sessions, all within 4 yards
+  // (11 to 23 December 2026). Its first door, in Winterspring, is 1,216 yards away.
+  { map: 3052, continent: 1, x: 4868.7, y: -3380, entrance: 'mountHyjal' },
 ]

@@ -101,6 +101,9 @@ export default {
     // Instead of lostLine when strips came that did not read: the addon draws, and its strip arrives changed. "The strip" is the
     // thin line the addon draws along an edge of the game window, as in lostLine; the filters are those of the graphics card's app.
     unreadable: 'Twinmap sees the addon\'s strip at the edge of the game window but cannot read it: something changes its colours or covers it. Turn off filters on the game\'s picture (NVIDIA game filters, ReShade) and keep other windows off that edge.',
+    // Instead of lostLine when the strip starts where Twinmap cannot see it. Options and AddOns as the game's menu names them;
+    // Position and Right edge as the addon's own options do (options.position in its Locale files).
+    cornerHidden: 'The top left corner of the game window is off your screens or covered, and the addon\'s strip starts there: Twinmap cannot read it. In the game, open Options, AddOns, Twinmap Forever and set Position to "Right edge". If it is there already, check that the strip is not paused.',
     // macOS only: shown on the map and in setup while Screen Recording permission is missing; Windows needs no such permission.
     // Use the names of System Settings and its panes as macOS shows them in this language; + is the button under the list.
     screenRecording: 'Twinmap cannot read the game window yet. Under System Settings > Privacy & Security > Screen & System Audio Recording, turn on Twinmap (add it with + if it is not listed), then reopen Twinmap.',

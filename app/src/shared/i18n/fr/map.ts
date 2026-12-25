@@ -131,6 +131,8 @@ export default {
       library: 'Bibliothèque',
       armory: 'Armurerie',
       cathedral: 'Cathédrale',
+      winterspring: 'Entrée du Berceau-de-l’Hiver',
+      mountHyjal: 'Entrée du Mont Hyjal',
     },
     shipTo: 'Bateau : {place}',
     zeppelinTo: 'Zeppelin : {place}',

@@ -132,6 +132,8 @@ export default {
       library: 'Библиотека',
       armory: 'Оружейная',
       cathedral: 'Собор',
+      winterspring: 'Вход со стороны Зимних Ключей',
+      mountHyjal: 'Вход со стороны горы Хиджал',
     },
     shipTo: 'Корабль: {place}',
     zeppelinTo: 'Дирижабль: {place}',

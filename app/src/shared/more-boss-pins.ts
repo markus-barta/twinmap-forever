@@ -29,6 +29,8 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [3052, 'Amethrax', 17018.5, 16315.0], // 8 kills
   [3052, 'Khalith the Dreadspinner', 16786.0, 15863.0], // 7 kills
   [3052, 'Elder Tangleclaw', 17093.5, 16659.0], // 10 kills
+  [3052, 'Torment of the Sayaad', 17183.5, 16498.5], // 4 kills
+  [3052, "Del'lynar Songwood", 17164.0, 16078.5], // 4 kills
   // Hyjal Summit, the median too, named as the game names the fights. They stand on the ground, over the cave (pin-heights.ts).
   [2981, 'Bandalar, Summit Guardian', 12181.3, 22106.3], // 5 kills
   [2981, 'Old Gloomlurker', 12430.8, 21789.3], // 4 kills
@@ -40,13 +42,13 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [2981, 'Ancient of Decay', 12559.8, 22123.3], // 6 kills
   [2981, 'The Haunted', 13350.0, 22433.0], // 5 kills, in the middle of its round hall
   [329, 'Crimson Hammersmith', 20063.0, 13484.0], // 5 kills
-  // The bosses of the two raids with too few kills yet, to be moved to the median once there are three. One or two kills:
-  [3052, 'Torment of the Sayaad', 17189.0, 16484.5], // 2 kills, 23 yards apart
-  [3052, "Del'lynar Songwood", 17162.0, 16068.0], // 2 kills, 14 yards apart
+  // The bosses of the two raids with too few kills yet, to be moved to the median once there are three. One kill:
   [2981, 'The Wild King', 2788.3, 21860.3], // 1 kill, 33 yards from where Forever Dungeon Routes has him: a peak far from the rest
   // None with a place: where Forever Dungeon Routes 1.7.3 by Checkov23 (GPL-3.0) has them, from a raid log.
   [2981, 'Gharalis the Abyssal', 12657.0, 21972.7], // on the round platform of the flooded cave
   [2981, 'Council of Thorns', 12042.5, 22115.9], // in the hall under the platform of Bandalar
   [2981, 'Nythus the Dreambound', 12001.3, 22113.7], // in the back of the same hall
-  [3052, 'The Fallen Warden', 17402.0, 16289.0], // somewhere behind the gate of Vor'danaar Prison: the addon does not know the exact place
+  // None with a kill yet either, each in the middle of its hall:
+  [3052, 'The Fallen Warden', 17515.0, 16023.0], // the Seat of the Raven, where the minimaps of the players show the fight
+  [3052, 'Umbrinoth', 17515.0, 15732.0], // the Vault of Chains, behind it: Dungeon Journal 3.0.15 by Exehn names the hall
 ]

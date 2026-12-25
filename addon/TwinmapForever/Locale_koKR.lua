@@ -47,6 +47,10 @@ ns.texts.koKR = {
   ["alerts.aboveHour"] = "경매장 가격 상승: {item}, {price} ({limit} 초과, {hour} 기준 가격).",
   ["alerts.undercut"] = "내 경매 언더컷: {item}, 개당 {limit}, 경매장 {price}.",
   ["alerts.undercutHour"] = "내 경매 언더컷: {item}, 개당 {limit}, 경매장 {price} ({hour} 기준 가격).",
+  ["auction.reading"] = "Twinmap: 가격을 읽는 중",
+  ["auction.readingPercent"] = "Twinmap: 가격을 읽는 중, {percent}%",
+  ["auction.read"] = "Twinmap: 가격 읽기 완료",
+  ["auction.stopped"] = "Twinmap: 검색으로 가격 읽기가 중단되었습니다. 다음에 경매장을 열면 다시 시작합니다.",
 
   ["strip.reminder"] = "Twinmap: 미니맵을 가리지 말고,\n회전 없이 끝까지 축소하십시오",
   ["strip.tipInside"] = "던전과 전장 안에서는 이 미니맵으로 위치를 찾습니다.",

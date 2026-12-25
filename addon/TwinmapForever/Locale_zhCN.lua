@@ -46,6 +46,10 @@ ns.texts.zhCN = {
   ["alerts.aboveHour"] = "{item}在拍卖行的价格为{price}，高于{limit}（{hour}的价格）。",
   ["alerts.undercut"] = "你的{item}（单价{limit}）被压价：拍卖行{price}。",
   ["alerts.undercutHour"] = "你的{item}（单价{limit}）被压价：拍卖行{price}（{hour}的价格）。",
+  ["auction.reading"] = "Twinmap：正在读取价格",
+  ["auction.readingPercent"] = "Twinmap：正在读取价格，{percent}%",
+  ["auction.read"] = "Twinmap：价格已读取",
+  ["auction.stopped"] = "Twinmap：你的搜索中断了读取。下次打开拍卖行时会重新开始。",
 
   ["strip.reminder"] = "Twinmap：请勿遮挡微缩地图，\n不要旋转，缩到最小",
   ["strip.tipInside"] = "在地下城和战场中，Twinmap通过这个微缩地图找到你的位置。",

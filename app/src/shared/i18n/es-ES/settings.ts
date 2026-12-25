@@ -151,6 +151,8 @@ export default {
     share: 'Compartir datos anónimos sobre el mundo de Forever',
     // Rares are "Poco común" on the game's map legend. Chat is "Chat", as in the game.
     what: 'Desactivado mientras no lo actives. Twinmap envía lo que le ayuda a situarte mejor dentro de las mazmorras y a completar lo que le falta al mapa: el minimapa dentro de las mazmorras, dónde mueren los jefes y los enemigos poco comunes, las entradas de las mazmorras, lo que enseñan los instructores, las criaturas, objetos y misiones que Questie no conoce, y los propios errores de Twinmap. Nunca un nombre, un personaje, una cuenta, el chat ni el resto de tu pantalla. Si lo desactivas, no se envía nada más.',
+    shareAh: 'Escanear la casa de subastas y compartir sus precios',
+    shareAhWhat: 'Para los servidores chinos, cuyos precios Blizzard no publica. Desactivado mientras no lo actives. El addon escanea la casa de subastas cuando la abres, durante un minuto aproximadamente y como máximo cada 15 minutos; Twinmap envía números de objeto, precios mínimos, cantidades, la hora y la casa de subastas. Nunca un nombre: ni el tuyo, ni el de tus personajes, ni el de un vendedor. Si lo desactivas, el addon deja de escanear.',
   },
   updates: {
     title: 'Actualizaciones',

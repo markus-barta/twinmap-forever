@@ -10,7 +10,7 @@
   import { craftOf, forRace, grouped, knownSpells, trainerClass, vendorRows, whoOf, type Group } from '../../shared/npc-panel'
   import type { FixedPin } from '../../shared/services'
   import type { Sheets } from '../../shared/sheet'
-  import { classTrainer, professionTrainer, trainerReads, type TrainerFacts, type TrainerRow } from '../../shared/trainers'
+  import { classTrainer, openTrainer, professionTrainer, TRAINER_KINDS, trainerReads, type ProfessionRank, type TrainerFacts, type TrainerRow } from '../../shared/trainers'
   import { TRAINERS_SEEN } from '../../shared/trainers-seen'
   import Glyph from './Glyph.svelte'
   import { itemTip } from './item-tip.svelte'
@@ -42,17 +42,23 @@
   const npc = $derived(pin.npc ?? 0)
   const goods = $derived(pin.sells?.length && items ? vendorRows(pin.sells, items, sheet) : [])
   const craft = $derived(pin.layers.includes('trainers') ? professionTrainer(npc, trainers, reads) : null)
-  const cls = $derived(pin.layers.includes('trainers') && !craft ? (reads.trainers.get(npc)?.c ?? trainerClass(pin.sub)) : null)
+  // A weapon master or a riding trainer: of no class, though the addon's reading carries the class of who read it.
+  const anyone = $derived(!craft && TRAINER_KINDS[pin.trains ?? '']?.part === 'rest')
+  const cls = $derived(pin.layers.includes('trainers') && !craft && !anyone ? (reads.trainers.get(npc)?.c ?? trainerClass(pin.sub)) : null)
   const mine = $derived(!!cls && cls === who.class)
   const stand = $derived(craft ? craftOf(sheet, craft.profession, craft.ranks) : null)
   // The profession and its ranks as the game names them in its language (shared/game-names.ts).
   const profession = $derived(craft ? gameName(craft.profession) : '')
   // The visitor's own character in the live demo: Blizzard does not say which spells it knows, so none is said to be learned now.
   const own = $derived(visitor.own)
+  const reached = $derived(own ? 0 : (who.level ?? 0))
+  const known = $derived(own ? new Set<number>() : knownSpells(sheet, trainers.skills))
   const list = $derived.by(() => {
     if (!trainers.format) return null // not read yet: a list without the game's facts would show numbers for names
     if (craft && stand) return grouped(craft.rows, (r) => r.skill, stand.skill, stand.known)
-    if (cls && mine) return grouped(forRace(classTrainer(npc, cls, trainers, reads), who.race), (r) => r.level, own ? 0 : (who.level ?? 0), own ? new Set() : knownSpells(sheet))
+    const open = anyone ? openTrainer(npc, who.class, trainers, reads) : null
+    if (open) return grouped(open, (r) => r.level, reached, known)
+    if (cls && mine) return grouped(forRace(classTrainer(npc, cls, trainers, reads), who.race), (r) => r.level, reached, known)
     // Another class's trainer someone saw: what it teaches by level, nothing to learn.
     if (cls && reads.trainers.has(npc)) return grouped(classTrainer(npc, cls, trainers, reads), (r) => r.level, 0, new Set())
     return null
@@ -71,14 +77,16 @@
   const foot = $derived.by(() => {
     if (!shown || !sheet) return t('items.npc.noCharacter')
     const name = firstName(shown.key)
-    if (own) return craft ? t('app.visitor.logout') : cls ? t('app.visitor.spellbook') : t('app.visitor.wears', { first: name })
+    if (own) return craft ? t('app.visitor.logout') : cls || anyone ? t('app.visitor.spellbook') : t('app.visitor.wears', { first: name })
     if (craft) return t(stand?.read ? 'items.npc.recipesRead' : 'items.npc.recipesUnread', { name, profession })
-    if (cls) return shown.live ? t('items.npc.spellsNow', { name, level: who.level ?? '?' }) : t('items.npc.spellsAsOf', { name, level: who.level ?? '?', ago: ago(sheet.at.spells ?? shown.seen, now) })
+    if (cls || anyone) return shown.live ? t('items.npc.spellsNow', { name, level: who.level ?? '?' }) : t('items.npc.spellsAsOf', { name, level: who.level ?? '?', ago: ago(sheet.at.spells ?? shown.seen, now) })
     return sheet.at.bank ? t('items.npc.bankSeen', { ago: ago(sheet.at.bank, now), name }) : t('items.npc.bankUnseen', { name })
   })
   // The headings of the groups still to reach: a profession's by skill, a class's by level.
   const atSkill = (n: number): string => t('items.npc.atSkill', { skill: n })
   const atLevel = (n: number): string => t('items.npc.atLevel', { level: n })
+  // What a rank asks: its skill and level, or the one of the two there is.
+  const needs = (r: ProfessionRank): string => (r.skill && r.level ? t('items.npc.nextNeeds', { skill: r.skill, level: r.level }) : r.skill ? atSkill(r.skill) : r.level ? atLevel(r.level) : '')
 </script>
 
 {#snippet price(copper: number | null)}
@@ -147,7 +155,7 @@
           <h3 class="grp"><span>{t('items.npc.nextRank')}</span></h3>
           <div class="t">
             {@render pic(`${TILES}/pictures/${trainers.spells[stand.next.spell]?.[1] ?? 0}.png`)}
-            <span class="name">{profession} · {gameName(stand.next.name)}<span class="rank">{t('items.npc.nextNeeds', { skill: stand.next.skill, level: stand.next.level })}</span></span>
+            <span class="name">{profession} · {gameName(stand.next.name)}<span class="rank">{needs(stand.next)}</span></span>
             {@render price(stand.next.cost)}
           </div>
         </div>

@@ -60,6 +60,7 @@ export default {
     perStack: '每组',
     pricesOf: '{time}的价格',
     notUpdated: '{age}，未更新',
+    scannedAt: '{time}扫描',
     nextAround: '下次约{time}更新',
   },
   // GS MINUTES_ABBR "%d分钟", HOURS_ABBR "%d小时", DAYS_ABBR "%d天".
@@ -145,6 +146,31 @@ export default {
     getting: '正在获取价格',
     // {house} already starts with 拍卖行.
     of: '{house}，来源：prices.twinmap.app。',
+  },
+
+  scans: {
+    typicalTip: '过去24小时内各次扫描最低价的中位数，每小时最多计一次。不足4次时留空。',
+    typicalNote: '常见价：按过去24小时的扫描计算，每小时最多计一次。不足4次时留空。',
+    onSale: '上次扫描时在售',
+    from: '{count}件，{price}起',
+    noLots: '扫描只读取每种物品的最低价和在售数量，不读取每一批的价格。最便宜的几件之后，价格可能更高。',
+    sellNote: '“建议上架价”：比上次扫描的最低价低1铜。“!”：该最低价远低于常见价，请先在游戏中确认。',
+    sellLow: '最低价远低于过去24小时的常见价{price}。可能只是有人标错了价格的一件。',
+    download: 'Blizzard不公开中国服务器的拍卖价格。这里的价格来自使用Twinmap扫描拍卖行的玩家。查看价格不会发送任何关于你的信息。',
+    source: '拍卖价格：由Twinmap玩家扫描',
+    foot: '{source}。价格可能滞后、不完整或有误。Twinmap与Blizzard无关联，也未获得其认可。',
+    none: '此拍卖行还没有扫描',
+    noneWhy: 'Blizzard不公开中国服务器的拍卖价格，因此由玩家在游戏中收集。过去30天内还没有人分享过此拍卖行的扫描。',
+    noneOn: '在游戏中打开拍卖行，并保持打开约一分钟。游戏保存文件时（登出或输入/reload时）会发送扫描结果。价格大约在一小时内显示在这里。',
+    noneOff: '你可以成为第一个：分享你的角色看到的价格。',
+    checked: 'Twinmap打开期间，每次有新扫描时检查。',
+    notePoints: '只绘制实际收集到的价格：每次扫描一个点，每小时最多一个。常见价从24小时内的第4个点开始显示。',
+  },
+  share: {
+    title: '分享拍卖价格',
+    what: 'Blizzard不公开中国服务器的拍卖价格，因此由玩家收集。如果你选择分享，插件会在你打开拍卖行时进行扫描，每次约一分钟，最多每15分钟一次，然后由Twinmap发送价格，供所有人查看。',
+    sent: '发送内容：物品编号、最低价、数量、时间和拍卖行。绝不发送任何名字：你的、你角色的或卖家的都不会。',
+    later: '除非你同意，否则保持关闭。无论是否分享，你都能看到价格，也可以随时在“设置”的“隐私”中更改。',
   },
 
   nav: {

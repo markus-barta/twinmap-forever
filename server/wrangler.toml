@@ -35,8 +35,9 @@ MAP_ALONE = "20" # and of those where the place was found, no more than this man
 LOG_DAILY = "3000" # sessions of the addon's log taken in a day from everyone (a session is 200 KB at the most, 2 KB on average); 0 takes none
 DEMO_ORIGIN = "https://twinmap.app" # the site whose pages may ask for a character (/character)
 ERRORS_DAILY = "2000" # reports of the app's health taken in a day from everyone (a few kilobytes each, one every half hour at most from an app); 0 takes none
+AUCTION_DAILY = "3000" # scans of the Chinese auction houses taken in a day from everyone (450 KB for a big house, 1 MB at the most; gone within the hour); 0 takes none
 
-# About five messages a minute from one address. Cloudflare counts loosely: a quick burst gets
+# About five messages a minute from one address (and five scans of auction houses, counted apart). Cloudflare counts loosely: a quick burst gets
 # some fifteen through before the refusals start (seen on 15 November 2026).
 [[ratelimits]]
 name = "LIMIT"
@@ -80,6 +81,12 @@ crons = []
 # (the live demo on twinmap.app reads them from its page; the cache keeps the answers of before for up to five minutes)
 # and a Cache Rule on twinmap.app: hostname prices.twinmap.app, eligible for cache, edge TTL from the file's
 # Cache-Control. The Action writes with an R2 token limited to that bucket (secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY).
+
+# This Worker only leaves there the scans of the Chinese auction houses (/auction), under prices/cn/<house>/scans/; the same
+# Action makes the prices of them and takes them away (server/prices/cn.ts).
+[[r2_buckets]]
+binding = "PRICES"
+bucket_name = "twinmap-prices"
 
 # The bucket is in the EU and deletes what is older than twelve months:
 #   npx wrangler@4 r2 bucket create twinmap-samples --jurisdiction eu

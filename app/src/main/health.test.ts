@@ -47,7 +47,7 @@ test('a report holds what was kept while the choice was on, and the server takes
   for (const ms of [100, 200, 300, 400, 5000]) look(ms, ms < 400)
   const kept = report(PLACES, NAMES)!
   expect(kept).toEqual({ id: kept.id, errors: ['map: cannot open <game>\\Data'], looks: 5, failed: 2, ms: [300, 5000, 5000] })
-  expect('error' in errorsFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }), JSON.stringify(kept))).toBe(false)
+  expect('error' in errorsFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS', os: process.platform }), JSON.stringify(kept))).toBe(false)
   expect(report(PLACES, NAMES), 'taken away').toBeNull()
   stop()
 })

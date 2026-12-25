@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { findWindow, findWindowOf, loadCapture, readBox, readRect, readRow, readRowLater, type WindowHandle } from './capture'
+import { findWindow, findWindowOf, loadCapture, placeOf, readBox, readRect, readRow, readRowLater, type WindowHandle } from './capture'
 
 describe.skipIf(process.platform !== 'win32')('Windows capture', () => {
   // A real window on the real screen, drawn by capture.test.ps1 with the same formulas as below. It
@@ -53,6 +53,10 @@ describe.skipIf(process.platform !== 'win32')('Windows capture', () => {
     return Array.from({ length }, (_, x) => cell(x)).flatMap((v) => [v & 1 ? 255 : 0, v & 2 ? 255 : 0, v & 4 ? 255 : 0])
   }
   const colors = (row: Buffer | null): number[] => [...(row ?? [])].filter((_, i) => i % 4 !== 3)
+
+  test('a window on the screen has the start of every edge on it', () => {
+    expect(placeOf(hwnd!)).toMatchObject({ off: [] })
+  })
 
   test('the top row of a window is read pixel by pixel', () => {
     expect(hwnd, 'the test window did not open').not.toBeNull()

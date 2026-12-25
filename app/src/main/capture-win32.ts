@@ -26,6 +26,7 @@ const IsIconic = user32.func('int __stdcall IsIconic(void *hwnd)')
 const GetClientRect = user32.func('int __stdcall GetClientRect(void *hwnd, _Out_ RECT *rect)')
 const ClientToScreen = user32.func('int __stdcall ClientToScreen(void *hwnd, _Inout_ POINT *point)')
 const WindowFromPoint = user32.func('void * __stdcall WindowFromPoint(POINT point)')
+const MonitorFromPoint = user32.func('void * __stdcall MonitorFromPoint(POINT point, uint32_t flags)')
 const GetWindow = user32.func('void * __stdcall GetWindow(void *hwnd, uint32_t cmd)')
 const GetWindowRect = user32.func('int __stdcall GetWindowRect(void *hwnd, _Out_ RECT *rect)')
 const GetWindowLongW = user32.func('long __stdcall GetWindowLongW(void *hwnd, int index)')
@@ -244,6 +245,17 @@ function rowAt(hwnd: WindowHandle, edge: Edge): { width: number; height: number;
 export function clientSize(hwnd: WindowHandle): { width: number; height: number } | null {
   const rect = { left: 0, top: 0, right: 0, bottom: 0 }
   return IsIconic(hwnd) || !GetClientRect(hwnd, rect) || rect.right <= 0 || rect.bottom <= 0 ? null : { width: rect.right, height: rect.bottom }
+}
+
+/**
+ * Where the window's client area starts on the desktop, and the edges whose first pixel, where the strip starts, is on no
+ * screen: a window spread over two monitors of different heights has corners past both. Null when there is no window to look at.
+ */
+export function placeOf(hwnd: WindowHandle): { x: number; y: number; off: Edge[] } | null {
+  const size = clientSize(hwnd), origin = { x: 0, y: 0 }
+  if (!size || !ClientToScreen(hwnd, origin)) return null
+  const starts: [Edge, number, number][] = [['top', 0, 0], ['bottom', 0, size.height - 1], ['left', 0, 0], ['right', size.width - 1, 0]]
+  return { ...origin, off: starts.filter(([, x, y]) => !MonitorFromPoint({ x: origin.x + x, y: origin.y + y }, 0)).map(([edge]) => edge) } // 0: null when on none
 }
 
 /**

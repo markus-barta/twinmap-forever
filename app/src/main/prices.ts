@@ -6,8 +6,11 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
 import { join } from 'node:path'
-import { chartDays, dayFrom, dayLows, historyOf, hoursFrom, KEEP_DAYS, listingFrom, nextPrices, PRICES_URL, withListing, type DayFile, type DayLows, type History, type HoursFile, type Listing, type PricesTold } from '../shared/ah'
+import { chartDays, dayFrom, dayLows, historyOf, hoursFrom, KEEP_DAYS, listingFrom, nextPrices, nextScans, PRICES_URL, scanned, withListing, type DayFile, type DayLows, type History, type HoursFile, type Listing, type PricesTold } from '../shared/ah'
 import { t } from '../shared/i18n'
+
+// The Chinese servers (M30): their listing has no typical price, which the hours have. Those are fetched with each listing,
+// and the listing is told with the typical of each kind (withTypical).
 
 const AGAIN_SOON = 15 * 60_000 // the next snapshot is late: asked again this much later
 const AFTER_FAILURE = 5 * 60_000
@@ -45,12 +48,19 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
     try {
       const answer = await get(`${base}/${region.toLowerCase()}/${house}.json`, { headers: tag && told.listing ? { 'if-none-match': tag } : {}, signal: AbortSignal.timeout(WAIT) })
       if (mine !== asking) return
-      if (answer.status === 304) say({ checked: now(), error: null })
+      if (answer.status === 304) {
+        const listing = told.listing && (await withTypical(told.listing))
+        if (mine !== asking) return
+        if (last && last.listing === told.listing && listing) last.listing = listing
+        say({ listing, checked: now(), error: null })
+      }
       else if (!answer.ok) throw new Error(answer.status === 404 ? t('auction.errors.noHouse') : t('auction.errors.answered', { status: answer.status }))
       else {
-        const text = await answer.text(), listing = listingFrom(JSON.parse(text))
+        const text = await answer.text(), read = listingFrom(JSON.parse(text))
         if (mine !== asking) return
-        if (!listing || listing.house !== house) throw new Error(t('auction.errors.notPrices'))
+        if (!read || read.house !== house) throw new Error(t('auction.errors.notPrices'))
+        const listing = await withTypical(read)
+        if (mine !== asking) return
         const etag = answer.headers.get('etag')
         last = etag ? { listing, tag: etag } : null
         try {
@@ -61,8 +71,8 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
         }
         say({ listing, checked: now(), error: null })
       }
-      const next = told.listing ? nextPrices(told.listing.snapshot) - now() : AGAIN_SOON
-      wait = next > 0 ? next : AGAIN_SOON
+      const next = scanned(region) ? nextScans(now()) - now() : told.listing ? nextPrices(told.listing.snapshot) - now() : AGAIN_SOON
+      wait = scanned(region) && told.listing && !told.listing.typ ? AFTER_FAILURE : next > 0 ? next : AGAIN_SOON
     } catch (e) {
       if (mine !== asking) return
       // A TypeError is the network, each with its own words: "fetch failed" in the app, "Failed to fetch" in a browser.
@@ -110,6 +120,20 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
     return done
   }
 
+  const hoursName = (region: string, house: number): string => `${region.toLowerCase()}-${house}-hours.json`
+  /** A listing of a scanned region with the typical of its kinds from the hours kept, or as it is while they do not have its scan. */
+  function typicalKept(listing: Listing): Listing {
+    const hours = hoursFrom(keptOf(hoursName(listing.region, listing.house))?.data), i = hours?.hours.indexOf(listing.snapshot) ?? -1
+    return hours && i >= 0 ? { ...listing, typ: Object.fromEntries(Object.keys(listing.items).map((key) => [key, hours.keys[key]?.[i]?.[1] ?? 0])) } : listing
+  }
+  async function withTypical(listing: Listing): Promise<Listing> {
+    if (!scanned(listing.region) || listing.typ) return listing
+    const kept = typicalKept(listing)
+    if (kept.typ) return kept
+    await fetchKept(hoursName(listing.region, listing.house), `${listing.region.toLowerCase()}/${listing.house}/hours.json`, { hours: [], keys: {} })
+    return typicalKept(listing)
+  }
+
   // The hours and, with days, the days back from the day of the snapshot: 7 or 30 for the chart, 0 for the hours alone.
   async function hoursAndDays(days: unknown): Promise<{ hours: HoursFile | null; days: Record<string, DayFile | null>; today: string; listing: Listing } | null> {
     const { region, house, listing } = told
@@ -117,9 +141,9 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
     const r = region.toLowerCase(), stem = `${r}-${house}`
     // The last 24 hours: fetched again when the listing is newer than the hours kept, once after its snapshot.
     // Hours still behind then (the bucket's cache) take the listing's own hour at their end.
-    const hoursName = `${stem}-hours.json`, kept = keptOf(hoursName)
-    if ((hoursFrom(kept?.data)?.hours.at(-1) ?? '') < listing.snapshot && (kept?.at ?? 0) < Date.parse(listing.snapshot)) await fetchKept(hoursName, `${r}/${house}/hours.json`, { hours: [], keys: {} })
-    const file = keptOf(hoursName)?.data
+    const name = hoursName(region, house), kept = keptOf(name)
+    if ((hoursFrom(kept?.data)?.hours.at(-1) ?? '') < listing.snapshot && (kept?.at ?? 0) < (scanned(region) ? now() - AFTER_FAILURE : Date.parse(listing.snapshot))) await fetchKept(name, `${r}/${house}/hours.json`, { hours: [], keys: {} })
+    const file = keptOf(name)?.data
     if (merged.file !== file || merged.listing !== listing) merged = { file, listing, hours: withListing(hoursFrom(file), listing) }
     const hours = merged.hours
     // The days before the day of the snapshot: each fetched until it is fetched after its end.
@@ -139,7 +163,7 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
   async function history(keys: unknown, days: unknown): Promise<Record<string, History>> {
     const got = Array.isArray(keys) ? await hoursAndDays(days) : null
     if (!got || !Array.isArray(keys)) return {}
-    return Object.fromEntries(keys.filter((k): k is string => typeof k === 'string').map((k) => [k, historyOf(k, got.hours, got.days, got.today)]))
+    return Object.fromEntries(keys.filter((k): k is string => typeof k === 'string').map((k) => [k, historyOf(k, got.hours, got.days, got.today, scanned(got.listing.region))]))
   }
 
   // The lowest of each of the 7 days of every key (M26-F4), made again when the hours or a day change.
@@ -168,6 +192,7 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
       let listing = null
       try {
         listing = listingFrom(JSON.parse(readFileSync(fileOf(region, house as number), 'utf8')))
+        if (listing && scanned(region)) listing = typicalKept(listing)
       } catch {
         // not kept yet
       }

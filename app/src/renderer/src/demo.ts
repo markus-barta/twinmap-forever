@@ -366,6 +366,7 @@ window.twinmap = {
   zoomBy: nothing,
   setLan: needsApp(undefined),
   setParticipate: nothing,
+  setShareAuction: nothing,
   setUpdates: nothing,
   setPause: nothing,
   // The place inside dungeons from the flight masters (Settings, Game and addons): a choice kept here, with no game to read.

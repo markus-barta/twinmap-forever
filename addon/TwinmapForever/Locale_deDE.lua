@@ -46,6 +46,10 @@ ns.texts.deDE = {
   ["alerts.aboveHour"] = "{item} kostet im Auktionshaus {price}, mehr als {limit} (Preise von {hour}).",
   ["alerts.undercut"] = "Deine Auktion von {item} für {limit} pro Stück wurde unterboten: {price} im Auktionshaus.",
   ["alerts.undercutHour"] = "Deine Auktion von {item} für {limit} pro Stück wurde unterboten: {price} im Auktionshaus (Preise von {hour}).",
+  ["auction.reading"] = "Twinmap: Preise werden gelesen",
+  ["auction.readingPercent"] = "Twinmap: Preise werden gelesen, {percent} %",
+  ["auction.read"] = "Twinmap: Preise gelesen",
+  ["auction.stopped"] = "Twinmap: Eure Suche hat das Lesen der Preise unterbrochen. Es beginnt von vorn, wenn Ihr das Auktionshaus das nächste Mal öffnet.",
 
   ["strip.reminder"] = "Twinmap: Minikarte frei halten,\nnicht drehen, ganz herausgezoomt",
   ["strip.tipInside"] = "In Dungeons und auf Schlachtfeldern findet Twinmap Euch über diese Minikarte.",

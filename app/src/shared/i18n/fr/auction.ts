@@ -58,6 +58,7 @@ export default {
     perStack: 'Prix par pile',
     pricesOf: 'Prix de {time}',
     notUpdated: '{age}, non mis à jour',
+    scannedAt: 'Scan de {time}',
     nextAround: 'prochains prix vers {time}',
   },
   // "min" and "h" are the game's abbreviations and take no "de" after a million.
@@ -143,6 +144,31 @@ export default {
     getting: 'Récupération des prix',
     // {house} first: "de HV" reads badly.
     of: '{house}, depuis prices.twinmap.app.',
+  },
+
+  scans: {
+    typicalTip: 'La médiane des prix les plus bas des scans des dernières 24 heures, un par heure au maximum. Vide s’il y en a moins de 4.',
+    typicalNote: 'Habituel : d’après les scans des dernières 24 heures, un par heure au maximum. Vide s’il y en a moins de 4.',
+    onSale: 'En vente au dernier scan',
+    from: '{count} à partir de {price}',
+    noLots: 'Un scan lit le prix le plus bas d’un objet et la quantité en vente, pas le prix de chaque lot. Après les premiers, le prix peut être plus élevé.',
+    sellNote: '« Mettre à » : 1 pièce de cuivre sous le plus bas du dernier scan. « ! » : ce prix est très inférieur au prix habituel, vérifiez-le d’abord en jeu.',
+    sellLow: 'Le plus bas est très inférieur au prix habituel des dernières 24 heures, {price}. C’est peut-être un seul objet mis en vente par erreur.',
+    download: 'Blizzard ne publie pas les prix des serveurs chinois. Ceux-ci viennent de joueurs qui scannent l’Hôtel des ventes avec Twinmap. Rien sur vous n’est envoyé pour les voir.',
+    source: 'Prix de l’Hôtel des ventes : scans des joueurs de Twinmap',
+    foot: '{source}. Ils peuvent être en retard, incomplets ou faux. Twinmap n’est ni affilié à Blizzard ni approuvé par Blizzard.',
+    none: 'Aucun scan de cet Hôtel des ventes',
+    noneWhy: 'Blizzard ne publie pas les prix des serveurs chinois, ce sont donc les joueurs qui les relèvent en jeu. Personne n’a partagé de scan de cet Hôtel des ventes ces 30 derniers jours.',
+    noneOn: 'Ouvrez l’Hôtel des ventes en jeu et gardez-le ouvert environ une minute. Le scan est envoyé quand le jeu enregistre ses fichiers : à la déconnexion, ou quand vous tapez /reload. Ses prix s’affichent ici en une heure environ.',
+    noneOff: 'À vous de commencer : partagez les prix que voient vos personnages.',
+    checked: 'Vérification à chaque nouveau scan tant que Twinmap est ouvert.',
+    notePoints: 'Seuls les prix réellement collectés sont tracés : un point par scan, un par heure au maximum. Le prix habituel commence au quatrième point en 24 heures.',
+  },
+  share: {
+    title: 'Partager les prix de l’Hôtel des ventes',
+    what: 'Blizzard ne publie pas les prix des serveurs chinois, ce sont donc les joueurs qui les relèvent. Si vous partagez, l’addon scanne l’Hôtel des ventes quand vous l’ouvrez, pendant environ une minute et au plus toutes les 15 minutes, et Twinmap envoie les prix pour que tout le monde les voie.',
+    sent: 'Envoyé : numéros des objets, prix les plus bas, quantités, heure et Hôtel des ventes. Jamais un nom : ni le vôtre, ni celui de vos personnages, ni celui d’un vendeur.',
+    later: 'Désactivé tant que vous ne dites pas oui. Vous voyez les prix dans tous les cas, et vous pouvez changer d’avis dans les Options, sous Confidentialité.',
   },
 
   nav: {

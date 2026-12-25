@@ -66,6 +66,13 @@ ns.texts = {
     -- One of the character's own auctions with a cheaper lot below it (M26-F9): {limit} is its price of one.
     ["alerts.undercut"] = "Your {item} at {limit} each is undercut: {price} at the auction house.",
     ["alerts.undercutHour"] = "Your {item} at {limit} each is undercut: {price} at the auction house (prices of {hour}).",
+    -- The scan of the auction house on the Chinese servers (Auction.lua): a small line under the right corner of its window,
+    -- while it goes on, with how far it is once a scan was made before, and at its end. {percent}: a whole number, 0 to 99.
+    ["auction.reading"] = "Twinmap: reading the prices",
+    ["auction.readingPercent"] = "Twinmap: reading the prices, {percent}%",
+    ["auction.read"] = "Twinmap: prices read",
+    -- In the chat, once, when the player searches during a scan.
+    ["auction.stopped"] = "Twinmap: your search stopped the reading. It starts again the next time you open the auction house.",
 
     -- The red line under the minimap inside a dungeon, a raid or a battleground, on two lines, and its tooltip (Strip.lua).
     ["strip.reminder"] = "Twinmap: keep the minimap clear,\nnot rotated, zoomed all the way out",

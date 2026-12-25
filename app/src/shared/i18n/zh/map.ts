@@ -135,6 +135,8 @@ export default {
       library: '图书馆',
       armory: '武器库',
       cathedral: '大教堂',
+      winterspring: '冬泉谷入口',
+      mountHyjal: '海加尔山入口',
     },
     shipTo: '船：{place}',
     zeppelinTo: '飞艇：{place}',

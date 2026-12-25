@@ -66,6 +66,7 @@ export const QUEST_STEPS: Record<string, [area: number, x: number, y: number]> =
   '96322.1': [616, 49.33, 77.2], // A Revenge Now Bitter, Mount Hyjal: 25 sessions, 25 within 15 yards, 2026-11-24 to 2026-12-09
   '96622.1': [616, 12.86, 53.73], // A Rest Without Pain, Mount Hyjal: 11 sessions, 11 within 15 yards, 2026-11-24 to 2026-12-05
   '96622.2': [616, 11.87, 48.69], // A Rest Without Pain, Mount Hyjal: 11 sessions, 11 within 15 yards, 2026-11-24 to 2026-12-05
+  '96919.1': [33, 30.59, 48], // quest 96919, Stranglethorn Vale: 3 sessions, 3 within 15 yards, 2026-12-22 to 2026-12-22
   '96959.1': [616, 49.04, 36.02], // Blademaster's Bonfires, Mount Hyjal: 62 sessions, 60 within 15 yards, 2026-11-24 to 2026-12-21
   '96959.2': [616, 54.86, 40.02], // Blademaster's Bonfires, Mount Hyjal: 61 sessions, 59 within 15 yards, 2026-11-24 to 2026-12-21
   '96979.1': [616, 41.43, 44.97], // Sacred Refreshment, Mount Hyjal: 26 sessions, 24 within 15 yards, 2026-11-24 to 2026-12-09

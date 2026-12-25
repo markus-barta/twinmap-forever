@@ -220,6 +220,22 @@ export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; d
  */
 export const stretchAfter = (stretch: number, row: Uint8Array, drew?: number): number => (drew ? (row.length >> 2) / drew : stretch)
 
+// The even grey the addon leaves on its edge between two blocks, halfway between off and on (Strip.lua).
+const REST = 25
+
+/**
+ * Whether the row is the strip at rest with its start hidden: black from the first pixel, then the strip's grey to the end.
+ * The start is past the edge of the screens, which reads black, or under a black bar, and with it the blocks: they start there.
+ */
+export function startHidden(row: Uint8Array): boolean {
+  const is = (p: number, value: number): boolean => [0, 1, 2].every((c) => Math.abs(row[p + c]! - value) <= 1)
+  let p = 0
+  while (p + 3 < row.length && is(p, 0)) p += 4
+  if (p === 0 || p + 3 >= row.length) return false
+  for (; p + 3 < row.length; p += 4) if (!is(p, REST)) return false
+  return true
+}
+
 /**
  * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
  * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges

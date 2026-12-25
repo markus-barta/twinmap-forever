@@ -8,6 +8,7 @@ import { Counter, MOST, whoFrom } from './character.ts'
 import { DUNGEON_PINS } from '../../app/src/shared/dungeon-pins.ts'
 import { NEW_DUNGEON_PINS } from '../../app/src/shared/new-dungeon-pins.ts'
 import { statsOf } from '../../app/src/shared/stats.ts'
+import { china } from '../prices/cn.ts'
 
 /** A bucket in memory, with what was put in it and how often each key was read; failing: the keys it fails to read or write, as R2 does now and then. */
 function bucket(): Env['SAMPLES'] & { kept: Map<string, { value: string | Uint8Array; options?: unknown }>; reads: Map<string, number>; failing: Set<string> } {
@@ -451,6 +452,16 @@ test("a report of the app's health is kept under its day, written anew, counted 
   assert.equal((await send(logOf(), e)).response.status, 201)
 })
 
+test('a report of the health may say the system the app runs on, a session of the log may not', async () => {
+  const samples = bucket(), e = { ...env(true, samples), ERRORS_DAILY: '9' }
+  for (const [n, os] of ['win32', 'darwin', 'linux'].entries()) {
+    const id = `00112233445566a${n}`
+    assert.equal((await send(reportOf({ ...REPORT, id }, { ...GAME, os }), e)).response.status, 201)
+    assert.deepEqual((samples.kept.get(`${today}/errors/${id}.json`)!.options as { customMetadata: unknown }).customMetadata, { ...GAME, os })
+  }
+  assert.equal((await send(logOf(SESSION, { ...GAME, os: 'win32' }), e)).response.status, 400)
+})
+
 test('what is not a report of the health is refused: a folder in a line, anything more, numbers that do not add up', async () => {
   const e = { ...env(), ERRORS_DAILY: '9' }
   for (const bad of [
@@ -468,6 +479,7 @@ test('what is not a report of the health is refused: a folder in a line, anythin
     'not json',
   ]) assert.equal((await send(reportOf(bad), e)).response.status, 400, JSON.stringify(bad))
   assert.equal((await send(reportOf(REPORT, { ...GAME, realm: 'x' }), e)).response.status, 400)
+  assert.equal((await send(reportOf(REPORT, { ...GAME, os: 'Windows 11 of someone' }), e)).response.status, 400)
   assert.equal((await send(reportOf({ ...REPORT, looks: 0, failed: 0, ms: [] }), e)).response.status, 201)
 })
 
@@ -832,4 +844,56 @@ test('character: the log never says who was asked for, and the bucket keeps noth
   assert.doesNotMatch(logs.join('\n'), /castor|twinmap|1234567|bearer|hush/i)
   assert.equal(samples.kept.size, 0)
   assert.match(readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8'), /\[observability\.logs\]\s+enabled = true\s+invocation_logs = false\s+\[observability\.traces\]\s+enabled = false/)
+})
+
+const SCAN_AT = Math.floor(Date.now() / 1000) - 3600
+const scanOf = (more: object = {}): string => JSON.stringify({ scan: 1, v: '1.12.0', at: SCAN_AT, region: 'CN', rs: '普通', side: 'A', items: Array.from({ length: 400 }, (_, i) => `${i + 1} 0:100,3`).join(';'), ...more })
+const auctionEnv = (samples = bucket(), prices = bucket(), daily = '1000'): Env => ({ ...env(true, samples), PRICES: prices, AUCTION_DAILY: daily })
+
+test('a scan of a Chinese auction house waits in the bucket of the prices with nothing of its sender, and becomes the prices of its house', async () => {
+  const samples = bucket(), prices = bucket(), e = auctionEnv(samples, prices), key = `prices/cn/111/scans/${SCAN_AT}.json`
+  assert.equal((await send(post(scanOf(), '/auction?app=1.13.0'), e)).response.status, 201)
+  assert.deepEqual([...prices.kept.keys()], [key])
+  assert.deepEqual(prices.kept.get(key), { value: JSON.stringify({ items: JSON.parse(scanOf()).items }), options: { httpMetadata: { contentType: 'application/json' } } })
+  assert.deepEqual([...samples.kept.keys()], [`count/${today}`])
+  assert.equal((count(samples) as { auctions: number }).auctions, 1)
+  assert.equal((await send(post(scanOf(), '/auction?app=1.13.0'), e)).response.status, 201, 'sent again')
+  assert.equal((count(samples) as { auctions: number }).auctions, 1, 'and counted once')
+
+  const store = { get: async (k: string) => (await (await prices.get(k))?.text()) ?? null, put: async (k: string, body: string) => void (await prices.put(k, body)), list: async (prefix: string) => (await prices.list({ prefix })).objects.map((one) => one.key), delete: async (k: string) => void (await prices.delete(k)) }
+  assert.equal(await china(store, Date.now(), () => {}), 0)
+  assert.ok(prices.kept.has('prices/cn/111.json') && !prices.kept.has(key))
+  assert.equal((await send(post(scanOf(), '/auction?app=1.13.0'), e)).response.status, 409, 'not newer than the prices')
+  assert.equal((await send(post(scanOf({ at: SCAN_AT - 60 }), '/auction?app=1.13.0'), e)).response.status, 409, 'older')
+  assert.equal((await send(post(scanOf({ at: SCAN_AT - 60, side: 'H' }), '/auction?app=1.13.0'), e)).response.status, 201, 'another house')
+  assert.equal((await send(post(scanOf({ at: SCAN_AT + 60 }), '/auction?app=1.13.0'), e)).response.status, 201, 'newer')
+})
+
+test('what is not a scan is refused, and nothing is kept', async () => {
+  const samples = bucket(), prices = bucket(), e = auctionEnv(samples, prices)
+  for (const [body, path, status] of [
+    [scanOf({ region: 'EU' }), '/auction?app=1.13.0', 400],
+    [scanOf({ items: '1 0:100,3' }), '/auction?app=1.13.0', 400],
+    [scanOf({ at: SCAN_AT + 7200 }), '/auction?app=1.13.0', 400],
+    [scanOf(), '/auction', 400],
+    ['x'.repeat(1_000_001), '/auction?app=1.13.0', 413],
+  ] as const) assert.equal((await send(post(body, path), e)).response.status, status)
+  assert.equal(samples.kept.size + prices.kept.size, 0)
+  assert.equal((await send(new Request('https://api.twinmap.app/auction?app=1.13.0'), e)).response.status, 405)
+})
+
+test('too many scans are stopped: in a minute, in a day from one address, in a day from everyone; and they can be switched off', async () => {
+  const ask = async (e: Env, n = 0): Promise<number> => (await send(post(scanOf({ at: SCAN_AT + n }), '/auction?app=1.13.0'), e)).response.status
+  const keys: string[] = []
+  assert.equal(await ask({ ...auctionEnv(), LIMIT: { limit: async ({ key }) => (keys.push(key), { success: false }) } }), 429)
+  assert.deepEqual(keys, ['auction unknown'], 'counted apart from the messages')
+  const e = auctionEnv()
+  for (let n = 0; n < BY_ADDRESS.auction; n++) assert.equal(await ask(e, n), 201)
+  assert.equal(await ask(e, BY_ADDRESS.auction), 429)
+  const two = auctionEnv(bucket(), bucket(), '2')
+  assert.deepEqual([await ask(two, 0), await ask(two, 1), await ask(two, 2)], [201, 201, 503])
+  assert.equal(await ask(env()), 503, 'no bucket')
+  const samples = bucket()
+  await samples.put('rules', '{ "off": ["auction"] }')
+  assert.equal(await ask(auctionEnv(samples)), 503)
 })

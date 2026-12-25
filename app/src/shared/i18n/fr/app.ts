@@ -62,6 +62,7 @@ export default {
     lost: 'Connexion perdue',
     lostLine: 'Aucun signal du jeu. Connectez-vous et vérifiez que l’addon Twinmap Forever est activé et que sa bande n’est pas en pause.',
     unreadable: 'Twinmap voit la bande de l’addon au bord de la fenêtre du jeu, mais ne peut pas la lire : quelque chose change ses couleurs ou la cache. Désactivez les filtres de l’image du jeu (filtres de jeu NVIDIA, ReShade) et éloignez les autres fenêtres de ce bord.',
+    cornerHidden: 'Le coin supérieur gauche de la fenêtre du jeu est hors de vos écrans ou caché, et la bande de l’addon commence là : Twinmap ne peut pas la lire. Dans le jeu, ouvrez Options, AddOns, Twinmap Forever et réglez Position sur « Bord de droite ». Si elle y est déjà, vérifiez que la bande n’est pas en pause.',
     screenRecording: 'Twinmap ne peut pas encore lire la fenêtre du jeu. Activez Twinmap dans « Réglages Système > Confidentialité et sécurité > Enregistrement de l’écran et des sons du système » (ajoutez-le avec + s’il ne figure pas dans la liste), puis rouvrez Twinmap.',
     connected: 'Connecté',
     minimapTurns: 'Dans un donjon, votre position est lue sur la minicarte, ce qui est impossible quand elle tourne : désactivez « Rotation de la minicarte » dans le jeu.',

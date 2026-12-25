@@ -136,6 +136,8 @@ export default {
       library: '도서관',
       armory: '무기고',
       cathedral: '대성당',
+      winterspring: '여명의 설원 입구',
+      mountHyjal: '하이잘 산 입구',
     },
     shipTo: '배: {place}',
     zeppelinTo: '비행선: {place}',

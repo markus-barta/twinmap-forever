@@ -70,6 +70,8 @@ export default {
     pricesOf: 'Prices of {time}',
     // Below auction.tools.pricesOf, when the last download failed. {age}: auction.age.
     notUpdated: '{age}, not updated',
+    // The Chinese servers (M30): over the age of the prices. {time}: an hour, 14:05, with its day when it is older than a day.
+    scannedAt: 'Scanned at {time}',
     // Below auction.tools.pricesOf. {time}: an hour, 15:05.
     nextAround: 'next around {time}',
   },
@@ -195,6 +197,48 @@ export default {
     getting: 'Getting the prices',
     // {house}: auction.house.line.
     of: 'Of {house}, from prices.twinmap.app.',
+  },
+
+  // The Chinese servers (M30), whose prices come from the players' scans.
+  scans: {
+    // On hover over the typical price.
+    typicalTip: 'The median of the lowest prices in the scans of the last 24 hours, one an hour at most. Empty with fewer than 4.',
+    // Under the list of items.
+    typicalNote: 'Typical: over the scans of the last 24 hours, one an hour at most. Empty with fewer than 4.',
+    // The heading over the line that follows, in place of the list of lots.
+    onSale: 'On sale at the last scan',
+    // {count}: how many on sale; {price}: the lowest price.
+    from: '{count} from {price}',
+    noLots: 'A scan reads the lowest price of an item and how many are on sale, not the price of each lot. After the first ones, the price may be higher.',
+    // "Put it up at" is auction.mine.colPutUp.
+    sellNote: '"Put it up at": 1 copper under the lowest of the last scan. "!": that lowest is far under the typical price, so check it in the game first.',
+    // On hover over a price with a "!".
+    sellLow: 'The lowest is far under the typical price of the last 24 hours, {price}. It may be a single piece put up by mistake.',
+    // In the choice of the house, in place of auction.choose.download.
+    download: 'Blizzard does not publish the prices of the Chinese servers. These come from players who scan the auction house with Twinmap. Nothing about you is sent to see them.',
+    // In place of auction.foot.source, in bold, in auction.scans.foot.
+    source: 'Auction prices: scans by Twinmap players',
+    foot: '{source}. They can be late, incomplete or wrong. Twinmap is not affiliated with or endorsed by Blizzard.',
+    // In place of the prices, when nobody scanned the house.
+    none: 'No scan of this house yet',
+    noneWhy: 'Blizzard does not publish the prices of the Chinese servers, so players collect them in the game. Nobody has shared a scan of this house in the last 30 days.',
+    // To who shares already.
+    noneOn: 'Open the auction house in the game and keep it open for about a minute. The scan is sent when the game saves its files: at logout, or when you type /reload. Its prices show here within about an hour.',
+    // To who does not share, over the button auction.share.title.
+    noneOff: 'You can be the first: share the prices your characters see.',
+    // As auction.page.checked.
+    checked: 'Checked at every new scan while Twinmap is open.',
+    // As auction.chart.noteHours.
+    notePoints: 'Only prices really collected are drawn: one point a scan, one an hour at most. The typical price starts at the fourth point of 24 hours.',
+  },
+  // The consent (M30), asked once to who plays on a Chinese server. Its buttons are participate.yes, no and full.
+  share: {
+    // Also the heading in Settings and a button.
+    title: 'Share auction prices',
+    what: 'Blizzard does not publish the prices of the Chinese servers, so players collect them. If you share, the addon scans the auction house when you open it, for about a minute and at most every 15 minutes, and Twinmap sends the prices for everyone to see.',
+    sent: "Sent: item numbers, lowest prices, quantities, the time and the house. Never a name: not yours, not your characters', not a seller's.",
+    // "Settings, under Privacy": settings.categories.privacy.
+    later: 'Off unless you say yes. You see the prices either way, and you can change your mind in Settings, under Privacy.',
   },
 
   // The list on the left: short lines.

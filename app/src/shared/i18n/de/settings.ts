@@ -155,6 +155,8 @@ export default {
     share: 'Anonyme Daten über die Welt von Forever teilen',
     // Worded as participate.what in de/index.ts. Account as the game says it (GS MANAGE_ACCOUNT "Mein Account").
     what: 'Aus, solange Ihr es nicht einschaltet. Twinmap sendet, was ihm hilft, Euch in Dungeons besser zu finden und zu ergänzen, was der Karte fehlt: die Minikarte in Dungeons, wo Bosse und seltene Gegner sterben, die Eingänge der Dungeons, was Lehrer beibringen, die Kreaturen, Objekte und Quests, die Questie nicht kennt, und die Fehler von Twinmap selbst. Nie einen Namen, einen Charakter, einen Account, den Chat oder den Rest Eures Bildschirms. Schaltet Ihr es aus, wird nichts mehr gesendet.',
+    shareAh: 'Das Auktionshaus scannen und seine Preise teilen',
+    shareAhWhat: 'Für die chinesischen Server, deren Preise Blizzard nicht veröffentlicht. Aus, solange Ihr es nicht einschaltet. Das Addon scannt das Auktionshaus, sobald Ihr es öffnet, etwa eine Minute lang und höchstens alle 15 Minuten; Twinmap sendet Nummern der Gegenstände, Tiefstpreise, Mengen, die Zeit und das Auktionshaus. Nie einen Namen: weder Euren noch den Eurer Charaktere oder eines Verkäufers. Schaltet Ihr es aus, scannt das Addon nicht mehr.',
   },
   updates: {
     title: 'Aktualisierungen',

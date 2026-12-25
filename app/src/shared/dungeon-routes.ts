@@ -10,7 +10,7 @@
 // lies in, as the map counts them. rough: a route the addon calls approximate (from guides and videos).
 // Withermaw's stop is where its skull is, and the line goes there and back (MOVED and WAYS in design/dungeon-routes/routes.ts),
 // not to the west end of its cave as the addon's does. The bosses in the prison of The Barrow Deeps are at our skulls: the
-// addon does not know where they stand.
+// addon does not know where they stand. Umbrinoth, last there, is ours too: the addon does not have him.
 
 interface DungeonRoute {
   /** The addon's name of the dungeon, or of the wing of one. */
@@ -833,9 +833,10 @@ export const DUNGEON_ROUTES: DungeonRoute[] = [
       ['boss', 'Chillhowl', 16826, 16275.3, 0],
       ['boss', 'Elder Tangleclaw', 17105.2, 16649.5, 0],
       ['boss', 'Well of Sorrow', 16487.9, 16062.5, 0],
-      ['boss', 'Torment of the Sayaad', 17189, 16484.5, 0],
-      ['boss', 'Del\'lynar Songwood', 17162, 16068, 0],
-      ['boss', 'The Fallen Warden', 17402, 16289, 0],
+      ['boss', 'Torment of the Sayaad', 17183.5, 16498.5, 0],
+      ['boss', 'Del\'lynar Songwood', 17164, 16078.5, 0],
+      ['boss', 'The Fallen Warden', 17515, 16023, 0],
+      ['optional', 'Umbrinoth', 17515, 15732, 0],
     ],
   },
   {
