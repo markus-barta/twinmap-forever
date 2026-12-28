@@ -409,7 +409,7 @@ jobs:
             # The notes before the files, which are what makes it done. The line of an attempt that got no further goes,
             # as it was written: one changed by hand stays.
             intel="The app for Intel Macs (x64), from the same commit, was built and signed by"
-            notes=$(jq -r --arg intel "$intel [this run](" '.body | gsub("\r"; "") | split("\n") | map(select((startswith($intel) and test("\\]\\([^ )]+\\)\\.$")) | not)) | join("\n")' <<<"$state")
+            notes=$(jq -r --arg line "$intel [this run](${RUN_URL%/*}/" '.body | gsub("\r"; "") | split("\n") | map(select((startswith($line) and (ltrimstr($line) | test("^[0-9]+\\)\\.$"))) | not)) | join("\n")' <<<"$state")
             gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "$notes"$'\n\n'"$intel [this run]($RUN_URL)."
             gh release upload "mac-$REF" -R "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
             exit 0
