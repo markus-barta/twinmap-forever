@@ -79,8 +79,12 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit for $ref"; exit 1; }
           package=$(gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode)
           case "$ARCH" in arm64) script=dist:mac ;; x64) script=dist:mac:intel ;; *) echo "::error::Not an app: $ARCH"; exit 1 ;; esac
-          # How many of its two files, the zip and its checksum, an app has in the release.
-          files() { jq --arg zip "Twinmap-$version-$1.zip" '[.assets[].name | select(. == $zip or . == $zip + ".sha256")] | length' <<<"$state"; }
+          # What a release holds of an app, the zip and its checksum: all, none or part. An upload that broke off can
+          # leave an empty file with the right name.
+          files() {
+            jq -r --arg zip "Twinmap-$version-$1.zip" '[.assets[] | select(.name == $zip or .name == $zip + ".sha256")]
+              | if length == 0 then "none" elif length == 2 and all(.[]; .state == "uploaded" and .size > 0) then "all" else "part" end' <<<"$state"
+          }
           todo=true
           if ! jq -e --arg script "$script" '.scripts[$script]' <<<"$package" >/dev/null; then
             echo "$ref has no macOS build for $ARCH: nothing to sign."; todo=false
@@ -89,11 +93,12 @@ jobs:
             # Done means published with both files. Anything else needs a look, not a silent skip.
             case "$ARCH ${state:+$(jq .isDraft <<<"$state") $(files arm64) $(files x64)}" in
               "arm64 ") ;;
-              "arm64 false 2 "*|"x64 false 2 2") echo "mac-$ref has its $ARCH app already."; todo=false ;;
-              "x64 false 2 0") ;;
-              # A draft too: the arm64 run is uploading, or says itself that something is wrong.
-              "x64 "|"x64 true "*) echo "mac-$ref is not published yet, and the arm64 app comes first: next time."; todo=false ;;
-              *) echo "::error::Release mac-$ref is a draft or lacks files: delete what is left of the $ARCH app (the whole release for arm64) to sign it again."; exit 1 ;;
+              "arm64 false all "*|"x64 false all all") echo "mac-$ref has its $ARCH app already."; todo=false ;;
+              "x64 false all none") ;;
+              "x64 false all part") echo "::error::Release mac-$ref holds only a part of the x64 app: delete that part to sign it again."; exit 1 ;;
+              # Not there, a draft or incomplete: the arm64 run is at work, or says itself what is wrong.
+              "x64 "|"x64 true "*|"x64 false none "*|"x64 false part "*) echo "mac-$ref has no arm64 app yet, which comes first: next time."; todo=false ;;
+              *) echo "::error::Release mac-$ref is a draft or lacks its arm64 app: delete it to sign again."; exit 1 ;;
             esac
           fi
           echo "$ref = $sha, version $version, app $ARCH, publish $publish, to do $todo"
@@ -391,13 +396,17 @@ jobs:
           # the workflow of that run, maybe not of this one. Nothing already there is replaced.
           if [ "$ARCH" = x64 ]; then
             state=$(gh release view "mac-$REF" -R "$GITHUB_REPOSITORY" --json isDraft,assets,body)
-            jq -e --arg zip "Twinmap-$VERSION-arm64.zip" '(.isDraft | not) and ([.assets[].name] | index($zip) and index($zip + ".sha256"))' <<<"$state" >/dev/null \
+            jq -e --arg zip "Twinmap-$VERSION-arm64.zip" '(.isDraft | not) and ([.assets[] | select((.name == $zip or .name == $zip + ".sha256") and .state == "uploaded" and .size > 0)] | length == 2)' <<<"$state" >/dev/null \
               || { echo "::error::Release mac-$REF is a draft or lacks its arm64 app"; exit 1; }
+            # An older run started again finds the app of a later one: its files and its notes stay.
+            jq -e --arg zip "$zip" 'all(.assets[].name; . != $zip and . != $zip + ".sha256")' <<<"$state" >/dev/null \
+              || { echo "::error::Release mac-$REF holds files of the x64 app already"; exit 1; }
             notes=$(jq -r .body <<<"$state" | tr -d '\r')
             grep -qF "(commit $SHA)" <<<"$notes" || { echo "::error::The arm64 app of mac-$REF was not built from $SHA"; exit 1; }
-            # The notes before the files, which are what makes it done. Those of an attempt that got no further are replaced.
+            # The notes before the files, which are what makes it done. The line of an attempt that got no further goes.
             intel="The app for Intel Macs (x64), from the same commit, was built and signed by"
-            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "${notes%%$'\n\n'"$intel"*}"$'\n\n'"$intel [this run]($RUN_URL)."
+            notes=$(grep -vF "$intel" <<<"$notes")
+            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "$notes"$'\n\n'"$intel [this run]($RUN_URL)."
             gh release upload "mac-$REF" -R "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
             exit 0
           fi
