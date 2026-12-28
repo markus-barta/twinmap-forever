@@ -13,11 +13,13 @@ name: Sign macOS builds
 # Windows app for those.
 #
 # There is one app for Apple Silicon (arm64) and, from the tags whose package.json has dist:mac:intel on, one for
-# Intel Macs (x64). One app per run, Apple Silicon first: its run makes the release, and a later one adds the Intel
-# app to it. An Intel app that fails or finds no runner never holds up the other.
+# Intel Macs (x64). Each comes in runs of its own, so the Intel app never holds up the other: the arm64 run makes the
+# release, and a later x64 one adds its app to it.
 on:
   schedule:
     - cron: '7,37 * * * *'
+    # The Intel app (ARCH in the first job, and the group below).
+    - cron: '22,52 * * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -29,7 +31,7 @@ on:
         type: boolean
         default: true
       arch:
-        description: The app of a run that does not publish, for Apple Silicon (arm64) or Intel Macs (x64). One that publishes takes the first not signed yet.
+        description: The app for Apple Silicon (arm64) or for Intel Macs (x64). The Intel one is published only into the release the other has made.
         type: choice
         options: [arm64, x64]
         default: arm64
@@ -39,7 +41,7 @@ permissions:
 
 # One at a time: a second run waits, then finds the release already signed.
 concurrency:
-  group: sign-mac
+  group: sign-mac-${{ inputs.arch || (github.event.schedule == '22,52 * * * *' && 'x64') || 'arm64' }}
   cancel-in-progress: false
 
 env:
@@ -62,7 +64,7 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           # A scheduled run has no inputs: it publishes.
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
-          TRIAL_ARCH: ${{ inputs.arch || 'arm64' }}
+          ARCH: ${{ inputs.arch || (github.event.schedule == '22,52 * * * *' && 'x64') || 'arm64' }}
         run: |
           set -euo pipefail
           ref="${INPUT_REF:-$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)}"
@@ -76,32 +78,26 @@ jobs:
           sha=$(gh api "repos/$UPSTREAM/commits/$commit" --jq .sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit for $ref"; exit 1; }
           package=$(gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode)
-          # Tags from before the Intel app have none to sign, and their releases here are done without it.
-          archs=()
-          if jq -e '.scripts["dist:mac"]' <<<"$package" >/dev/null; then archs+=(arm64); fi
-          if jq -e '.scripts["dist:mac:intel"]' <<<"$package" >/dev/null; then archs+=(x64); fi
-          todo=true arch=arm64
-          if [ "${#archs[@]}" = 0 ]; then
-            echo "$ref has no macOS build: nothing to sign."; todo=false
-          elif [ "$publish" != true ]; then
-            arch="$TRIAL_ARCH"
-            [[ " ${archs[*]} " == *" $arch "* ]] || { echo "::error::$ref has no app for $arch"; exit 1; }
-          elif state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
-            # An app is done when both its files are in the published release, and the first with neither is next. The
-            # release is made with the arm64 app in it. Anything else needs a look, not a silent skip.
-            if [ "$(jq .isDraft <<<"$state")" != false ]; then echo "::error::Release mac-$ref is a draft: delete it to sign again."; exit 1; fi
-            todo=false
-            for a in "${archs[@]}"; do
-              zip="Twinmap-$version-$a.zip"
-              case "$a $(jq --arg zip "$zip" '[.assets[].name | select(. == $zip or . == $zip + ".sha256")] | length' <<<"$state")" in
-                *" 2") echo "mac-$ref has its $a app already." ;;
-                "x64 0") arch=x64 todo=true; break ;;
-                *) echo "::error::Release mac-$ref lacks $zip or its .sha256: delete what is left of that app (the whole release for arm64) to sign it again."; exit 1 ;;
-              esac
-            done
+          case "$ARCH" in arm64) script=dist:mac ;; x64) script=dist:mac:intel ;; *) echo "::error::Not an app: $ARCH"; exit 1 ;; esac
+          # How many of its two files, the zip and its checksum, an app has in the release.
+          files() { jq --arg zip "Twinmap-$version-$1.zip" '[.assets[].name | select(. == $zip or . == $zip + ".sha256")] | length' <<<"$state"; }
+          todo=true
+          if ! jq -e --arg script "$script" '.scripts[$script]' <<<"$package" >/dev/null; then
+            echo "$ref has no macOS build for $ARCH: nothing to sign."; todo=false
+          elif [ "$publish" = true ]; then
+            state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null) || state=""
+            # Done means published with both files. Anything else needs a look, not a silent skip.
+            case "$ARCH ${state:+$(jq .isDraft <<<"$state") $(files arm64) $(files x64)}" in
+              "arm64 ") ;;
+              "arm64 false 2 "*|"x64 false 2 2") echo "mac-$ref has its $ARCH app already."; todo=false ;;
+              "x64 false 2 0") ;;
+              # A draft too: the arm64 run is uploading, or says itself that something is wrong.
+              "x64 "|"x64 true "*) echo "mac-$ref is not published yet, and the arm64 app comes first: next time."; todo=false ;;
+              *) echo "::error::Release mac-$ref is a draft or lacks files: delete what is left of the $ARCH app (the whole release for arm64) to sign it again."; exit 1 ;;
+            esac
           fi
-          echo "$ref = $sha, version $version, app $arch, publish $publish, to do $todo"
-          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; echo "arch=$arch"; } >> "$GITHUB_OUTPUT"
+          echo "$ref = $sha, version $version, app $ARCH, publish $publish, to do $todo"
+          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; echo "arch=$ARCH"; } >> "$GITHUB_OUTPUT"
 
   # Their code runs here, with a read-only token and no secret but the key for the prices, in the step that builds.
   build:
@@ -394,10 +390,15 @@ jobs:
           # The Intel app goes into the release its Apple Silicon run made, from the same commit of theirs. The tag marks
           # the workflow of that run, maybe not of this one. Nothing already there is replaced.
           if [ "$ARCH" = x64 ]; then
-            notes=$(gh release view "mac-$REF" -R "$GITHUB_REPOSITORY" --json body --jq .body)
+            state=$(gh release view "mac-$REF" -R "$GITHUB_REPOSITORY" --json isDraft,assets,body)
+            jq -e --arg zip "Twinmap-$VERSION-arm64.zip" '(.isDraft | not) and ([.assets[].name] | index($zip) and index($zip + ".sha256"))' <<<"$state" >/dev/null \
+              || { echo "::error::Release mac-$REF is a draft or lacks its arm64 app"; exit 1; }
+            notes=$(jq -r .body <<<"$state" | tr -d '\r')
             grep -qF "(commit $SHA)" <<<"$notes" || { echo "::error::The arm64 app of mac-$REF was not built from $SHA"; exit 1; }
+            # The notes before the files, which are what makes it done. Those of an attempt that got no further are replaced.
+            intel="The app for Intel Macs (x64), from the same commit, was built and signed by"
+            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "${notes%%$'\n\n'"$intel"*}"$'\n\n'"$intel [this run]($RUN_URL)."
             gh release upload "mac-$REF" -R "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
-            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "$notes"$'\n\n'"The app for Intel Macs (x64), from the same commit, was built and signed by [this run]($RUN_URL)."
             exit 0
           fi
           # A tag left from an earlier attempt must mark this same commit (GitHub ignores --target for an existing
