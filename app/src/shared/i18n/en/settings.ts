@@ -398,6 +398,8 @@ export default {
     email: 'Your email, if you want an answer',
     // A choice with a tick.
     withLog: 'Add the log',
+    // Under the message, only while the link to the game is lost. The log is then ticked already: this says why, and how to take it off.
+    lost: 'The link to the game is lost. The log says why, so it is added: untick it to leave it out. With your email we can help you.',
     // The buttons, side by side: short. sending shows on send while the message goes.
     send: 'Send',
     sending: 'Sending',
@@ -406,7 +408,7 @@ export default {
     // Under the buttons, once the message is delivered.
     sent: 'Sent. Thank you.',
     // Followed on the same line by the link privacy.
-    carries: 'Send delivers your message to the Twinmap developer: the text you wrote, the details shown here, and your email and the log only if you add them. Nothing is sent until you press Send.',
+    delivers: 'Send delivers your message to the Twinmap developer: the text you wrote, the details shown here, your email if you add it, and the log if its box is ticked. Nothing is sent until you press Send.',
     // A link to the privacy page: short.
     privacy: 'Privacy',
     // {email} is the developer's address. The developer reads English and Italian only.
