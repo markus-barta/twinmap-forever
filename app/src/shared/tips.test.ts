@@ -53,6 +53,8 @@ test('a line with colours inside is cut in pieces of one colour; pictures go, a 
   ])
   expect(piecesOf('|TInterface\Icons\coin:0|t 5 a || b |Hitem:1|h[Bolt]|h', '')).toEqual([{ text: ' 5 a | b [Bolt]', color: '' }])
   expect(piecesOf('Plain', '')).toEqual([{ text: 'Plain', color: '' }])
+  // Defense in the character window: only the number raised by what is worn has a colour.
+  expect(piecesOf('|cff19ff19357|r / 300', '')).toEqual([{ text: '357', color: '19ff19' }, { text: ' / 300', color: '' }])
 })
 
 test("the tooltips of spells and talents are the character's own: kept under its name; without one they are not taken", () => {

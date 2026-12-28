@@ -18,6 +18,7 @@
   import type { PortraitsTold } from '../../shared/portrait'
   import type { Sheets } from '../../shared/sheet'
   import { statsOf } from '../../shared/stats'
+  import { piecesOf } from '../../shared/tips'
   import { lowestOf, type Listing } from '../../shared/ah'
   import { itemTip } from './item-tip.svelte'
   import { visitor } from './own-character.svelte'
@@ -187,7 +188,7 @@
           {#each stats as group (group.name)}
             <h4>{group.name}</h4>
             {#each group.lines as line (line.label)}
-              <div>{line.label} <b style:color={line.color}>{line.value}</b></div>
+              <div>{line.label} <b style:color={line.color}>{#each piecesOf(line.value, '') as p, i (i)}<span style:color={p.color ? `#${p.color}` : undefined}>{p.text}</span>{/each}</b></div>
             {/each}
             {#if group.lines.length % 2}<div></div>{/if}
           {/each}
