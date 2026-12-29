@@ -288,6 +288,7 @@ export default {
     email: 'Eure E-Mail, falls Ihr eine Antwort möchtet',
     withLog: 'Protokoll anhängen',
     lost: 'Die Verbindung zum Spiel ist getrennt. Das Protokoll sagt, warum, und wird deshalb angehängt: Entfernt das Häkchen, um es wegzulassen. Mit Eurer E-Mail können wir Euch helfen.',
+    fell: 'Etwas in Twinmap wurde unerwartet beendet. Das Protokoll sagt vielleicht, warum, und wird deshalb angehängt: Entfernt das Häkchen, um es wegzulassen. Mit Eurer E-Mail können wir Euch helfen.',
     send: 'Senden',
     sending: 'Wird gesendet',
     github: 'Issue auf GitHub eröffnen',

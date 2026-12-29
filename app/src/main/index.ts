@@ -39,6 +39,7 @@ import { savedStrip, sendLog, startGameLog, type Ask } from './gamelog'
 import { startScans } from './scans'
 import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
+import { startRun } from './run'
 import { questieStamp } from './questie'
 import type { Answer, Asked, Placed, Drops, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
@@ -276,6 +277,18 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
 const record = startLog(join(app.getPath('userData'), 'twinmap.log'))
 // What falls over in the main process goes in the record, and in the reports of the app's health (health.ts).
 process.on('uncaughtExceptionMonitor', (e, origin) => fault(`${origin}: ${describe(e)}`))
+const run = startRun(join(app.getPath('userData'), 'run.json'), app.getVersion())
+const lastRun = run.fell && `last run: Twinmap ${run.fell} ended without closing`
+// What fell over in this run or as the one before ended, the latest, for Feedback to say (feedbackDetails); null while nothing did.
+let fell = lastRun
+app.on('quit', run.close)
+// Chromium's own processes, the one that draws (GPU) first of all: when it falls over too often the whole app ends with it.
+// The page has its own word (render-process-gone, in createWindow).
+app.on('child-process-gone', (_event, gone) => {
+  const line = `process gone: ${gone.name || gone.type} (${gone.reason}, code ${gone.exitCode})`
+  if (gone.reason === 'clean-exit') return record.say(line)
+  fault((fell = line))
+})
 // A console with nowhere to go (a launcher that started the app and has gone, its pipe closed) is nothing the app did:
 // what anything writes there is lost, and its failure is not an error the app stops on.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
@@ -428,10 +441,12 @@ function createWindow(): void {
     const line = `window: page gone (${gone.reason}, code ${gone.exitCode})`
     if (gone.reason === 'clean-exit') return record.say(line)
     const wait = Math.max(0, reloadedAt + 60_000 - Date.now())
+    fell = line
     fault(`${line}, loaded again${wait ? ' after a minute' : ''}`)
     reloadedAt = Date.now() + wait
     setTimeout(() => win.isDestroyed() || win.webContents.reload(), wait)
   })
+  win.on('session-end', run.close) // Windows closes: the app is ended with no word more
   win.webContents.on('unresponsive', () => fault('window: page not answering'))
   // An error the page did not catch, as its console tells it; not the pictures it could not find, which are many and expected.
   win.webContents.on('console-message', (e) => {
@@ -569,6 +584,7 @@ function createWindow(): void {
     record.say,
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
+  if (lastRun) fault(lastRun) // here, where the reports have begun
   let walks = startWalks(gameFolder)
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
   // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
@@ -795,7 +811,7 @@ function createWindow(): void {
   // turns it on in the settings. The same page, the same map files, and what a page may ask for above.
   let lan: Lan | null = null
   let lanWord: SetupStatus['lan'] = null
-  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), ...(tiles.damaged() ? { damaged: tiles.damaged() } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
+  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), ...(tiles.damaged() ? { damaged: tiles.damaged() } : {}), ...(fell ? { fell } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
   const lanUrl = async (): Promise<void> => {
     if (!lan) return
     const address = await homeAddress()

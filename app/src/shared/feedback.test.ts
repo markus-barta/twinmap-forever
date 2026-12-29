@@ -12,6 +12,8 @@ test('the details say what the app knows about itself, and nothing of the player
   expect(details).toContain('Link: Game not running')
   expect(details).toContain('QuestieDB: installed')
   expect(details).toContain('Shortest Path: not installed')
+  expect(details).not.toContain('Stopped')
+  expect(feedbackDetails({ ...setup, fell: 'window: page gone (crashed, code 11)' }, null, null)).toContain('Stopped: window: page gone (crashed, code 11)')
   expect(details, 'no folder of the player').not.toContain('Someone')
   expect(feedbackDetails(setup, { state: 'failed', message: "EPERM: open 'C:\\Users\\Someone\\AppData\\x'" }, null)).toContain("'C:\\Users\\...\\AppData\\x'")
   expect(feedbackDetails({ ...setup, addon: null, gameFolder: null }, null, null)).toContain('Twinmap Forever addon: not installed')

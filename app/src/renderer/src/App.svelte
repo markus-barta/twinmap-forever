@@ -589,7 +589,7 @@
 </header>
 
 {#if onFeedback && setup}
-  <Feedback details={feedbackDetails(setup, tiles, status?.word ?? null)} lost={['lost', 'unreadable', 'hidden'].includes(status?.kind ?? '')} onclose={() => (onFeedback = false)} />
+  <Feedback details={feedbackDetails(setup, tiles, status?.word ?? null)} why={setup.fell ? 'fell' : ['lost', 'unreadable', 'hidden'].includes(status?.kind ?? '') ? 'lost' : null} onclose={() => (onFeedback = false)} />
 {/if}
 {#if newsAll && setup}
   <WhatsNew releases={newsFor(langNow(), 'all', setup.version)} all onclose={() => (newsAll = false)} ongo={go} />

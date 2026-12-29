@@ -281,6 +281,7 @@ export default {
     email: 'Tu correo, si quieres una respuesta',
     withLog: 'Adjuntar el registro',
     lost: 'Se perdió la conexión con el juego. El registro dice por qué, así que se adjunta: desmarca la casilla si no quieres enviarlo. Con tu correo podremos ayudarte.',
+    fell: 'Algo en Twinmap se detuvo de forma inesperada. El registro puede decir por qué, así que se adjunta: desmarca la casilla si no quieres enviarlo. Con tu correo podremos ayudarte.',
     send: 'Enviar',
     sending: 'Enviando',
     github: 'Abrir reporte en GitHub',

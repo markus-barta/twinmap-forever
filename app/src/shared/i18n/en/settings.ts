@@ -400,6 +400,8 @@ export default {
     withLog: 'Add the log',
     // Under the message, only while the link to the game is lost. The log is then ticked already: this says why, and how to take it off.
     lost: 'The link to the game is lost. The log says why, so it is added: untick it to leave it out. With your email we can help you.',
+    // In its place once something of the app fell over, in this run or the one before (a crash). The log is then ticked already too.
+    fell: 'Something in Twinmap stopped unexpectedly. The log may say why, so it is added: untick it to leave it out. With your email we can help you.',
     // The buttons, side by side: short. sending shows on send while the message goes.
     send: 'Send',
     sending: 'Sending',

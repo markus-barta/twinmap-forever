@@ -283,6 +283,7 @@ export default {
     email: 'Votre e-mail, si vous voulez une réponse',
     withLog: 'Joindre le journal',
     lost: 'La connexion au jeu est perdue. Le journal dit pourquoi, il est donc joint : décochez la case pour ne pas l’envoyer. Avec votre e-mail, nous pourrons vous aider.',
+    fell: 'Quelque chose dans Twinmap s’est arrêté de façon inattendue. Le journal dit peut-être pourquoi, il est donc joint : décochez la case pour ne pas l’envoyer. Avec votre e-mail, nous pourrons vous aider.',
     send: 'Envoyer',
     sending: 'Envoi',
     github: 'Ouvrir un ticket sur GitHub',

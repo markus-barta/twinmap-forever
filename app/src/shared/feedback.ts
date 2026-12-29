@@ -27,6 +27,7 @@ export function feedbackDetails(setup: SetupStatus, tiles: TilesStatus | null, l
       `Link: ${link ?? 'unknown'}`,
       `QuestieDB: ${has(setup.questie)}`,
       `Shortest Path: ${has(setup.shortestPath)}`,
+      ...(setup.fell ? [`Stopped: ${setup.fell}`] : []),
     ].join('\n'),
   )
 }

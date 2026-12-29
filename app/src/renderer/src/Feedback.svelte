@@ -2,20 +2,20 @@
   // Feedback: a small window over the app with the ways to tell us something. Nothing here is
   // sent by itself: the player writes here and presses Send, or opens an issue on GitHub or a
   // letter in their mail program. What the app adds about itself is shown here first.
-  // With the link lost only the log says why: it is ticked already then, and a note says so.
+  // With the link lost, or after something of the app fell over, only the log says why: it is ticked already then, and a note says so.
   import { onMount, untrack } from 'svelte'
   import { FEEDBACK, LONGEST_MESSAGE, type FeedbackWay } from '../../shared/feedback'
   import { t } from '../../shared/i18n'
 
-  let { details, lost, onclose }: { details: string; lost: boolean; onclose: () => void } = $props()
-  const lostThen = untrack(() => lost) // as the window opens: a link that comes back does not take the tick off meanwhile
+  let { details, why, onclose }: { details: string; why: 'lost' | 'fell' | null; onclose: () => void } = $props()
+  const whyThen = untrack(() => why) // as the window opens: a link that comes back does not take the tick off meanwhile
 
   // The browser's own dialog: it keeps the keyboard inside, closes on Escape, and dims what is under it.
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
   const open = (way: FeedbackWay): void => void window.twinmap.openFeedback(way, details)
   // What the player writes stays in the window until it is delivered: a failure loses nothing.
-  let message = $state(''), email = $state(''), withLog = $state(lostThen)
+  let message = $state(''), email = $state(''), withLog = $state(whyThen !== null)
   let sending = $state(false), sent = $state(false), wrong = $state<string | null>(null)
   async function send(event: SubmitEvent): Promise<void> {
     event.preventDefault()
@@ -39,8 +39,8 @@
   <p>{t('settings.feedback.intro')}</p>
   <form onsubmit={send}>
     <textarea class="field" bind:value={message} oninput={() => ((sent = false), (wrong = null))} maxlength={LONGEST_MESSAGE} rows="5" placeholder={t('settings.feedback.placeholder')} aria-label={t('settings.feedback.message')} aria-describedby="feedback-said"></textarea>
-    {#if lostThen}
-      <p class="lost">{t('settings.feedback.lost')}</p>
+    {#if whyThen}
+      <p class="why">{t(`settings.feedback.${whyThen}`)}</p>
     {/if}
     <input class="field" type="email" bind:value={email} maxlength="200" placeholder={t('settings.feedback.email')} aria-label={t('settings.feedback.email')} />
     <label class="choice"><input type="checkbox" class="check" bind:checked={withLog} />{t('settings.feedback.withLog')}</label>
@@ -110,7 +110,7 @@
     width: 100%;
     box-sizing: border-box;
   }
-  .lost {
+  .why {
     margin: 4px 0 0;
     padding: 8px 10px;
     border: 1px solid var(--bronze-600);

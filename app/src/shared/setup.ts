@@ -39,6 +39,8 @@ export interface SetupStatus {
   zoom?: number
   /** How many files of the game are damaged on this PC, the 3D view made without what they are for; missing while none is. */
   damaged?: number
+  /** What of the app fell over, in this run or as the one before ended, the latest, in English for the developer; missing while nothing did. */
+  fell?: string
   /** Hardware acceleration: as the player chose it, and as this run of the app has it (the choice counts from the next start). */
   gpu?: { chosen: boolean; running: boolean }
   /** The map on the home network: the address a phone opens, or why it cannot be had. Absent or null while it is off. */
