@@ -203,7 +203,7 @@ export interface ExtShown {
   marks?: ExtMark[]
 }
 
-const LIMITS = { actions: 12, notices: 3, notice: 100, blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8 }
+const LIMITS = { actions: 12, notices: 3, notice: 100, blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8, workspaces: 3, side: 4, stack: 4, placed: 12 }
 
 type Read<T> = (v: unknown) => T | undefined
 const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -373,6 +373,17 @@ export interface ExtOffer {
   /** Of a set of marks: the file of its picture in the game. */
   icon?: number
 }
+/** Where the panels of a workspace go: its columns from left to right, each its cells from top to bottom, each the panels
+ * there, one behind the other, by their ids in a layout. width, height: percents, of those that say them. */
+export type Columns = { width?: number; cells: { height?: number; panels: string[] }[] }[]
+/** A workspace an addon suggests: the player adds it, and then it is theirs. id: "Folder:workspace:key". */
+export interface ExtWorkspace {
+  id: string
+  title: string
+  about?: string
+  off?: string | true
+  columns: Columns
+}
 export interface ExtAddon {
   id: string
   title: string
@@ -382,10 +393,12 @@ export interface ExtAddon {
   guides?: ExtOffer[]
   /** Sets of marks for the map, when it has any. Not kept between runs: an addon not running has nothing to draw. */
   marks?: ExtOffer[]
+  /** The workspaces it suggests, when it does. Not kept between runs either. */
+  workspaces?: ExtWorkspace[]
 }
 
 /** The id of a panel of another addon, as the lane has it. (A feed's has a part more.) */
-const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/, MARKS = /^[^:/\\<>"|?*]{1,80}:marks:[a-z0-9_-]{1,32}$/
+const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/, MARKS = /^[^:/\\<>"|?*]{1,80}:marks:[a-z0-9_-]{1,32}$/, WORKSPACE = /^[^:/\\<>"|?*]{1,80}:workspace:[a-z0-9_-]{1,32}$/
 export const isFeed = (id: string): boolean => FEED.test(id)
 export const isMarks = (id: string): boolean => MARKS.test(id)
 /** Whether a feed was found in LibDataBroker (the addon's Broker.lua), from an addon that may know nothing of Twinmap: it is
@@ -396,6 +409,31 @@ const IN_LAYOUT = 'ext:'
 export const layoutId = (id: string): string => IN_LAYOUT + id
 /** The panel of another addon a panel of a workspace is, or null when it is one of Twinmap's own. */
 export const extOf = (panel: string): string | null => (panel.startsWith(IN_LAYOUT) && PANEL.test(panel.slice(IN_LAYOUT.length)) ? panel.slice(IN_LAYOUT.length) : null)
+export const isWorkspace = (id: string): boolean => WORKSPACE.test(id)
+
+/** Twinmap's own panels an addon may put in a workspace, by the names of the API (docs/api.md), which never change, each with its id in a layout. */
+export const NAMED: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(['map', 'now', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide', 'character', 'bags', 'bank', 'inventory', 'professions', 'spellbook', 'talents', 'feeds'].map((id) => [id, id])),
+  auction: 'search',
+}
+/** Columns with the panels that are to be there, each once and by the id idOf gives it; cells and columns left with none go. */
+export function columnsOf(v: unknown, idOf: (panel: string) => string | undefined): Columns {
+  const seen = new Set<string>(), share: Read<number> = (x) => (percent(x) && x > 0 ? x : undefined)
+  return list(v).slice(0, LIMITS.side).flatMap((c): Columns => {
+    if (!table(c)) return []
+    const width = share(c.width), cells = list(c.cells).slice(0, LIMITS.stack).flatMap((k): Columns[number]['cells'] => {
+      if (!table(k)) return []
+      const height = share(k.height), panels = list(k.panels).flatMap((p) => {
+        const id = typeof p === 'string' ? idOf(p) : undefined
+        if (!id || seen.has(id) || seen.size >= LIMITS.placed) return []
+        seen.add(id)
+        return [id]
+      })
+      return panels.length ? [{ ...(height && { height }), panels }] : []
+    })
+    return cells.length ? [{ ...(width && { width }), cells }] : []
+  })
+}
 /** The folder of the addon a panel or a feed is of. */
 export const addonOf = (id: string): string => id.slice(0, id.indexOf(':'))
 
@@ -412,8 +450,19 @@ export function offersOf(section: unknown): ExtAddon[] | null {
       const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note, ...(kind === 'marks' && { 'icon!': whole }) })
       return held ? [{ id: p.id, ...held } as ExtOffer] : []
     }).slice(0, most)
-    const guides = offered('guide', GUIDE, LIMITS.guides), marks = offered('marks', MARKS, LIMITS.sets)
-    return [{ id, title: label(a.title) ?? id, panels: offered('panel', PANEL, LIMITS.panels), feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }), ...(marks.length && { marks }) }]
+    const guides = offered('guide', GUIDE, LIMITS.guides), marks = offered('marks', MARKS, LIMITS.sets), panels = offered('panel', PANEL, LIMITS.panels)
+    // The panels of a workspace: Twinmap's by their names, and "my:" and the key of one this addon offers.
+    const idIn = (name: string): string | undefined => {
+      if (Object.hasOwn(NAMED, name)) return NAMED[name]
+      const own = `${id}:${name.slice(3)}`
+      return name.startsWith('my:') && panels.some((p) => p.id === own) ? layoutId(own) : undefined
+    }
+    const workspaces = offered('workspace', WORKSPACE, LIMITS.workspaces).flatMap(({ id: w, title, about, off }): ExtWorkspace[] => {
+      const said = list(a.all).find((p) => table(p) && p.id === w) as Record<string, unknown>
+      const columns = columnsOf(list(said.cols).map((c) => table(c) && { width: c.w, cells: list(c.cells).map((k) => table(k) && { height: k.h, panels: k.p }) }), idIn)
+      return columns.length ? [{ id: w, title, ...(about && { about }), ...(off && { off }), columns }] : []
+    })
+    return [{ id, title: label(a.title) ?? id, panels, feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }), ...(marks.length && { marks }), ...(workspaces.length && { workspaces }) }]
   })
 }
 

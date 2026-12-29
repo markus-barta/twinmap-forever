@@ -35,7 +35,7 @@ test('a client with no way to ask for an addon takes any id', async () => {
 test('version, Has, and nothing on trial', async () => {
   const addon = await load(null);
   assert.equal(addon.lua(`local out = { api.version, api.Has("panel"), api.Has("feed"), api.Has("marks"), api.Has("chart"), api.Has(), api.Has(SECRET), api.experimental == nil }
-    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '2 true true true false false false true');
+    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '3 true true true false false false true');
 });
 
 test('TwinmapAPI is the one new global name, whatever is done with it', () => {
@@ -104,7 +104,7 @@ test('what there is to choose from is told to the app: titles, about, and why on
     f = me:Feed("f", { title = "F", read = function() return { value = 1 } end })`);
   const all = () => (addon.run(7), addon.app.look().sections.ext.addons[0].all);
   assert.deepEqual(all(), [{ id: 'A:p', kind: 'panel', title: 'P', about: 'All of it.', empty: 'None.' }, { id: 'A:feed:f', kind: 'feed', title: 'F' }]);
-  assert.equal(addon.app.sections.ext.v, 2);
+  assert.equal(addon.app.sections.ext.v, 3);
   assert.match(addon.report(), /nonsense is not known, left out/);
   assert.equal(addon.said('p:SetTitle("Q")').ok, true);
   assert.match(addon.said('p:SetTitle("Twinmap")').why, /passes for/);
@@ -167,4 +167,48 @@ test('a slow build, or one that keeps failing, is called less often; a slow time
   assert.ok(builds(10) >= 4, 'fast again, it stays slow');
   builds(130, 'BAD = true');
   assert.ok(builds(120) <= 3, 'one that always fails is called on and on');
+});
+
+test('a workspace suggested: its columns as written, what does not hold left out and told, three at most', async () => {
+  const addon = await load(`me:Panel("planner", { title = "P", build = function() return {} end })
+    w = me:Workspace("questing", { title = "Questing", about = "Beside the map", columns = { { "map", width = 65 }, { { "next", height = 25 }, { "my:planner", "guide" } } } })`);
+  const all = () => (addon.run(7), addon.app.look().sections.ext.addons[0].all.filter((s) => s.kind === 'workspace'));
+  assert.deepEqual(all(), [{ id: 'A:workspace:questing', kind: 'workspace', title: 'Questing', about: 'Beside the map',
+    cols: [{ w: 65, cells: [{ p: ['map'] }] }, { cells: [{ h: 25, p: ['next'] }, { p: ['my:planner', 'guide'] }] }] }]);
+  const { offersOf } = await import('../../app/src/shared/ext.ts');
+  assert.deepEqual(offersOf(addon.app.sections.ext)[0].workspaces[0].columns[1].cells[1].panels, ['ext:A:planner', 'guide'], 'as the app reads it');
+  assert.match(addon.report(), /workspace questing, "Questing": suggested$/m);
+  assert.doesNotMatch(addon.report(), /^ {4}/m);
+  assert.equal(addon.lua('return tostring(api.Has("workspace")) .. tostring(w.Changed) .. tostring(w.IsShown)'), 'truenilnil');
+
+  addon.lua('w:SetTitle("Quests") w:SetAvailable(false, "Not now.")');
+  assert.deepEqual(all().map((s) => [s.title, s.off]), [['Quests', 'Not now.']]);
+  addon.lua('w:Remove()');
+  assert.deepEqual(all(), []);
+
+  // One wrong thing of each kind: the rest goes. A panel the addon has only later is there once it has it.
+  assert.equal(addon.said(`me:Workspace("odd", { title = "Odd", columns = {
+    { "map", "maps", "map", SECRET, "my:later", width = 400 }, 7, { { "bags", 5, height = "tall" }, { "my:Planner" } }, { "auction" }, { "bank" } } })`).ok, true);
+  assert.deepEqual(all()[0].cols, [{ cells: [{ p: ['map'] }] }, { cells: [{ p: ['bags'] }] }, { cells: [{ p: ['auction'] }] }]);
+  const report = addon.report();
+  for (const said of [/5 columns, the first 4 kept/, /column 1: maps is no panel, left out/, /column 1: map is there twice/, /column 1: 5 cells, the first 4 kept/, /column 1: width is a number up to 100/,
+    /column 2: not a table/, /column 3: 5 is no panel/, /column 3: height is a number/, /column 3: my:Planner is no panel/]) assert.match(report, said);
+
+  addon.lua('me:Workspace("late", { title = "Late", columns = { { "my:later" } } })');
+  assert.deepEqual(all().map((s) => s.id), ['A:workspace:odd'], 'not suggested with no panel of it there');
+  assert.match(addon.report(), /workspace late, "Late": not suggested, no panel of it is there\n {4}columns: this addon has no panel later, left out/);
+  addon.lua('me:Panel("later", { title = "L", build = function() return {} end })');
+  assert.deepEqual(all().map((s) => s.id), ['A:workspace:odd', 'A:workspace:late']);
+
+  assert.match(addon.said('me:Workspace("none", { title = "N", columns = { { "nope" } } })').why, /nope is no panel/);
+  for (const bad of ['', ', columns = 3', ', columns = {}', ', columns = SECRET']) assert.match(addon.said(`me:Workspace("none", { title = "N"${bad} })`).why, /columns/, bad);
+  assert.match(addon.said('me:Workspace("none", { title = "Twinmap", columns = { { "map" } } })').why, /passes for/);
+  assert.match(addon.said('me:Workspace("late", { title = "L", columns = { { "map" } } })').why, /called late already/);
+  assert.equal(addon.said('me:Workspace("third", { title = "3", columns = { { "map" } } })').ok, true);
+  assert.match(addon.said('me:Workspace("fourth", { title = "4", columns = { { "map" } } })').why, /3 workspaces at most/);
+  const twelve = ['map', 'now', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide', 'character', 'bags', 'bank'].map((n) => `"${n}"`).join(', ');
+  const more = await load(`me:Workspace("w", { title = "W", columns = { { { ${twelve} } } } })`);
+  more.run(7);
+  assert.equal(more.app.look().sections.ext.addons[0].all[0].cols[0].cells[0].p.length, 12);
+  assert.match(more.report(), /12 panels at most/);
 });

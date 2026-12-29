@@ -19,6 +19,7 @@
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
+  import SpaceSketch from './SpaceSketch.svelte'
   import Stops from './Stops.svelte'
   import GuidePanel from './Guide.svelte'
   import { guideFrom, guideMarks, waypointFrom } from '../../shared/guide'
@@ -32,7 +33,7 @@
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
   import Glyph from './Glyph.svelte'
-  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, name as nameExt, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
+  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, name as nameExt, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, take as takeSpace, titleOf, unmount } from './frame.svelte'
   import { CHARACTER, MOST, NAME_MOST } from '../../shared/workspaces'
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
@@ -46,7 +47,7 @@
   import Web from './Web.svelte'
   import Ext, { isFolded } from './Ext.svelte'
   import Feeds from './Feeds.svelte'
-  import { addonOf, extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
+  import { addonOf, columnsOf, extOf, keptPanels, layoutId, type ExtTold, type ExtWorkspace } from '../../shared/ext'
   import Auction from './Auction.svelte'
   import { besideOf, homeOf, houseFrom, houseNumber, houseOf, scanned, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
@@ -260,10 +261,21 @@
   const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
   const guidePlaces = $derived(guideMarks(guide))
   // The Guide panel is there only with a guide addon in the game: its folder among the AddOns (the game closed too), or
-  // the addon of Twinmap telling one. Not known yet (setup not told), nothing is taken away.
-  const guideOffered = $derived(!!setup?.guides?.length || guide !== undefined)
+  // the addon of Twinmap telling one, or an addon that gives one itself (M35), known from before the game is connected. Not
+  // known yet (setup or the addons not told), nothing is taken away: out of a workspace once, it does not come back to it.
+  const guideOffered = $derived(!!setup?.guides?.length || guide !== undefined || !!ext?.addons.some((a) => a.guides?.length && !ext?.off.includes(a.id)))
   $effect(() => {
-    if (setup) offer('guide', guideOffered)
+    if (setup && (guideOffered || ext || !inApp)) offer('guide', guideOffered)
+  })
+  // The workspaces the addons suggest (M37), of those that are on and for this character, without the Guide while there is none.
+  const suggested = $derived((inApp ? (ext?.addons ?? []) : []).filter((a) => a.here && !ext?.off.includes(a.id)).flatMap((a) => (a.workspaces ?? []).filter((w) => !w.off).flatMap((w): (ExtWorkspace & { addon: string })[] => {
+    const columns = columnsOf(w.columns, (id) => (id === 'guide' && !guideOffered ? undefined : id))
+    return columns.length ? [{ ...w, columns, addon: a.title }] : []
+  })))
+  // Their list, under the + of the workspaces: where it is while it is open, null closed.
+  let suggesting = $state<number | null>(null)
+  $effect(() => {
+    if (!frame.editing || !suggested.length) suggesting = null
   })
   // Where an arrow points with no guide behind it (M14-F6): TomTom's arrow or the game's map pin, only on the map, as a
   // guide's target with no steps. A guide read with a target of its own wins, also when it sends that target to TomTom.
@@ -564,7 +576,8 @@
       {#if frame.editing}
         {@const most = frame.spaces.length >= MOST}
         {@const say = most ? t('app.layout.spacesMost', { most: MOST }) : t('app.layout.newSpace')}
-        <button class="tab new" title={say} aria-label={say} disabled={most} onclick={() => ((onSettings = false), (naming = createSpace() ?? null))}><Glyph name="plus" size={16} /></button>
+        <!-- With workspaces suggested by addons, the + opens their list; it does also with no room for one more, to say so. -->
+        <button class="tab new" title={say} aria-label={say} aria-expanded={suggested.length ? suggesting !== null : undefined} disabled={most && !suggested.length} onclick={(e) => ((onSettings = adding = false), suggested.length ? (suggesting = suggesting === null ? e.currentTarget.getBoundingClientRect().left : null) : (naming = createSpace() ?? null))}><Glyph name="plus" size={16} /></button>
       {/if}
     </nav>
     {#if onSetup === false}
@@ -627,7 +640,7 @@
   <div class="editbar" role="toolbar" aria-label={t('app.layout.editKey')} in:fly={drop(8)}>
     <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
     <span class="adding">
-      <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
+      <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => ((suggesting = null), (adding = !adding))}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
       {#if adding && (frame.missing.length || offered.length)}
         <ul class="menu" in:fly={drop()}>
           {#each frame.missing as id (id)}
@@ -645,6 +658,26 @@
     <button class="btn" title={t('app.layout.reset')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'reset' }))}><span>{t('app.layout.reset')}</span></button>
     <button class="btn" title={t('app.layout.restore')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'restore' }))}><span>{t('app.layout.restore')}</span></button>
     <button class="btn done" onclick={() => ((adding = false), edit(false))}><Glyph name="check" />{t('app.layout.done')}</button>
+    {#if suggesting !== null}
+      {@const most = frame.spaces.length >= MOST}
+      <ul class="menu spaces" style:left="min({suggesting}px, 100vw - 408px)" in:fly={drop()}>
+        {#if most}
+          <li class="most">{t('app.layout.spacesMostAdd', { most: MOST })}</li>
+        {:else}
+          <li><button class="item" onclick={() => ((suggesting = null), (naming = createSpace() ?? null))}>{t('app.layout.emptySpace')}</button></li>
+        {/if}
+        <li class="group">{t('app.ext.fromAddons')}</li>
+        {#each suggested as w (w.id)}
+          {@const added = frame.spaces.some((s) => s.from?.id === w.id)}
+          <li>
+            <button class="item two" disabled={most && !added} onclick={() => ((suggesting = null), takeSpace(w))}>
+              <SpaceSketch columns={w.columns} />
+              <span><span>{w.title}</span><small>{w.addon}{w.about ? `: ${w.about}` : ''}</small><small class:added>{added ? t('app.layout.spaceAdded') : w.columns.flatMap((c) => c.cells.flatMap((k) => k.panels.map(titleOf))).join(', ')}</small></span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </div>
 {/if}
 {#if asking?.what === 'delete'}
@@ -1160,6 +1193,34 @@
   .item.two small {
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  /* The workspaces the addons suggest, under the + of the tabs: a sketch of each beside its words, which are never cut. */
+  .editbar .menu.spaces {
+    position: fixed;
+    top: 48px;
+    width: 400px;
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+  }
+  .spaces .item.two {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
+  .spaces .item.two:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .spaces small {
+    white-space: normal;
+  }
+  .item.two small.added {
+    color: var(--gold);
+  }
+  .spaces .most {
+    padding: 8px 12px 2px;
+    font: var(--t-body);
   }
   /* On a phone, the panels of other addons one under the other, over the workspaces. */
   .addons {

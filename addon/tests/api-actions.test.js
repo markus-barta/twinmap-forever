@@ -255,7 +255,7 @@ test('a button that is lit, and buttons that are one choice', async () => {
     { type: 'actions', items: [{ key: 'c', label: 'C' }] },
   ]);
   assert.match(addon.report(), /pick is not right, left out/);
-  assert.equal(addon.lua('return tostring(api.Has("pick")) .. api.version'), 'true2');
+  assert.equal(addon.lua('return tostring(api.Has("pick")) .. api.version'), 'true3');
 });
 
 test('notices: up, changed, taken away; three at once and six a minute at most; none of an addon turned off', async () => {

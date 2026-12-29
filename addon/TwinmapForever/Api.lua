@@ -13,6 +13,8 @@
 --   value moves more often than they do, and only the block that changed goes;
 --   marks are a block { type = "marks", key = map, rows = { { key, x, y, t, n, i }, ... }, of } for each map the app has in
 --   sight: x and y percents of that map, t the title, n the note, i the number of the picture's file, short for the strip.
+--   a workspace suggested goes with what there is to choose from, never on the lane: cols = { { w, cells = { { h, p }, ... } },
+--   ... }, w and h percents when they were said, p the panels as the addon wrote them.
 -- A panel's id on the lane is "Folder:key", a feed's "Folder:feed:key", marks "Folder:marks:key". What there is to choose from is the section "ext".
 -- Broker.lua adds the feeds of LibDataBroker to it, from addons that know nothing of Twinmap.
 local _, ns = ...
@@ -24,6 +26,7 @@ local LABEL, NOTE, TEXT, KEY = 60, 200, 600, 40        -- characters
 local BLOCKS, ROWS, COLUMNS, ITEMS, LINES = 30, 200, 8, 12, 12
 local BYTES = 24000                                    -- a panel
 local PANELS, FEEDS, GUIDES, MARK_SETS = 8, 8, 4, 8      -- an addon
+local WORKSPACES, SIDE, STACK, PLACED = 3, 4, 4, 12    -- an addon; and of one: columns, cells of a column, panels in all
 local STEPS, STEP_LINES, AHEAD, CHOICES, ID = 1000, 30, 10, 1000, 300 -- a guide: steps, lines a step, steps with lines in live(), guides to choose from, characters of an id
 local MARKS, MARK_BYTES = 500, 48000                   -- marks a map, and bytes of all the maps of a set together
 local ACTIONS = 12                                     -- buttons and boxes of a panel
@@ -32,8 +35,8 @@ local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that 
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true }
-local v1 = { version = 2 } -- no v1.experimental: there is nothing on trial
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, workspace = true }
+local v1 = { version = 3 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -334,6 +337,51 @@ local PANEL_DEF = Shape("title!", Title, "build!", Func, "about", Note, "empty",
 local FEED_DEF = Shape("title!", Title, "read!", Func, "about", Note)
 local MARKS_DEF = Shape("title!", Title, "icon!", Icon, "build!", Func, "about", Note)
 local INFO = Shape("title", Title)
+
+-- A workspace suggested: its columns from left to right, each a list of cells from top to bottom, each a panel or a list of
+-- them, one behind the other. Twinmap's panels by these names, which stay as they are for good; the addon's own as
+-- "my:" and the key. Whether the addon has that panel is looked at when the suggestion goes (Placed): it may come later.
+local OURS = {}
+for _, name in ipairs({ "map", "now", "next", "attention", "pins", "quests", "nearby", "experience", "shopping", "guide", "character",
+  "bags", "bank", "inventory", "professions", "spellbook", "talents", "auction", "feeds" }) do OURS[name] = true end
+local function Share(v, name, c)
+  if not IsSecret(v) and (v == nil or v == false) then return end
+  local held = Finite(v)
+  if held and held > 0 and held <= 100 then return held end
+  Say(c, name .. " is a number up to 100, left out")
+end
+local function Columns(v, c)
+  if not List(v) then return end
+  local out, seen, placed = {}, {}, 0
+  local function Panel(name)
+    if IsSecret(name) or type(name) ~= "string" or not (OURS[name] or name:find("^my:[a-z0-9_-]+$")) then
+      return Say(c, (Key(name) or "something that is no text") .. " is no panel, left out")
+    end
+    if seen[name] then return Say(c, name .. " is there twice") end
+    if placed >= PLACED then return Say(c, ("%d panels at most, the rest left out"):format(PLACED)) end
+    seen[name], placed = true, placed + 1
+    return name
+  end
+  if #v > SIDE then Say(c, ("%d columns, the first %d kept"):format(#v, SIDE)) end
+  for i = 1, math.min(#v, SIDE) do
+    local col, cells = v[i], {}
+    c.path = "column " .. i .. ": "
+    if not Table(col) then Say(c, "not a table")
+    else
+      if #col > STACK then Say(c, ("%d cells, the first %d kept"):format(#col, STACK)) end
+      for j = 1, math.min(#col, STACK) do
+        local cell, p = col[j], {}
+        if not Table(cell) then cell = { cell } end
+        for k = 1, math.min(#cell, PLACED + 1) do p[#p + 1] = Panel(cell[k]) end
+        if p[1] then cells[#cells + 1] = { p = p, h = Share(cell.height, "height", c) } end
+      end
+      if cells[1] then out[#out + 1] = { cells = cells, w = Share(col.width, "width", c) } end
+    end
+  end
+  c.path = ""
+  return out[1] and out or nil
+end
+local WORKSPACE_DEF = Shape("title!", Title, "columns!", Columns, "about", Note)
 
 -- A guide (Guide.lua sends it, on sections of its own). An id is given back as it is with the commands: not made plain,
 -- only no signs of control.
@@ -778,6 +826,38 @@ local function GuideSurface(p)
   end
 end
 
+-- The columns of a workspace without the panels its addon does not have, or nil when none is left; and which they are.
+local function Placed(p, s)
+  local mine, out, gone = {}, {}, {}
+  for _, other in ipairs(p.all) do if other.kind == "panel" then mine["my:" .. other.key] = true end end
+  for _, col in ipairs(s.cols) do
+    local cells = {}
+    for _, cell in ipairs(col.cells) do
+      local there = {}
+      for _, name in ipairs(cell.p) do
+        if OURS[name] or mine[name] then there[#there + 1] = name else gone[#gone + 1] = name end
+      end
+      if there[1] then cells[#cells + 1] = { p = there, h = cell.h } end
+    end
+    if cells[1] then out[#out + 1] = { cells = cells, w = col.w } end
+  end
+  return out[1] and out or nil, gone
+end
+
+-- A workspace suggested: said once with what there is to choose from, and nothing of it is ever asked again.
+local function WorkspaceSurface(p)
+  return function(_, key, def)
+    local held, notes = Fresh(p, "workspace", WORKSPACES, WORKSPACE_DEF, key, def)
+    if not held then return nil, notes end
+    local s = { id = p.id .. ":workspace:" .. key, key = key, kind = "workspace", title = held.title, about = held.about, cols = held.columns,
+      available = true, notes = notes, problems = {} }
+    p.all[#p.all + 1] = s
+    local out = Handle(p, s, function() end, function() return false end, function() end)
+    out.Changed, out.IsShown = nil, nil -- it has no data, and is the player's once added
+    return out
+  end
+end
+
 function v1.Register(id, info)
   local there, title = AddOn(id)
   if not there then return No(title) end
@@ -801,6 +881,7 @@ function v1.Register(id, info)
     Feed = Surface(p, "feed", FEEDS, FEED_DEF, "read", ReadFeed),
     Guide = GuideSurface(p),
     Marks = Surface(p, "marks", MARK_SETS, MARKS_DEF, "build", ReadMarks),
+    Workspace = WorkspaceSurface(p),
     Notice = function(...) return ns.ApiNotice(p)(...) end, -- further down: it wants the sections
   }
 end
@@ -899,8 +980,11 @@ ns.sections[#ns.sections + 1] = { name = "ext", period = 5, refresh = 60, build 
   local addons = {}
   for i, p in ipairs(Everyone()) do
     local all = {}
-    for j, s in ipairs(p.all) do
-      all[j] = { id = s.id, kind = s.kind, title = s.title, about = s.about, empty = s.empty, icon = s.icon, off = s.off, err = s.err }
+    for _, s in ipairs(p.all) do
+      local cols = s.cols and Placed(p, s)
+      if cols or not s.cols then
+        all[#all + 1] = { id = s.id, kind = s.kind, title = s.title, about = s.about, empty = s.empty, icon = s.icon, off = s.off, err = s.err, cols = cols }
+      end
     end
     addons[i] = { id = p.id, title = p.title, all = all }
   end
@@ -1077,7 +1161,11 @@ function ns.ApiReport()
     if p.problem then Line("  refused: " .. p.problem) end
     for _, s in ipairs(p.all) do
       local l = s.lane
-      if s.kind == "guide" then
+      if s.kind == "workspace" then
+        local cols, gone = Placed(p, s)
+        Line(('  workspace %s, "%s": %s'):format(s.key, s.title, s.off and "not available" or cols and "suggested" or "not suggested, no panel of it is there"))
+        for _, name in ipairs(gone) do Line("    columns: this addon has no panel " .. name:sub(4) .. ", left out") end
+      elseif s.kind == "guide" then
         Line(("  guide %s, \"%s\": %s%s"):format(s.key, s.title, s.off and "not available" or lane.off[p.id] and "turned off in the app"
           or ns.GuideFollowed(s) and "followed" or "not followed", s.err and ", " .. s.err or ""))
       else

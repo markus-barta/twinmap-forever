@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, noticesOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, NAMED, noticesOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { PANELS } from './workspaces'
 import { createGame } from './game'
 import type { Block } from './strip'
 
@@ -227,4 +228,21 @@ test('the notices: three of an addon at most, each once, the text as a text', ()
     { id: 'B:a', text: 'x'.repeat(300) }, { id: 'nofolder', text: 'x' }, { id: 'B:b' },
   ] })).toEqual([{ id: 'A:a', text: 'One' }, { id: 'A:b', text: '<i>Two</i>' }, { id: 'A:c', text: 'Three' }, { id: 'B:a', text: 'x'.repeat(100) }])
   expect(noticesOf(null)).toEqual([])
+})
+
+test('a workspace an addon suggests: its columns with the panels there are, each once; ours by the names of the API', () => {
+  const offer = (cols: unknown, more: object = {}): unknown => offersOf({ addons: [{ id: 'A', title: 'A', all: [{ id: 'A:planner', kind: 'panel', title: 'P' }, { id: 'A:workspace:w', kind: 'workspace', title: 'Questing', cols, ...more }] }] })![0]!.workspaces
+  expect(offer([{ w: 65, cells: [{ p: ['map'] }] }, { cells: [{ h: 25, p: ['next'] }, { p: ['my:planner', 'guide'] }] }], { about: 'What' })).toEqual([
+    { id: 'A:workspace:w', title: 'Questing', about: 'What', columns: [{ width: 65, cells: [{ panels: ['map'] }] }, { cells: [{ height: 25, panels: ['next'] }, { panels: ['ext:A:planner', 'guide'] }] }] },
+  ])
+  // Not known, not the addon's own, there twice, a size that is none: only that goes, and what is left empty with it.
+  expect(offer([{ w: 0, cells: [{ h: 'x', p: ['auction', 'chart', 'constructor', 7, 'my:other', 'search'] }] }, { cells: [{ p: ['auction'] }] }, 4])).toEqual([{ id: 'A:workspace:w', title: 'Questing', columns: [{ cells: [{ panels: ['search'] }] }] }])
+  for (const none of [undefined, 3, [], [{ cells: [] }], [{ cells: [{ p: ['my:other'] }] }]]) expect(offer(none)).toBeUndefined()
+  const many = (offer(Array.from({ length: 6 }, (_, i) => ({ cells: [{ p: Object.keys(NAMED).slice(i * 4, i * 4 + 4) }] }))) as { columns: { cells: { panels: string[] }[] }[] }[])[0]!
+  expect(many.columns.flatMap((c) => c.cells.flatMap((k) => k.panels))).toHaveLength(12)
+  expect(offersOf({ addons: [{ id: 'A', title: 'A', all: Array.from({ length: 5 }, (_, i) => ({ id: `A:workspace:w${i}`, kind: 'workspace', title: 'W', cols: [{ cells: [{ p: ['map'] }] }] })) }] })![0]!.workspaces).toHaveLength(3)
+})
+
+test('every panel the API names is one of the app', () => {
+  expect(Object.values(NAMED).filter((id) => !(PANELS as readonly string[]).includes(id))).toEqual([])
 })

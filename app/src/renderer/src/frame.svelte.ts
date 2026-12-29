@@ -15,10 +15,10 @@ import type { DockviewComponent as Dock, DockviewGroupPanel, IContentRenderer, S
 // @ts-expect-error no declaration for the UMD build
 import * as built from 'dockview-core/dist/dockview-core.js'
 import { untrack } from 'svelte'
-import { extOf } from '../../shared/ext'
+import { extOf, type ExtWorkspace } from '../../shared/ext'
 import { t } from '../../shared/i18n'
 import { inApp } from './web'
-import { AUCTION, CHARACTER, MOST, NAME_MOST, PANELS, WORKSPACES_VERSION, type Workspaces } from '../../shared/workspaces'
+import { AUCTION, CHARACTER, MOST, NAME_MOST, layoutOf, PANELS, WORKSPACES_VERSION, type From, type Workspaces } from '../../shared/workspaces'
 
 const { DockviewComponent, positionToDirection } = built as typeof import('dockview-core')
 
@@ -28,8 +28,8 @@ const PANEL = { least: 260, start: 340 }
 /** The workspaces there are at first, in the order of the tabs. */
 const DEFAULTS = ['map', 'character', 'ah'] as const
 
-/** A workspace by its id, with the name the player gave it, if any. */
-export type Space = { id: string; name?: string }
+/** A workspace by its id, with the name the player gave it, if any, and the suggestion of an addon it was made from (M37). */
+export type Space = { id: string; name?: string; from?: From }
 
 /** The workspaces in the order of the tabs; the one open, by its place among them; Edit layout on; the panels the open
  * workspace has not (Add panel); whether it lays the map and Now side by side and nothing else, the shape the map's side
@@ -256,7 +256,7 @@ function save(): void {
 function write(): void {
   saving = 0
   if (!made.length || made.length !== frame.spaces.length) return
-  const spaces = frame.spaces.map(({ id, name }, i) => ({ id, ...(name ? { name } : {}), layout: made[i]!.dock.toJSON() }))
+  const spaces = frame.spaces.map(({ id, name, from }, i) => ({ id, ...(name ? { name } : {}), ...(from ? { from: $state.snapshot(from) } : {}), layout: made[i]!.dock.toJSON() }))
   const kept: Workspaces = { version: WORKSPACES_VERSION, open: frame.open, spaces }
   void window.twinmap.setWorkspaces(kept)
 }
@@ -402,7 +402,7 @@ function unmake(i: number): void {
 export function mount(box: HTMLElement, stashed: HTMLElement, kept: Workspaces | undefined): void {
   root = box
   stash = stashed
-  frame.spaces = kept ? kept.spaces.map(({ id, name }) => (name ? { id, name } : { id })) : DEFAULTS.map((id) => ({ id }))
+  frame.spaces = kept ? kept.spaces.map(({ id, name, from }) => ({ id, ...(name && { name }), ...(from && { from }) })) : DEFAULTS.map((id) => ({ id }))
   frame.open = kept?.open ?? 0
   frame.spaces.forEach((space, i) => make(space, kept?.spaces[i]?.layout))
   side()
@@ -493,9 +493,16 @@ export function add(id: string): void {
   tell()
 }
 
-// A workspace laid out again as it is by default, the map on the side chosen and Now as wide as it starts.
+// A workspace laid out again as it is by default, the map on the side chosen and Now as wide as it starts; one an addon
+// suggested, as it was suggested.
 function again(i: number): void {
-  const m = made[i]!
+  const m = made[i]!, from = frame.spaces[i]!.from
+  if (from && root) {
+    m.dock.fromJSON(suggested(from))
+    for (const panel of [...m.dock.panels]) if (off.has(panel.id) && m.dock.panels.length > 1) m.dock.removePanel(panel)
+    m.width = undefined
+    return dress(m.dock)
+  }
   m.dock.clear()
   m.width = lay0(m.dock, frame.spaces[i]!.id, layout.mapRight, PANEL.start)
   dress(m.dock)
@@ -524,14 +531,23 @@ export function restore(): void {
   save()
 }
 
-/** A new workspace at the end, the map alone in it, opened; gives its id. None past MOST. */
-export function create(): string | undefined {
+const suggested = ({ columns }: From): SerializedDockview => layoutOf($state.snapshot(columns), root!.clientWidth, root!.clientHeight, titleOf) as SerializedDockview
+
+/** The workspace an addon suggests, opened: the one made from it before, or a new one at the end, from then on the player's (M37). */
+export function take({ id, title, columns }: ExtWorkspace): void {
+  const there = frame.spaces.findIndex((s) => s.from?.id === id)
+  if (there >= 0) open(there)
+  else create({ name: [...title].slice(0, NAME_MOST).join('').trim(), from: { id, columns } })
+}
+
+/** A new workspace at the end, the map alone in it or as it is suggested, opened; gives its id. None past MOST. */
+export function create(as?: { name: string; from: From }): string | undefined {
   if (!made.length || made.length >= MOST) return undefined
   let id: string
   do id = `s${Math.random().toString(36).slice(2, 8)}`
   while (frame.spaces.some((s) => s.id === id))
-  frame.spaces.push({ id })
-  make(frame.spaces.at(-1)!)
+  frame.spaces.push({ id, ...as })
+  make(frame.spaces.at(-1)!, as && suggested(as.from))
   frame.open = made.length - 1
   show()
   lay()

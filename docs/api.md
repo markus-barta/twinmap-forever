@@ -49,8 +49,8 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 
 | | |
 |---|---|
-| `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, and what later versions add. Better than comparing versions. |
+| `api.version` | A number that goes up with every release that adds something. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -58,6 +58,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | `me:Feed(key, def)` | One line of live data. |
 | `me:Guide(key, def)` | A guide in Twinmap's Guide panel: the steps of a profession, a route, a quest line. |
 | `me:Marks(key, def)` | Marks on Twinmap's map. |
+| `me:Workspace(key, def)` | A workspace the player can add with a click. |
 | `me:Notice(key, def)` | A line in the app's Attention. `me:Notice(key)` takes it away. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
@@ -164,6 +165,37 @@ local chests = me:Marks("chests", {
 `build` is called once for each zone Twinmap's map shows, at most 12, the nearest to the middle first, and only while the player has the layer on. When the map moves to other zones it is called again: keep your marks by map, as for MapUtils or HandyNotes. Not in dungeons yet. `Changed()`, `SetTitle`, `SetAvailable`, `IsShown` and `Remove` as for a panel.
 
 A mark is drawn with its picture in a lavender ring, with your addon's name beside its name; the player has the way there, Send to game, Add to route and Save, as for Twinmap's own. Close marks are drawn as one with how many. The first time, a set goes whole, about 40 bytes a mark: 500 take some ten seconds to come. Then only the marks that changed.
+
+### A workspace
+
+```lua
+if api.Has("workspace") then
+  me:Workspace("questing", {
+    title = "Questing",
+    about = "The planner and the guide beside the map",
+    columns = {
+      { "map", width = 65 },
+      { { "next", height = 25 }, { "my:planner", "guide" } },
+    },
+  })
+end
+```
+
+A workspace is a tab of the app with its own panels. You suggest one, with your panels and Twinmap's; the player finds it in Edit layout, under the + beside the workspaces, and adds it with a click. It is always a new workspace, and from then on it is the player's: a later version of your addon does not change it.
+
+| In `def` | |
+|---|---|
+| `title` | Must be there. The name of the workspace: its first 32 characters. |
+| `columns` | Must be there. The columns, from left to right. |
+| `about` | One sentence for the list. |
+
+A column is a list of cells, from top to bottom. A cell is a panel, or a list of panels: tabs in one place, the first in front. `width` of a column and `height` of a cell are percents; those without share what is left.
+
+- Your own panels are `"my:"` and their key: `"my:planner"` is `me:Panel("planner", ...)`.
+- Twinmap's are `map`, `now`, `next`, `attention`, `pins`, `quests`, `nearby`, `experience`, `shopping`, `guide`, `character`, `bags`, `bank`, `inventory`, `professions`, `spellbook`, `talents`, `auction` and `feeds`. `guide` is left out while the player has no guide.
+- Each panel once. One that does not exist is left out, and `/twinmap api` says so.
+
+`SetTitle`, `SetAvailable` and `Remove` as for a panel. One not available is not suggested.
 
 ### Buttons and boxes
 
@@ -287,7 +319,8 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | | |
 |---|---|
 | A panel | 30 blocks, 200 rows a list or table, 12 buttons and boxes, 24 KB |
-| An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks |
+| An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks, 3 workspaces |
+| A workspace | 4 columns, 4 cells a column, 12 panels |
 | Marks | 500 a map, 48 KB a set |
 | Notices | 3 of an addon at once, 6 new or changed in a minute, 100 characters |
 | A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
@@ -314,7 +347,7 @@ Over a limit the panel is cut and says so, it does not disappear.
 
 - No advertising, no asking for donations, nothing the player has to pay for: the game's rules for addons say so.
 - Panels show. They never act for the player on their own: a guide's commands and a panel's `act` run only after a click of the player, and never call protected functions: the game blocks them.
-- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed` or `Guide`, is refused. Your addon's name is shown beside every panel and guide of yours.
+- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed`, `Guide` or `Workspace`, is refused. Your addon's name is shown beside every panel and guide of yours.
 - What you send stays on the player's devices. Twinmap never sends it to us or to anyone.
 
 ## More

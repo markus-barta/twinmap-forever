@@ -72,6 +72,13 @@ export default {
     newSpace: 'New workspace',
     // The same button once there are as many workspaces as there can be. {most}: that number.
     spacesMost: 'At most {most} workspaces',
+    // With workspaces suggested by the player's addons, that button opens a list: first a new one with the map alone in it,
+    // then those of the addons (under app.ext.fromAddons), each with the addon, its own words and the names of its panels.
+    emptySpace: 'Empty workspace',
+    // A line in place of emptySpace once there are as many as there can be. {most}: that number.
+    spacesMostAdd: 'At most {most} workspaces: delete one to add another',
+    // In place of the names of its panels, when the player has that workspace already: a click opens it.
+    spaceAdded: 'Added: click to open it',
     // The name of a workspace the player made, until they give it one.
     unnamed: 'Workspace',
     // The field a tab at the top becomes on a double click, to rename its workspace: read aloud.

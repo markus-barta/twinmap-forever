@@ -37,7 +37,7 @@ async function throughTheApp(code, game = '') {
   addon.run(6);
   const offered = addon.app.look().sections.ext.addons.flatMap((a) => a.all);
   const guides = offered.filter((s) => s.kind === 'guide' && !s.off).map((s) => s.id);
-  const open = offered.filter((s) => !s.off && s.kind !== 'guide').map((s) => s.id);
+  const open = offered.filter((s) => !s.off && s.kind !== 'guide' && s.kind !== 'workspace').map((s) => s.id);
   assert.ok(open.length + guides.length > 0, 'something is offered');
   addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} }, maps = { ${MAPS.join(', ')} } })`);
   const shown = {};

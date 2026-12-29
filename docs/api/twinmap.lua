@@ -176,6 +176,29 @@ function Guide:Changed(what) end
 ---@field build fun(map: integer, ...): TwinmapMark[]|nil called for each zone in sight, by its uiMapID: a new table every time. nil or {}: none there.
 ---@field about? string one sentence, on the layer in Filters
 
+---@alias TwinmapPanelName "map"|"now"|"next"|"attention"|"pins"|"quests"|"nearby"|"experience"|"shopping"|"guide"|"character"|"bags"|"bank"|"inventory"|"professions"|"spellbook"|"talents"|"auction"|"feeds"|string Twinmap's own, or "my:" and the key of a panel of yours
+
+---@class TwinmapCell: { [integer]: TwinmapPanelName } panels in one place, as tabs, the first in front
+---@field height? number percent of the column
+
+---@class TwinmapColumn: { [integer]: TwinmapPanelName|TwinmapCell } cells from top to bottom
+---@field width? number percent of the window
+
+---@class TwinmapWorkspaceDef
+---@field title string the name of the workspace: its first 32 characters
+---@field columns TwinmapColumn[] from left to right, 4 at most
+---@field about? string one sentence for the list
+
+---@class TwinmapWorkspace
+local Workspace = {}
+---@param title string
+function Workspace:SetTitle(title) end
+---false: not suggested to this character.
+---@param on boolean
+---@param why? string
+function Workspace:SetAvailable(on, why) end
+function Workspace:Remove() end
+
 ---@class TwinmapNotice
 ---@field text string 100 characters at most
 ---@field tone? TwinmapTone
@@ -203,6 +226,12 @@ function Provider:Guide(key, def) end
 ---@return TwinmapSurface? marks
 ---@return string? why
 function Provider:Marks(key, def) end
+---A workspace the player can add with a click, and which is theirs from then on.
+---@param key string
+---@param def TwinmapWorkspaceDef
+---@return TwinmapWorkspace? workspace
+---@return string? why
+function Provider:Workspace(key, def) end
 ---A line in the app's Attention, put up or changed; with no def, taken away. 3 at once, 6 new or changed in a minute.
 ---@param key string small letters, digits, - and _, 32 at most
 ---@param def? TwinmapNotice
@@ -219,7 +248,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now
