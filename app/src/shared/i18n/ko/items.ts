@@ -382,6 +382,7 @@ export default {
   picker: {
     inGame: '접속 중',
     seen: '최종 접속 {ago}',
+    rested: '휴식 {percent}',
     list: '캐릭터',
     forget: '삭제',
     note: '플레이하는 동안 애드온이 알려 준 정보로 이 컴퓨터에 저장됩니다. 캐릭터를 오른쪽 클릭하면 삭제할 수 있습니다.',

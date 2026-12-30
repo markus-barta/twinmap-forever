@@ -70,6 +70,9 @@ end
 -- asked for; their guides (Api.lua) are not followed.
 lane.off = {}
 local offSaid = ""
+-- Whether the app sends the row selected with a click (row = true in the same part): one of before M39 would send none, and
+-- buttons for a row do not go to it (Api.lua).
+lane.row = false
 ns.receivers.ext = function(value)
   asked = {}
   for id, number in pairs(type(value) == "table" and type(value.open) == "table" and value.open or {}) do
@@ -83,6 +86,11 @@ ns.receivers.ext = function(value)
   if table.concat(maps, " ") ~= table.concat(lane.maps, " ") then
     lane.maps = maps
     for _, p in pairs(panels) do if p.maps then p.due = true end end
+  end
+  local row = type(value) == "table" and value.row == true
+  if row ~= lane.row then
+    lane.row = row
+    for _, p in pairs(panels) do p.due = true end
   end
   Line()
   local off, said = {}, {}

@@ -24,6 +24,15 @@ test('level and experience go out, and again when they change', () => {
   assert.deepEqual(blocks(addon, 'char').at(-1), { level: 13, xp: 8950, max: 13600 });
 });
 
+test('in an inn or a city the character is told to rest, and no longer when it leaves', () => {
+  const addon = enterWorld('GAME.level, GAME.xp, GAME.xpMax, GAME.resting = 13, 8400, 13600, true');
+  addon.run(10);
+  assert.deepEqual(blocks(addon, 'char'), [{ level: 13, xp: 8400, max: 13600, resting: true }]);
+  addon.lua('GAME.resting = false');
+  addon.run(4);
+  assert.deepEqual(blocks(addon, 'char').at(-1), { level: 13, xp: 8400, max: 13600 });
+});
+
 test('the side of the character goes out as one letter', () => {
   const addon = enterWorld('GAME.level, GAME.faction = 13, "Horde"');
   addon.run(10);

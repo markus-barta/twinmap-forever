@@ -322,6 +322,7 @@ window.twinmap = {
   extAct: () => toGame().then((r) => ({ ...r, t: 0 })),
   extChoose: nothing,
   onSheets: on('sheets'),
+  onRests: nothing,
   forgetSheet: nothing,
   onLooks: () => {}, // the face comes from the app alone
   askLook: () => Promise.resolve(null),
@@ -375,6 +376,7 @@ window.twinmap = {
   setParticipate: nothing,
   setShareAuction: nothing,
   setUpdates: nothing,
+  setRoads: nothing,
   setPause: nothing,
   // The place inside dungeons from the flight masters (Settings, Game and addons): a choice kept here, with no game to read.
   setFar: (on: boolean) => {

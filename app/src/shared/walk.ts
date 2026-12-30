@@ -36,7 +36,7 @@ export function walkAskFrom(asked: unknown): WalkAsk | null {
 
 /**
  * From one point to many of the same continent, in map units. reach: how many yards the search
- * walks at most, as it prices them (a yard off the road counts for one and a half). With one end
+ * walks at most, as it prices them (a yard off the road counts for one and a half; with roads preferred it goes as far). With one end
  * alone the search is steered towards it, and a long reach costs little.
  */
 export interface FarAsk {

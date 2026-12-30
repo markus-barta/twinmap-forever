@@ -238,6 +238,14 @@ export default {
     actGone: 'It is no longer in the panel.',
     actProtected: 'The game allows that only from its own buttons.',
     actNoAnswer: 'No answer from the game.',
+    // Buttons for the row the player selects in a list of the panel: the line above them, before and after one is selected.
+    // {name}: what the row is about (a character, an item, a zone), as the panel shows it. One line, about 250 px.
+    rowFirst: 'Select a row first',
+    rowFor: 'For {name}',
+    // In place of {label} in actDone and actNotDone, for a button of a row: "Ysolde, Bags: done."
+    rowAct: '{name}, {label}',
+    // On the distance and arrow of a row to select: the tooltip.
+    toPlace: 'Show {name} on the map',
   },
 
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).

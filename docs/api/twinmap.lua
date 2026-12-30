@@ -43,6 +43,8 @@
 ---@class TwinmapHeading
 ---@field type "heading"
 ---@field text string
+---@field key? string|integer
+---@field fold? boolean with a key: a click on it folds the blocks down to the next heading, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapText
@@ -70,6 +72,7 @@
 ---@field rows TwinmapRow[]
 ---@field title? string
 ---@field empty? string
+---@field select? boolean the player can select a row, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapTable
@@ -79,12 +82,14 @@
 ---@field rows { key: string|integer, cells: TwinmapValue[], tone?: TwinmapTone }[]
 ---@field title? string
 ---@field empty? string
+---@field select? boolean the player can select a row, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapActions buttons and boxes; only in a panel with act
 ---@field type "actions"
 ---@field items { key: string|integer, label: string, check?: boolean, on?: boolean }[] up to 12 in a panel; check: a box, on: ticked, or the button lit
 ---@field pick? boolean its buttons are one choice, drawn joined
+---@field row? string|integer the key of a list or a table with select: its buttons are for the row selected there
 ---@field fallback? TwinmapBlock
 
 ---@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable|TwinmapActions
@@ -109,7 +114,7 @@ function Surface:Remove() end
 ---@field build fun(...): TwinmapBlock[]|nil a new table every time. {}: nothing to show. nil: leave what is there.
 ---@field about? string one sentence for Add panel
 ---@field empty? string
----@field act? fun(key: string, on: boolean|nil): false|nil, string|nil a click of the player on a button or a box: once, never in a fight. false and why: not done.
+---@field act? fun(key: string, on: boolean|nil, row: string|nil): false|nil, string|nil a click of the player on a button or a box: once, never in a fight. row: the key of the row its block is for, as a text. false and why: not done.
 
 ---@class TwinmapFeedDef
 ---@field title string
@@ -248,7 +253,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select", "fold"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

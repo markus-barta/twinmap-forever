@@ -154,6 +154,10 @@ export default {
     actGone: '面板中已没有此项。',
     actProtected: '游戏只允许通过其自身的按钮执行此操作。',
     actNoAnswer: '游戏没有回应。',
+    rowFirst: '请先选择一行',
+    rowFor: '已选择：{name}',
+    rowAct: '{name}，{label}',
+    toPlace: '在地图上显示：{name}',
   },
 
   elsewhere: {

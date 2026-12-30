@@ -45,4 +45,6 @@ export const COLOURS = {
 export const ARROW = { colour: '#ffd100', size: 1 }
 /** The sizes offered, of the arrow as it was drawn: 28 px on the 2D map, 8 yards and never under 30 px on the 3D view. */
 export const ARROW_SIZES = [0.75, 1, 1.25, 1.5, 2]
+/** The sizes offered for the icons of the map, of each as it was drawn. */
+export const ICON_SIZES = [0.5, 0.75, 1, 1.25, 1.5]
 

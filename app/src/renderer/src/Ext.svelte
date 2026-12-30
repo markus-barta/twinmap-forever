@@ -12,6 +12,9 @@
     else folded[what] = true
     localStorage.setItem('ext-folded', JSON.stringify(folded))
   }
+  // The row selected in each list to select from, by panel and list, while the app runs: of this window alone, as nothing of
+  // it goes to the game until a button is pressed.
+  const selected = $state<Record<string, string>>({})
   /** On a phone: whether a panel is folded to its title. */
   export const isFolded = (id: string): boolean => !!folded[id]
 </script>
@@ -21,7 +24,7 @@
   // for every addon, in the player's theme and language. All of it was checked before it came here (shared/ext.ts), and
   // each text is put in as a text. The band says whose it is; a line under it says when the data is old and why, one at the
   // foot what is left out; with nothing to draw, why. Times are counted here, on the computer's clock.
-  import { addonOf, type Block, type ExtAction, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type Value } from '../../shared/ext'
+  import { addonOf, selectable, unfolded, type Block, type ExtAction, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type TableRow, type Value } from '../../shared/ext'
   import type { Position } from '../../shared/game'
   import type { Point } from '../../shared/geo'
   import { distance, num, t } from '../../shared/i18n'
@@ -113,7 +116,7 @@
   const parts = $derived.by(() => {
     const out: Block[][] = []
     const listed = (b: Block | undefined): boolean => b?.type === 'list' || b?.type === 'table'
-    for (const b of shown?.blocks ?? []) {
+    for (const b of unfolded(shown?.blocks ?? [], (key) => !!folded[`${id}/${key}`])) {
       if (listed(b) && listed(out.at(-1)?.[0])) out.at(-1)!.push(b)
       else out.push([b])
     }
@@ -131,11 +134,21 @@
   }
   const toned = (tone: string | undefined): string => (!tone ? '' : tone === 'dim' ? 'dim' : `tone ${tone}`)
 
+  // Rows to select (M39-F2): the one selected while it is there, and the row the buttons of a block are for. A row that goes
+  // is selected no more, and is again if it comes back.
+  const isSelected = (b: ListBlock | TableBlock, r: { key: string }): boolean => selected[`${id}/${b.key}`] === r.key
+  const select = (b: ListBlock | TableBlock, r: { key: string }): void => void (selected[`${id}/${b.key}`] = r.key)
+  const rowFor = (of: string): ListRow | TableRow | undefined => {
+    const from = selectable(shown?.blocks ?? [], of)
+    return from && (from.rows as (ListRow | TableRow)[]).find((r) => isSelected(from, r))
+  }
+  const nameOf = (r: ListRow | TableRow): string => named('what' in r ? r.what : (r.cells[0] ?? '')) || r.key
+
   // Buttons and boxes (M35-F12): a click goes to the game, which reads every 5 seconds and does nothing in a fight, and the
   // addon says what became of it (told.acts, by the click's t). A button pressed is not pressed again until then; a box shows
   // its new state, faded, until then. Done is said for a moment, not done until the next press.
   const NO_ANSWER = 20_000, NO_ANSWER_FIGHT = 75_000, DONE_FOR = 3000
-  type Press = { at: number; on?: boolean; t?: number; error?: string }
+  type Press = { at: number; on?: boolean; who?: string; t?: number; error?: string } // who: the name of the row it was for
   let pressed = $state<Record<string, Press>>({})
   let tick = $state(Date.now())
   const phaseOf = (p: Press | undefined): { s: 'w' | 'f' | 'd' | 'x'; why?: string } | null => {
@@ -174,15 +187,17 @@
     const timer = setTimeout(() => done.forEach((k) => delete pressed[k]), DONE_FOR)
     return () => clearTimeout(timer)
   })
-  function press(item: ExtAction): void {
+  function press(item: ExtAction, row?: ListRow | TableRow): void {
     if (waiting(item.key)) return
     const on = item.check ? !item.on : undefined
-    const p: Press = { at: (tick = Date.now()), ...(on !== undefined && { on }) }
+    const p: Press = { at: (tick = Date.now()), ...(on !== undefined && { on }), ...(row && { who: nameOf(row) }) }
     pressed[item.key] = p
-    void window.twinmap.extAct({ id, k: item.key, ...(on !== undefined && { on }) }).then((r) => {
+    void window.twinmap.extAct({ id, k: item.key, ...(on !== undefined && { on }), ...(row && { r: row.key }) }).then((r) => {
       if (pressed[item.key]?.at === p.at) pressed[item.key] = { ...p, ...('error' in r ? { error: r.error } : { t: r.t }) }
     })
   }
+
+  const wordsOf = (i: ExtAction): string => (pressed[i.key]?.who === undefined ? i.label : t('app.ext.rowAct', { name: pressed[i.key]!.who!, label: i.label }))
 
   // A table wider than the panel scrolls sideways under its first column, which stays.
   function wide(node: HTMLElement): { destroy: () => void } {
@@ -209,36 +224,49 @@
   {/if}
 {/snippet}
 
-{#snippet row(r: ListRow, pictures: boolean)}
+<!-- A row to select is the label of a radio button not seen: the arrow keys and a screen reader know it as one of a few. -->
+{#snippet radio(b: ListBlock | TableBlock, r: { key: string }, name: string)}
+  <input type="radio" name="{id}/{b.key}" checked={isSelected(b, r)} aria-label={name} onchange={() => select(b, r)} />
+{/snippet}
+
+{#snippet row(b: ListBlock, r: ListRow, pictures: boolean)}
   {@const spot = spotOf(r.place)}
   {@const way = spot && me && spot.continent === me.continent ? wayOf(me.at, spot.at) : null}
   <svelte:element
-    this={spot ? 'button' : 'div'}
-    role={spot ? 'button' : undefined}
+    this={b.select ? 'label' : spot ? 'button' : 'div'}
+    role={spot && !b.select ? 'button' : undefined}
     class="xr {toned(r.tone)} t-{r.note ? 'note' : r.value !== undefined ? 'end' : 'nm'}"
     class:done={r.done}
     class:ic={pictures}
-    class:go={spot}
-    onclick={spot ? () => go(spot, r.what) : undefined}
+    class:go={spot || b.select}
+    class:sel={b.select && isSelected(b, r)}
+    onclick={spot && !b.select ? () => go(spot, r.what) : undefined}
     use:itemTip={{ item: itemOf(r.what), n: r.count }}
   >
+    {#if b.select}{@render radio(b, r, nameOf(r))}{/if}
     {#if pictures}{#if iconOf(r.what)}{@render icon(r.what)}{:else}<span class="ico"></span>{/if}{/if}
     <span class="main">
       <span class="nm"><span class="w">{@render val(r.what)}</span>{#if r.count !== undefined}<span class="times">x{num(r.count)}</span>{/if}</span>
       {#if r.note}<span class="note">{r.note}</span>{/if}
     </span>
-    <span class="end" class:two={way && r.value !== undefined}>
+    <span class="end" class:two={(way || (b.select && spot)) && r.value !== undefined}>
       {#if r.progress}<span class="of val">{#if Array.isArray(r.progress)}<b>{num(r.progress[0])}</b> / {num(r.progress[1])}{:else}{left(r.progress.ends)}{/if}</span>{/if}
       {#if r.value !== undefined}<span class="val">{@render val(r.value)}</span>{/if}
       {#if r.done}<span class="tick"><Glyph name="check" /></span>{/if}
-      {#if way && spot}<span class="way">{distance(walked.yards(spot.at) ?? way.yards)} <Glyph name="direction" size={12} turn={way.turn} /></span>{/if}
+      {#if b.select && spot}
+        <!-- The row selects, so the way there is a button of its own. -->
+        <button class="way own" title={t('app.ext.toPlace', { name: nameOf(r) })} aria-label={t('app.ext.toPlace', { name: nameOf(r) })} onclick={() => go(spot, r.what)}>{#if way}{distance(walked.yards(spot.at) ?? way.yards)} <Glyph name="direction" size={12} turn={way.turn} />{:else}<Glyph name="pin" size={13} />{/if}</button>
+      {:else if way && spot}<span class="way">{distance(walked.yards(spot.at) ?? way.yards)} <Glyph name="direction" size={12} turn={way.turn} /></span>{/if}
     </span>
     {#if r.progress && !r.done}<i class="fill" style:--v="{100 * part(r.progress)}%"></i>{/if}
   </svelte:element>
 {/snippet}
 
 {#snippet block(b: Block)}
-  {#if b.type === 'heading'}
+  {#if b.type === 'heading' && b.fold && b.key !== undefined}
+    {@const what = `${id}/${b.key}`}
+    <h3 class="heading folds"><button aria-expanded={!folded[what]} onclick={() => fold(what)}><span>{b.text}</span><Glyph name={folded[what] ? 'plus' : 'minus'} size={14} /></button></h3>
+  {:else if b.type === 'heading'}
     <h3 class="heading">{b.text}</h3>
   {:else if b.type === 'text'}
     <p class="text {toned(b.tone)}">{b.text}</p>
@@ -256,7 +284,12 @@
     </div>
   {:else if b.type === 'actions'}
     {@const buttons = b.items.filter((i) => !i.check)}
+    {@const row = b.row === undefined ? undefined : rowFor(b.row)}
     <div class="acts">
+      {#if b.row !== undefined}
+        {@const [before, after] = t('app.ext.rowFor', { name: '\n' }).split('\n')}
+        <p class="whom">{#if row}{before}<b>{nameOf(row)}</b>{after}{:else}{t('app.ext.rowFirst')}{/if}</p>
+      {/if}
       {#if b.pick && buttons.length}
         <div class="pick" role="group">
           {#each buttons as i (i.key)}
@@ -265,7 +298,7 @@
         </div>
       {:else}
         {#each buttons as i (i.key)}
-          <button class="btn" aria-pressed={i.on} aria-busy={waiting(i.key)} onclick={() => press(i)}>{i.label}</button>
+          <button class="btn" disabled={b.row !== undefined && !row} aria-pressed={i.on} aria-busy={waiting(i.key)} onclick={() => press(i, row)}>{i.label}</button>
         {/each}
       {/if}
       {#each b.items.filter((i) => i.check) as i (i.key)}
@@ -276,7 +309,7 @@
         {#if ph}
           <p class="said {ph.s === 'd' ? 'good' : ph.s === 'x' ? 'bad' : ''}" role="status">
             {#if ph.s === 'd'}<Glyph name="check" size={13} />{:else if ph.s === 'x'}<Glyph name="info" size={13} />{/if}
-            <span>{ph.s === 'w' ? t('app.ext.actSent') : ph.s === 'f' ? t('app.ext.actFightWait') : ph.s === 'd' ? t('app.ext.actDone', { label: i.label }) : t('app.ext.actNotDone', { label: i.label, why: ph.why ?? '' }).trim()}</span>
+            <span>{ph.s === 'w' ? t('app.ext.actSent') : ph.s === 'f' ? t('app.ext.actFightWait') : ph.s === 'd' ? t('app.ext.actDone', { label: wordsOf(i) }) : t('app.ext.actNotDone', { label: wordsOf(i), why: ph.why ?? '' }).trim()}</span>
           </p>
         {/if}
       {/each}
@@ -290,7 +323,7 @@
         {@const pictures = b.rows.some((r) => iconOf(r.what))}
         {#each grouped(b.rows) as [group, rows] (group ?? '')}
           {#if group}<h4 class="group">{group}</h4>{/if}
-          {#each rows as r (r.key)}{@render row(r, pictures)}{/each}
+          {#each rows as r (r.key)}{@render row(b, r, pictures)}{/each}
         {/each}
       {:else}
         {@const texts = b.columns.map((_, i) => i === 0 || typeof b.rows[0]!.cells[i] === 'string')}
@@ -299,7 +332,8 @@
             <thead><tr>{#each b.columns as c, i (i)}<th class:l={texts[i]}>{c.title}</th>{/each}</tr></thead>
             <tbody>
               {#each b.rows as r (r.key)}
-                <tr class={toned(r.tone)}>{#each b.columns as _, i (i)}{@const v = r.cells[i]}<td class:l={texts[i]} use:itemTip={{ item: itemOf(v) }}>{@render icon(v)}{#if v !== undefined}{@render val(v)}{/if}</td>{/each}</tr>
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions: the keys go to the radio button in its first cell -->
+                <tr class={toned(r.tone)} class:go={b.select} class:sel={b.select && isSelected(b, r)} onclick={b.select ? (e) => (e.target as Element).closest('button') || select(b, r) : undefined}>{#each b.columns as _, i (i)}{@const v = r.cells[i]}<td class:l={texts[i]} use:itemTip={{ item: itemOf(v) }}>{#if b.select && i === 0}{@render radio(b, r, nameOf(r))}{/if}{@render icon(v)}{#if v !== undefined}{@render val(v)}{/if}</td>{/each}</tr>
               {/each}
             </tbody>
           </table>
@@ -458,6 +492,31 @@
     color: var(--gold);
     overflow-wrap: anywhere;
   }
+  .heading.folds {
+    padding: 0;
+    border-bottom: 1px solid var(--glint-14);
+  }
+  .heading.folds button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 16px 4px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .heading.folds span {
+    flex: 1;
+    min-width: 0;
+  }
+  .heading.folds :global(svg) {
+    flex: none;
+    color: var(--text-dim);
+  }
   .lt {
     margin: 0;
     border-bottom: 1px solid var(--glint-14);
@@ -487,6 +546,7 @@
     color: var(--text-dim);
   }
   .lt button:focus-visible,
+  .heading.folds button:focus-visible,
   .whole:focus-visible,
   .xr:focus-visible {
     outline-offset: -2px;
@@ -555,6 +615,19 @@
       inset 0 0 0 1px var(--bronze-400),
       inset 0 -6px 8px var(--shade-55),
       0 1px 3px var(--ink);
+  }
+  .whom {
+    flex-basis: 100%;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
+  .whom b {
+    font-weight: 600;
+    color: var(--text);
   }
   .acts .choice {
     flex-basis: 100%;
@@ -691,6 +764,37 @@
   .xr:hover {
     background: var(--glint-0f);
   }
+  /* A row to select, and the one selected: the sign of the chosen row of Now (ui.css). */
+  .xr > input,
+  td > input {
+    position: absolute;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  tr.go {
+    cursor: pointer;
+  }
+  .xr.sel,
+  tbody tr.sel {
+    background: #ffffff1a;
+  }
+  .xr.sel::after,
+  tr.sel td:first-child::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    rotate: 45deg;
+    background: var(--current);
+  }
+  .xr:has(> input:focus-visible),
+  tr:has(> td > input:focus-visible) {
+    outline: 2px solid var(--gold-pale);
+    outline-offset: -2px;
+  }
   .main {
     flex: 1;
     min-width: 0;
@@ -742,6 +846,20 @@
     gap: 8px;
     min-width: 72px;
     color: var(--text);
+  }
+  .way.own {
+    padding: 2px 6px;
+    margin-right: -6px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--glint-14);
+    font: inherit;
+    cursor: pointer;
+  }
+  .way.own:hover {
+    background: var(--glint-14);
+    color: var(--gold-pale);
   }
   .fill {
     position: absolute;
@@ -855,6 +973,9 @@
     background: color-mix(in srgb, var(--stone-800), var(--stone-900));
     box-shadow: 6px 0 8px -6px var(--shade-cc);
   }
+  .tw:global(.many) tr.sel td:first-child {
+    background: color-mix(in srgb, #fff 10%, color-mix(in srgb, var(--stone-800), var(--stone-900)));
+  }
   .tw:global(.many) table {
     width: max-content;
     min-width: 100%;
@@ -938,13 +1059,19 @@
   /* Under a finger. */
   @media (pointer: coarse) {
     .xr,
-    .lt button {
+    .lt button,
+    .heading.folds button {
       min-height: 44px;
     }
     .acts .btn,
     .acts .pick,
-    .acts .choice {
+    .acts .choice,
+    tr.go td {
       height: 44px;
+    }
+    .way.own {
+      height: 40px;
+      padding-inline: 10px;
     }
     .acts .btn,
     .acts .pick button {

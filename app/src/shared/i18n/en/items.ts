@@ -468,6 +468,8 @@ export default {
     inGame: 'In game',
     // After the name. {ago}: one of ago.
     seen: 'seen {ago}',
+    // Under a character in the list, beside the bar of its experience: how much of a level is rested by now. {percent}: "85%", at most 150%. Short.
+    rested: 'Rested {percent}',
     // Read aloud only.
     list: 'Characters',
     // A button in place of when it was seen: short.

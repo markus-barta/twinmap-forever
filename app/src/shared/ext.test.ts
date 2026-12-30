@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, NAMED, noticesOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, NAMED, noticesOf, offersOf, panelsIn, shownOf, unfolded, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { PANELS } from './workspaces'
 import { createGame } from './game'
 import type { Block } from './strip'
@@ -47,14 +47,14 @@ test('what is not a message, or holds odd things, breaks nothing', () => {
 test('the app says which panels are open, once for each change, and asks again for one lost', () => {
   const ask = extAsks(), fine = { a: { rev: 1, blocks: [], at: 0 } }, lost = { a: { rev: 1, blocks: [], at: 0, lost: true } }
   expect(ask([], {}, 0)).toBeNull()
-  expect(ask(['a'], {}, 0)).toEqual({ open: { a: 1 } })
+  expect(ask(['a'], {}, 0)).toEqual({ open: { a: 1 }, row: true })
   expect(ask(['a'], fine, 1000)).toBeNull()
-  expect(ask(['a', 'b'], fine, 2000)).toEqual({ open: { a: 1, b: 2 } })
-  expect(ask(['a', 'b'], lost, 30_000)).toEqual({ open: { a: 3, b: 2 } })
+  expect(ask(['a', 'b'], fine, 2000)).toEqual({ open: { a: 1, b: 2 }, row: true })
+  expect(ask(['a', 'b'], lost, 30_000)).toEqual({ open: { a: 3, b: 2 }, row: true })
   expect(ask(['a', 'b'], lost, 40_000), 'it is on its way').toBeNull()
-  expect(ask(['a', 'b'], lost, 60_000)).toEqual({ open: { a: 4, b: 2 } })
-  expect(ask(['b'], fine, 61_000)).toEqual({ open: { b: 2 } })
-  expect(ask(['a', 'b'], fine, 62_000), 'opened again: whole').toEqual({ open: { a: 5, b: 2 } })
+  expect(ask(['a', 'b'], lost, 60_000)).toEqual({ open: { a: 4, b: 2 }, row: true })
+  expect(ask(['b'], fine, 61_000)).toEqual({ open: { b: 2 }, row: true })
+  expect(ask(['a', 'b'], fine, 62_000), 'opened again: whole').toEqual({ open: { a: 5, b: 2 }, row: true })
 })
 
 test('the messages come through the strip beside the sections, and another character starts with none of the panels of before', () => {
@@ -187,15 +187,15 @@ test("an addon's guides are offered beside its panels and feeds and kept between
   expect(ask([], {}, 0, [])).toBeNull()
   expect(ask([], {}, 0, ['B', 'A'])).toEqual({ open: {}, off: ['A', 'B'] })
   expect(ask([], {}, 1, ['A', 'B'])).toBeNull()
-  expect(ask(['x'], {}, 2, ['A', 'B'])).toEqual({ open: { x: 1 }, off: ['A', 'B'] })
-  expect(ask(['x'], {}, 3), 'all on again').toEqual({ open: { x: 1 } })
+  expect(ask(['x'], {}, 2, ['A', 'B'])).toEqual({ open: { x: 1 }, row: true, off: ['A', 'B'] })
+  expect(ask(['x'], {}, 3), 'all on again').toEqual({ open: { x: 1 }, row: true })
 })
 
 test('marks (M35-F10): the maps in sight go with the panels open, and what does not hold of a mark is left out', () => {
   const ask = extAsks()
-  expect(ask(['A:marks:m'], {}, 0, [], [1453, 1429])).toEqual({ open: { 'A:marks:m': 1 }, maps: [1453, 1429] })
+  expect(ask(['A:marks:m'], {}, 0, [], [1453, 1429])).toEqual({ open: { 'A:marks:m': 1 }, row: true, maps: [1453, 1429] })
   expect(ask(['A:marks:m'], {}, 1, [], [1453, 1429])).toBeNull()
-  expect(ask(['A:marks:m'], {}, 2, [], [1437])).toEqual({ open: { 'A:marks:m': 1 }, maps: [1437] })
+  expect(ask(['A:marks:m'], {}, 2, [], [1437])).toEqual({ open: { 'A:marks:m': 1 }, row: true, maps: [1437] })
   expect(ask([], {}, 3)).toEqual({ open: {} })
   expect([isMarks('A:marks:m'), isMarks('A:m'), isMarks('A:feed:m')]).toEqual([true, false, false])
   const rows = [{ key: 'a', x: 10, y: 20, t: 'Book', n: 'Note', i: 133741 }, { key: 'b', x: 101, y: 5 }, { key: 'a', x: 1, y: 1 }, { key: 'c', x: 5, y: 5, t: '<b>x</b>', i: -1 }, { x: 1, y: 1 }]
@@ -220,6 +220,35 @@ test('buttons that are one choice: only a true pick, and the one that is on', ()
   const items = [{ key: 'a', label: 'A', on: true }, { key: 'b', label: 'B' }]
   const { blocks } = shownOf({ rev: 1, at: 0, blocks: [{ type: 'actions', pick: true, items }, { type: 'actions', pick: 1, items: [{ key: 'c', label: 'C' }] }] })
   expect(blocks).toEqual([{ type: 'actions', pick: true, items }, { type: 'actions', items: [{ key: 'c', label: 'C' }] }])
+})
+
+test('rows to select: only a true select, and buttons for a row only with the list they name there to select from', () => {
+  const rows = [{ key: 7, what: 'Seven' }], items = [{ key: 'a', label: 'A' }]
+  const shown = (blocks: object[]): object[] => shownOf({ rev: 1, at: 0, blocks: blocks as never }).blocks
+  const list = { type: 'list', key: 'l', select: true, rows: [{ key: '7', what: 'Seven' }] }
+  expect(shown([{ type: 'actions', row: 'l', items }, { type: 'list', key: 'l', select: true, rows }])).toEqual([{ type: 'actions', row: 'l', items }, list])
+  expect(shown([{ type: 'list', key: 'l', select: 1, rows }, { type: 'actions', row: 'l', items }, { type: 'actions', items: [{ key: 'b', label: 'B' }] }])).toEqual([{ type: 'list', key: 'l', rows: list.rows }, { type: 'actions', items: [{ key: 'b', label: 'B' }] }])
+  const table = { type: 'table', key: 't', select: true, columns: [{ title: 'Zone' }], rows: [{ key: 'x', cells: ['Felwood'] }] }
+  expect(shown([table, { type: 'actions', row: 't', items }])).toEqual([table, { type: 'actions', row: 't', items }])
+})
+
+test('a heading that folds takes the blocks down to the next heading out of sight, and nothing else', () => {
+  const { blocks } = shownOf({ rev: 1, at: 0, blocks: [
+    { type: 'text', text: 'Top' },
+    { type: 'heading', key: 'a', text: 'A', fold: true },
+    { type: 'text', text: 'In A' },
+    { type: 'list', key: 'l', rows: [] },
+    { type: 'heading', key: 5, text: 'B', fold: true },
+    { type: 'text', text: 'In B' },
+    { type: 'heading', text: 'C', fold: 'yes' },
+    { type: 'text', text: 'In C' },
+  ] })
+  expect(blocks[4]).toEqual({ type: 'heading', key: '5', text: 'B', fold: true })
+  expect(blocks[6]).toEqual({ type: 'heading', text: 'C' })
+  const seen = (...shut: string[]): string[] => unfolded(blocks, (key) => shut.includes(key)).map((b) => ('text' in b ? b.text : b.type))
+  expect(seen()).toHaveLength(8)
+  expect(seen('a')).toEqual(['Top', 'A', 'B', 'In B', 'C', 'In C'])
+  expect(seen('a', '5')).toEqual(['Top', 'A', 'B', 'C', 'In C'])
 })
 
 test('the notices: three of an addon at most, each once, the text as a text', () => {

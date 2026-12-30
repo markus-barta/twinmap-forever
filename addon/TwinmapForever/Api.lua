@@ -35,7 +35,7 @@ local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that 
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, workspace = true }
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, workspace = true, select = true, fold = true }
 local v1 = { version = 3 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
@@ -310,16 +310,19 @@ end
 local ROW = Shape("key!", Key, "what!", AnyValue, "count", Finite, "value", AnyValue, "note", Note, "progress", Progress,
   "tone", Tone, "done", Yes, "place", Place, "group", Label)
 local TYPES = {
-  heading = Shape("text!", Label),
+  -- fold: a click on it folds the blocks down to the next heading, in the app alone, which knows it by its key.
+  heading = Shape("text!", Label, "key", Key, "fold", Yes),
   text = Shape("text!", Said(TEXT, true), "tone", Tone),
   stats = Shape("items!", Tables("items", ITEMS, Shape("label!", Label, "value!", AnyValue, "note", Label, "tone", Tone))),
   progress = Shape("what!", AnyValue, "progress!", Progress, "note", Note, "tone", Tone),
-  list = Shape("key!", Key, "title", Label, "rows!", Tables("rows", ROWS, ROW, true), "empty", Note),
-  table = Shape("key!", Key, "title", Label, "columns!", Tables("columns", COLUMNS, Shape("title!", Label)),
+  -- select: the player selects one of its rows, in the app alone: neither the game nor the addon hears of it.
+  list = Shape("key!", Key, "title", Label, "select", Yes, "rows!", Tables("rows", ROWS, ROW, true), "empty", Note),
+  table = Shape("key!", Key, "title", Label, "select", Yes, "columns!", Tables("columns", COLUMNS, Shape("title!", Label)),
     "rows!", Tables("rows", ROWS, Shape("key!", Key, "cells!", Cells, "tone", Tone), true), "empty", Note),
   -- Buttons and boxes: a click goes back to the panel's act(key, on), the new state of a box as on. on: a box ticked, a
-  -- button lit. pick: the buttons are one choice, drawn joined.
-  actions = Shape("pick", Yes, "items!", Tables("items", ACTIONS, Shape("key!", Key, "label!", Label, "check", Yes, "on", Yes))),
+  -- button lit. pick: the buttons are one choice, drawn joined. row: the key of a list or a table with select; the buttons
+  -- are for the row selected there, and act gets its key too.
+  actions = Shape("pick", Yes, "row", Key, "items!", Tables("items", ACTIONS, Shape("key!", Key, "label!", Label, "check", Yes, "on", Yes))),
 }
 ns.ApiTypes = TYPES -- a test gives one a later version
 -- A picture of the game: the number of its file, or its path, which the game turns into that number.
@@ -513,6 +516,10 @@ local function Draws(shape)
   return type(app) == "string" and not ns.Newer(shape.since, app)
 end
 
+-- Buttons for a row are for an app that says which: to one of before they do not go, and act never comes with no row.
+local function ForRow(b) return IsSecret(b.row) or (b.row ~= nil and b.row ~= false) end
+local function Drawn(b, kind) return Draws(TYPES[kind or ""]) and not (kind == "actions" and ForRow(b) and not lane.row) end
+
 -- The blocks an addon gave, as they go, and what was wrong with them. Yields now and then: a long panel takes a few frames.
 -- canAct: the panel has an act function; without one its buttons would do nothing, and they are left out.
 local function ReadBlocks(blocks, canAct)
@@ -526,12 +533,12 @@ local function ReadBlocks(blocks, canAct)
     local b, kind = blocks[i], nil
     for _ = 1, 5 do -- a fallback may have one too, or be itself
       kind = Table(b) and not IsSecret(b.type) and type(b.type) == "string" and b.type or nil
-      if Draws(TYPES[kind or ""]) or not (Table(b) and Table(b.fallback)) then break end
+      if Drawn(b, kind) or not (Table(b) and Table(b.fallback)) then break end
       b = b.fallback
     end
     c.at = ("block %d (%s)"):format(i, kind and Key(kind) or "?")
-    if not Draws(TYPES[kind or ""]) then
-      Say(c, "this type is not known here, left out")
+    if not Drawn(b, kind) then
+      Say(c, Draws(TYPES[kind or ""]) and "buttons for a row need a newer Twinmap app, left out" or "this type is not known here, left out")
       c.skipped = c.skipped + 1
     else
       local held = Fields(b, TYPES[kind], c)
@@ -539,15 +546,25 @@ local function ReadBlocks(blocks, canAct)
         if not canAct then
           Say(c, "the panel has no act function, left out")
           held = nil
+        elseif ForRow(b) and not held.row then held = nil -- said already: never buttons with no row in place of those
         else
           local items = {}
+          if held.row and held.pick then
+            Say(c, "pick is not for the buttons of a row, left out")
+            held.pick = nil
+          end
           for _, item in ipairs(held.items) do
-            if acts[item.key] then Say(c, 'the key "' .. item.key .. '" is there twice')
+            if held.row and item.check then Say(c, 'the box "' .. item.key .. '" is left out: only buttons are for a row')
+            elseif acts[item.key] then Say(c, 'the key "' .. item.key .. '" is there twice')
             elseif nActs >= ACTIONS then Say(c, ("%d buttons and boxes in a panel at most"):format(ACTIONS))
             else acts[item.key], nActs, items[#items + 1] = true, nActs + 1, item end
           end
           held.items = items
         end
+      end
+      if held and held.fold and not held.key then
+        Say(c, "a heading that folds needs a key, fold left out")
+        held.fold = nil
       end
       if held and held.key and keys[held.key] then
         Say(c, 'the key "' .. held.key .. '" is there twice')
@@ -572,6 +589,17 @@ local function ReadBlocks(blocks, canAct)
       end
     end
     Work(c, 4)
+  end
+  -- The list of a row may come after its buttons: looked for once all are read.
+  c.at = nil
+  local from = {}
+  for _, b in ipairs(out) do if b.select then from[b.key] = true end end
+  for i = #out, 1, -1 do
+    local row = out[i].type == "actions" and out[i].row
+    if row and not from[row] then
+      Say(c, 'buttons for a row of "' .. row .. '", left out: no list or table has that key and select')
+      table.remove(out, i)
+    end
   end
   if left > 0 or c.skipped > 0 then
     out[#out + 1] = { type = "cut", shown = #out, of = total, skipped = c.skipped > 0 and c.skipped or nil }
@@ -657,10 +685,18 @@ local function Build(s)
     ok = blocks ~= nil
   end
   if blocks and s.kind == "panel" then
-    -- What may be clicked now, and whether it is a box: a click on anything else is not the addon's to have.
-    s.keys = {}
+    -- What may be clicked now, whether it is a box, and the rows it may be for: a click on anything else is not the addon's
+    -- to have.
+    s.keys, s.rowsOf = {}, {}
+    local rows = {}
     for _, b in ipairs(blocks) do
-      if b.type == "actions" then for _, item in ipairs(b.items) do s.keys[item.key] = item.check == true end end
+      if b.select then
+        rows[b.key] = {}
+        for _, r in ipairs(b.rows) do rows[b.key][r.key] = true end
+      end
+    end
+    for _, b in ipairs(blocks) do
+      if b.type == "actions" then for _, item in ipairs(b.items) do s.keys[item.key], s.rowsOf[item.key] = item.check == true, b.row and rows[b.row] end end
     end
   end
   if ok then s.fails, s.err = 0, nil
@@ -996,10 +1032,10 @@ end }
 ---------------------------------------------------------------------------
 
 -- The app sends the part "act": its last clicks, { { t = a number new for each, id = the panel, k = the key, on = the new
--- state of a box }, ... }, kept there for a while so that two clicks within one read both come. A click is taken once: its
+-- state of a box, r = the key of the row a button is for }, ... }, kept there for a while so that two clicks within one read both come. A click is taken once: its
 -- number is kept in the saved variables, so neither a /reload nor a send told again runs it twice, and one told again at a
 -- login is never run (it was taken before). It runs at a frame after the one it came in, never in a fight: it waits for the
--- end of it, HOLD seconds at most. act gets the key and the state, nothing of ours: what it does is its own. A function of
+-- end of it, HOLD seconds at most. act gets the key, the state and the row, nothing of ours: what it does is its own. A function of
 -- the game kept for the player's own clicks (cast, use, target, buy, craft) is blocked by the game, since nothing here comes
 -- from a click in the game; the game says so (ADDON_ACTION_BLOCKED or FORBIDDEN) and the click is told as not done.
 -- To be seen in the game: that the event comes during the call or at once after it, and which addon the game names.
@@ -1044,7 +1080,7 @@ ns.receivers.act = function(value, _, again)
       if type(click.on) == "boolean" then on = click.on end
       if not (s and key and s.act) then Result(t, "x", "gone")
       else
-        jobs[#jobs + 1] = { t = t, s = s, key = key, on = on, at = GetTime() }
+        jobs[#jobs + 1] = { t = t, s = s, key = key, on = on, row = not IsSecret(click.r) and type(click.r) == "string" and click.r or nil, at = GetTime() }
         Result(t, "w")
       end
     end
@@ -1061,12 +1097,14 @@ runner:SetScript("OnUpdate", function()
   local job = jobs[1]
   if not job or GetTime() <= job.at then return end -- never in the frame of the read of the fonts
   local s, late = job.s, GetTime() - job.at > HOLD
-  -- Only what the panel has now: a key it offers, a box as a box, the panel open and its addon on. Just after a /reload
+  -- Only what the panel has now: a key it offers, a box as a box, a row still there, the panel open and its addon on. Just after a /reload
   -- the panel is not built yet, and what it offers is not known: the click waits for it.
   local there = not s.gone and not lane.off[s.id:match("^[^:]+")] and lane.IsOpen(s.lane)
   if there and not s.keys and not late then return lane.Changed(s.lane) end
   local check = s.keys and s.keys[job.key]
-  if not there or check == nil or check ~= (job.on ~= nil) then
+  local rows = check ~= nil and s.rowsOf[job.key] or nil
+  local right = rows and job.row and rows[job.row] or not rows and not job.row
+  if not there or check == nil or check ~= (job.on ~= nil) or not right then
     table.remove(jobs, 1)
     return Result(job.t, "x", "gone")
   end
@@ -1077,10 +1115,16 @@ runner:SetScript("OnUpdate", function()
     else Result(job.t, "f") end
     return
   end
+  -- The addon said its data moved, and the panel is not built again yet: the row may be gone, so the click waits for that.
+  if rows then
+    if job.seen == nil then job.seen = s.lane.due and s.rowsOf or false end
+    if job.seen == s.rowsOf and not late then return end
+  end
   table.remove(jobs, 1)
   lastRun = { t = job.t, till = GetTime() + 0.5 }
   local co = coroutine.create(s.act)
-  local ok, a, b = coroutine.resume(co, job.key, job.on)
+  local ok, a, b
+  if job.row then ok, a, b = coroutine.resume(co, job.key, nil, job.row) else ok, a, b = coroutine.resume(co, job.key, job.on) end
   if not ok then
     s.actErr = "act failed: " .. (Plain(Try(tostring, a), NOTE) or "an error with no words")
     Result(job.t, "x", "error")

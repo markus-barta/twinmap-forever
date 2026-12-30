@@ -295,6 +295,7 @@ const STUB = `
   function UnitXP() return GAME.xp end
   function UnitXPMax() return GAME.xpMax end
   function GetXPExhaustion() return GAME.rested end
+  function IsResting() return GAME.resting == true end
   function UnitFactionGroup(unit) local c = CREATURE_OF(unit) if c then return c.faction end return GAME.faction end -- "Alliance", "Horde"; unset, the game does not tell
   Settings = {
     RegisterCanvasLayoutCategory = function(panel, name) return { panel = panel, name = name } end,

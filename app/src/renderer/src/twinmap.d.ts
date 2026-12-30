@@ -17,11 +17,12 @@ declare global {
       onExt: (listener: (told: import('../../shared/ext').ExtTold) => void) => void
       extSight: (ids: string[], maps?: number[]) => Promise<import('../../shared/ext').ExtTold | null>
       extTurn: (addon: string, on: boolean) => Promise<void>
-      extAct: (click: { id: string; k: string; on?: boolean }) => Promise<{ seq: number; t: number } | { error: string }>
+      extAct: (click: { id: string; k: string; on?: boolean; r?: string }) => Promise<{ seq: number; t: number } | { error: string }>
       extChoose: (feed: string, on: boolean) => Promise<void>
       onKept: (listener: (kept: import('../../shared/kept').Kept) => void) => void
       keep: (key: import('../../shared/kept').KeptKey, value: unknown) => Promise<void>
       onSheets: (listener: (sheets: import('../../shared/sheet').Sheets) => void) => void
+      onRests: (listener: (rests: import('../../shared/rested').Rests) => void) => void
       forgetSheet: (key: string) => Promise<void>
       onLooks: (listener: (looks: import('../../shared/player-look').KeptLooks) => void) => void
       askLook: (key: string, region: string) => Promise<import('../../shared/player-look').LookFailure | null>
@@ -73,6 +74,7 @@ declare global {
       setShareAuction: (on: boolean) => Promise<void>
       setFar: (on: boolean) => Promise<void>
       setUpdates: (on: boolean) => Promise<void>
+      setRoads: (on: boolean) => Promise<void>
       setPause: (on: boolean) => Promise<void>
       search: (typed: string) => Promise<Found[]>
       walk: (ask: import('../../shared/walk').WalkAsk) => Promise<import('../../shared/walk').WalkPath>

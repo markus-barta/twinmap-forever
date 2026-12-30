@@ -379,6 +379,7 @@ export default {
     inGame: '游戏中',
     // GS LASTONLINE "最后上线".
     seen: '最后上线{ago}',
+    rested: '精力充沛 {percent}',
     list: '角色',
     // GS REMOVE.
     forget: '移除',

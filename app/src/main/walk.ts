@@ -10,6 +10,7 @@
 //
 // A way between clusters two or more apart goes as Shortest Path's does (Routing/Path.lua): on
 // the graph baked with the grid, gate to gate, then cell by cell within the clusters of each hop.
+// The steps of the graph are priced by the share of road the data tells for each, as its cells are.
 // Nearer, one plain search over the cells, which gives up past LIMIT of them. Where the height of
 // an end is not known, the way starts and ends on whichever surface of its cell is cheapest.
 //
@@ -24,7 +25,8 @@ import { chunkAt, hostileGround } from '../shared/towns'
 import { BLOCK_YARDS, WORLDS } from '../shared/world'
 import { thin } from './trip'
 
-const OFFROAD = 1.5 // a yard off the road counts as this many on it
+/** A yard off the road counts as this many on it: as Shortest Path has it, and for a player who prefers roads. */
+export const OFFROAD = 1.5, PREFER_ROADS = 2.5
 const TOWN = 6 // a yard in a hostile town counts as this many out of it
 const CLIMB = Math.tan((50 * Math.PI) / 180) // the steepest rise a character walks up, a yard for each yard on
 const SNAP = 6 // cells around a point searched for one that can be walked
@@ -222,7 +224,7 @@ interface Cluster {
   ground: Map<number, number>
 }
 interface Link { dx: number; dy: number; layer: number; cost: number }
-/** A gate of the graph: its place to stand (a node of the continent, -1 for none), its cell on the continent, and its steps: the gate each lands on and the yards, two numbers each. */
+/** A gate of the graph: its place to stand (a node of the continent, -1 for none), its cell on the continent, and its steps: the gate each lands on and the yards as they are priced, two numbers each. */
 interface Gate { readonly place: number; gx: number; gy: number; edges: number[] }
 
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1]
@@ -268,8 +270,8 @@ function heapOf(): { heap: [number, number][]; push: (e: [number, number]) => vo
  * (null for those not reached within `reach` yards, or with nowhere to stand). The way between two
  * points takes the height of either end when it is known: where floors lie over one another it
  * starts and ends on the one nearest that height, and not on whichever is cheapest to reach. Searched cell by
- * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them. side: the
- * character's, for the way to go round the towns of the other.
+ * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them with OFFROAD.
+ * side: the character's, for the way to go round the towns of the other.
  */
 export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, reach?: number, side?: 'A' | 'H') => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
 
@@ -287,8 +289,8 @@ export type Tracker = (at: Yards, indoors?: boolean) => { z: number; over: numbe
  */
 interface Dear { at: (gx: number, gy: number) => number; on: (k: number) => string }
 
-/** Clusters are unpacked as searches cross them, and kept. */
-export function walker(nav: NavData): Walker {
+/** Clusters are unpacked as searches cross them, and kept. offroad: how many yards on the road one off it counts as. */
+export function walker(nav: NavData, offroad = OFFROAD): Walker {
   const FORMAT = nav.format, C = nav.cells, N = C * C, GX = nav.nx * C, GY = nav.ny * C, cell = BLOCK_YARDS / C
   const clusters = new Map<number, Cluster | null>()
   // Steps both ways take from a floor into the next cluster are written on that floor only: the way back is kept here, by the node it leaves from.
@@ -795,8 +797,8 @@ export function walker(nav: NavData): Walker {
       const [gx, gy, c] = placeOf(here)
       const relax = (next: number, tx: number, ty: number, into: Cluster, target: number, drop: number): void => {
         if (done.has(next) || (within && !within.has(Math.floor(next / KEY)))) return
-        // Yards walked: half as much again off the road, the map's own price in water, a drop at its own.
-        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (OFFROAD - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1) * (dear ? dear.at(tx, ty) : 1)
+        // Yards walked: dearer off the road, the map's own price in water, a drop at its own.
+        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (offroad - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1) * (dear ? dear.at(tx, ty) : 1)
         if (walked + step >= (cost.get(next) ?? Infinity)) return
         cost.set(next, walked + step)
         came.set(next, here)
@@ -812,6 +814,24 @@ export function walker(nav: NavData): Walker {
   // (2) and steps (1); then for each gate its steps, each the cluster it lands in (1, as 3 * (dx + 1)
   // + dy + 1), the gate there (2), and the yards (2) and the yards walking on water (2).
   const graphs = new Map<number, Gate[] | null>()
+  // What a yard of each step of a cluster's graph counts for, by the step's number there (roadEdges, PathGrid.lua's
+  // decodeRoadEdges): "=" and a count (2) for steps all off the road, else four symbols a step, the price Shortest Path
+  // baked with a yard off the road at 1.5 and the detour it made for the road, then the two again walking on water. The
+  // part of the price that is off the road is priced anew. Not as many as the graph has: another bake, and none is told.
+  function pricesOf(k: number, count: number): (step: number) => number {
+    const s = nav.roadEdges[k] ?? '', prices: number[] = []
+    for (let pos = 0; pos < s.length; ) {
+      if (s[pos] === '=') {
+        for (let n = num(s, pos + 1, 2); n > 0; n--) prices.push(offroad)
+        pos += 3
+      } else {
+        const price = sym(s, pos) / 63, detour = sym(s, pos + 1) / 63
+        prices.push(1 + detour / 2 + (price - detour) * (offroad - 1))
+        pos += 4
+      }
+    }
+    return (step) => (prices.length === count ? prices[step]! : offroad)
+  }
   function gates(k: number): Gate[] | null {
     if (graphs.has(k)) return graphs.get(k)!
     let out: Gate[] | null = null
@@ -828,9 +848,11 @@ export function walker(nav: NavData): Walker {
           let pos = 2
           const heads: [number, number, number][] = []
           for (let i = num(s, 0, 2); i > 0; i--, pos += 7) heads.push([num(s, pos, 3), sym(s, pos + 3), sym(s, pos + 6)])
+          const price = pricesOf(k, heads.reduce((n, [, , degree]) => n + degree, 0))
+          let step = 0
           for (const [lc, layer, degree] of heads) {
             const edges: number[] = []
-            for (let e = 0; e < degree; e++, pos += 7) into(sym(s, pos), num(s, pos + 1, 2), num(s, pos + 3, 2), edges)
+            for (let e = 0; e < degree; e++, pos += 7) into(sym(s, pos), num(s, pos + 1, 2), num(s, pos + 3, 2) * price(step++), edges)
             meta.push([lc, layer, edges])
           }
         }
@@ -860,7 +882,7 @@ export function walker(nav: NavData): Walker {
   // on the cluster's rim, the layer, the component, the steps and the steps past the plain ones; by step
   // the cluster it goes to (a byte, 3 * (dx + 1) + dy + 1, 4 for this one), the gate there and the yards
   // and the yards in water past the straight line, each against the step before it; and the extra
-  // bytes of those three for each gate. Gives each gate's cell, layer and steps (gate, yards: the yards in water too).
+  // bytes of those three for each gate. Gives each gate's cell, layer and steps (gate, yards: the yards in water too, and priced by the road).
   function indexedGates(s: string, k: number): [number, number, number[]][] {
     const byte = (i: number): number => s.charCodeAt(i)
     const varint = (at: number): [number, number] => {
@@ -908,7 +930,8 @@ export function walker(nav: NavData): Walker {
       }
       rows.push(row)
     }
-    const kx = Math.floor(k / nav.ny), ky = k % nav.ny
+    const kx = Math.floor(k / nav.ny), ky = k % nav.ny, price = pricesOf(k, rows.reduce((n, row) => n + row.degree, 0))
+    let step = 0
     return rows.map((row, ordinal) => {
       const edges: number[] = [], x = Math.floor(row.lc / C), y = row.lc % C
       let { targets, walking, swimming } = row, local = ordinal, previous = new Map<number, number>()
@@ -931,8 +954,8 @@ export function walker(nav: NavData): Walker {
           distance = Math.floor(off / 3) !== 1 && off % 3 !== 1 ? Math.SQRT2 : 1
         }
         walk += Math.floor(distance * cell + 0.5)
-        const tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1
-        if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + target, walk + swim)
+        const tx = kx + Math.floor(off / 3) - 1, ty = ky + (off % 3) - 1, yards = (walk + swim) * price(step++)
+        if (tx >= 0 && ty >= 0 && tx < nav.nx && ty < nav.ny) edges.push((tx * nav.ny + ty) * GATE + target, yards)
       }
       return [row.lc, row.layer, edges]
     })
@@ -1149,6 +1172,8 @@ export function walker(nav: NavData): Walker {
       on: (k) => [...(by.get(k) ?? [])].filter((town) => !free.has(town)).join(),
     }
   }
+  // A reach is told in yards priced with OFFROAD: with roads preferred it grows as the dearest yard does, so that no place is lost.
+  const reached = (reach: number): number => (reach * offroad) / OFFROAD
   // Priced past the reach by a town it cannot go round, a way is looked for again as if there were none.
   const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number, reach = Infinity, side?: 'A' | 'H'): Walk | null =>
     (side && way(from, to, fromZ, toZ, reach, dearTo(side, [from, to]))) || way(from, to, fromZ, toZ, reach)
@@ -1159,7 +1184,7 @@ export function walker(nav: NavData): Walker {
     const [ax, ay] = placeOf(starts[0]!), [bx, by] = placeOf(ends[0]!)
     let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends, dear) : null
     if (!places) {
-      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reach, true, undefined, dear)
+      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reached(reach), true, undefined, dear)
       if (goals[0]! < 0) return null
       places = trail(came, goals[0]!)
     }
@@ -1168,7 +1193,7 @@ export function walker(nav: NavData): Walker {
     return { points: [from, ...turns, to], yards, heights: [high.get(cells[0]!)!, ...turns.map((p) => high.get(p)!), high.get(cells.at(-1)!)!] }
   }
   const far = (from: Yards, tos: Yards[], reach: number): (number | null)[] => {
-    const { came, goals } = search(from, tos, reach)
+    const { came, goals } = search(from, tos, reached(reach))
     return goals.map((goal, i) => (goal < 0 ? null : wayBack(came, goal, from, tos[i]!).yards))
   }
   // Every height there is to stand at on the cell of a point: none where nothing is walked.

@@ -389,6 +389,7 @@ export default {
     inGame: 'В игре',
     // "был в игре" would need the character's gender: without the verb.
     seen: 'в игре {ago}',
+    rested: 'Бодрость {percent}',
     list: 'Персонажи',
     forget: 'Забыть',
     note: 'Сохранены на этом компьютере по данным, которые аддон передал во время игры. Щелкните правой кнопкой мыши по персонажу, чтобы забыть его.',

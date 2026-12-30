@@ -157,6 +157,10 @@ export default {
     actGone: '패널에 더 이상 없습니다.',
     actProtected: '게임에서는 자체 버튼으로만 할 수 있습니다.',
     actNoAnswer: '게임의 응답이 없습니다.',
+    rowFirst: '먼저 행을 선택하십시오',
+    rowFor: '선택: {name}',
+    rowAct: '{name}, {label}',
+    toPlace: '지도에서 보기: {name}',
   },
 
   elsewhere: {

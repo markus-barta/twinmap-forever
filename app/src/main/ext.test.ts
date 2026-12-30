@@ -232,6 +232,22 @@ test('a click on a button or a box of a panel shown goes with the clicks of the 
   expect(g.ext.click({ id: 'A:p', k: 'new' }, 90_000), 'an addon turned off').toBeNull()
 })
 
+test('a button for a row goes with a row of its list, and with nothing else', () => {
+  const g = world(['A:p'])
+  g.say('char', { level: 1, name: 'Castor' })
+  g.say('ext', offers('A'))
+  g.say('ext_a', { id: 'A:p', r: 1, w: [
+    { type: 'list', key: 'alts', select: true, rows: [{ key: 'Ysolde', what: 'Ysolde' }, { key: 12, what: 'Twelve' }] },
+    { type: 'actions', row: 'alts', items: [{ key: 'bags', label: 'Bags' }] },
+    { type: 'actions', items: [{ key: 'new', label: 'New' }] },
+  ] })
+  g.at(100)
+  expect(g.ext.click({ id: 'A:p', k: 'bags', r: 'Ysolde' }, 1000)?.act).toEqual([{ t: 1000, id: 'A:p', k: 'bags', r: 'Ysolde' }])
+  expect(g.ext.click({ id: 'A:p', k: 'bags', r: '12' }, 100_000)?.act).toEqual([{ t: 100_000, id: 'A:p', k: 'bags', r: '12' }])
+  for (const asked of [{ id: 'A:p', k: 'bags' }, { id: 'A:p', k: 'bags', r: 'Nobody' }, { id: 'A:p', k: 'bags', r: 12 }, { id: 'A:p', k: 'new', r: 'Ysolde' }])
+    expect(g.ext.click(asked, 200_000), JSON.stringify(asked)).toBeNull()
+})
+
 test('the notices of the addons running and not turned off, and what became of the clicks, from this run of the interface', () => {
   const g = world([])
   g.say('char', { level: 1, name: 'Castor' })

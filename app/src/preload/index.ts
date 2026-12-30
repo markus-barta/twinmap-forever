@@ -11,6 +11,7 @@ import type { KeptLooks, LookFailure } from '../shared/player-look'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
+import type { Rests } from '../shared/rested'
 import type { Sheets } from '../shared/sheet'
 import type { ItemSources, Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -51,6 +52,10 @@ contextBridge.exposeInMainWorld('twinmap', {
     ipcRenderer.on('sheets', (_event, sheets: Sheets) => listener(sheets))
   },
   // Takes a character off the list.
+  // The rested experience of each, for the picker: told at load and at every change.
+  onRests: (listener: (rests: Rests) => void) => {
+    ipcRenderer.on('rests', (_event, rests: Rests) => listener(rests))
+  },
   forgetSheet: (key: string): Promise<void> => ipcRenderer.invoke('forget-sheet', key),
   // The looks of the characters as Blizzard gave them: told as they change; one asked for, once the player said yes, which
   // gives back what went wrong, or null; one thrown away.
@@ -107,7 +112,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   },
   extSight: (ids: string[], maps: number[] = []): Promise<ExtTold> => ipcRenderer.invoke('ext-sight', ids, maps),
   extTurn: (addon: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-turn', addon, on),
-  extAct: (click: { id: string; k: string; on?: boolean }): Promise<{ seq: number; t: number } | { error: string }> => ipcRenderer.invoke('ext-act', click),
+  extAct: (click: { id: string; k: string; on?: boolean; r?: string }): Promise<{ seq: number; t: number } | { error: string }> => ipcRenderer.invoke('ext-act', click),
   extChoose: (feed: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-choose', feed, on),
   onQuests: (listener: (status: QuestsStatus) => void) => {
     ipcRenderer.on('quests', (_event, status: QuestsStatus) => listener(status))
@@ -159,6 +164,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   setShareAuction: (on: boolean): Promise<void> => ipcRenderer.invoke('set-share-auction', on),
   setFar: (on: boolean): Promise<void> => ipcRenderer.invoke('set-far', on),
   setUpdates: (on: boolean): Promise<void> => ipcRenderer.invoke('set-updates', on),
+  setRoads: (on: boolean): Promise<void> => ipcRenderer.invoke('set-roads', on),
   // The Pause button: stops reading the game and asks the addon to stop drawing its strip, until Resume.
   setPause: (on: boolean): Promise<void> => ipcRenderer.invoke('set-pause', on),
   // NPCs, quests and items whose name answers what was typed.

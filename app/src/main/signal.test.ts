@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -47,6 +47,26 @@ test('the bank is made once, next to the addon, with no step by hand, and no slo
   expect(channelInstalled(addons)).toBe(true)
   expect(await installChannel(addons), 'nothing to make the second time').toBe(false)
 })
+
+test('names that are files of their own, as in a folder that was copied, are linked again', async () => {
+  for (let i = 1024; i < 2046; i++) {
+    unlinkSync(signal(i))
+    copyFileSync(signal(1023), signal(i))
+  }
+  expect(statSync(signal(1023)).nlink).toBe(1)
+  expect(channelInstalled(addons)).toBe(true)
+  expect(await installChannel(addons)).toBe(true)
+  for (const i of [1023, 1500, 2045]) expect(statSync(signal(i)).nlink).toBe(1023)
+  expect(await installChannel(addons)).toBe(false)
+  // An app closed between the link and its place: the spare link makes up the number, and one name is still a file of its own.
+  unlinkSync(signal(2045))
+  copyFileSync(signal(1023), signal(2045))
+  linkSync(signal(1023), join(addons, 'TwinmapForever_Signal', 'link.tmp'))
+  expect(statSync(signal(1023)).nlink).toBe(1023)
+  expect(await installChannel(addons)).toBe(true)
+  expect(statSync(signal(2045)).nlink).toBe(1023)
+  expect(readdirSync(join(addons, 'TwinmapForever_Signal')).length).toBe(BANK)
+}, 60_000)
 
 const told = (i = 9): { n: number; text: string } => {
   const got = read(readFileSync(signal(i)))

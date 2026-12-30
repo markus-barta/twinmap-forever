@@ -57,6 +57,7 @@
   import { dropperFor, type Boss, type Dropper } from '../../shared/loot'
   import ShoppingList from './ShoppingList.svelte'
   import { addTo, setGoal, shoppingFrom, wantFrom } from '../../shared/shopping'
+  import type { Rests } from '../../shared/rested'
   import { firstName, knownOf, shownOf } from '../../shared/characters'
   import type { PortraitsTold } from '../../shared/portrait'
   import { libraryOf } from '../../shared/library'
@@ -188,8 +189,9 @@
     if (to === 'layers') void tick().then(() => mapView?.openLayers())
   }
   window.twinmap.onSetup((told) => {
-    // Another language chosen (here or on the computer): the page loads again, every text in it.
-    if (told.lang && told.lang !== langNow()) {
+    // Another language chosen (here or on the computer): the page loads again, every text in it. So it does when the ways
+    // on foot take to the roads or leave them: every line and distance is asked again.
+    if ((told.lang && told.lang !== langNow()) || (setup && !!told.roads !== !!setup.roads)) {
       sessionStorage.setItem('view', onSetup ? 'setup' : onSettings ? 'settings' : '')
       location.reload()
       return
@@ -294,6 +296,8 @@
   // keeps of a character (bags, bank, spells), never the map, which is the one in game. A character
   // coming into the game is shown again.
   let sheets = $state.raw<Sheets>({})
+  let rests = $state.raw<Rests>({})
+  window.twinmap.onRests((all) => (rests = all))
   window.twinmap.onSheets((all) => {
     sheets = all
   })
@@ -532,7 +536,7 @@
 <!-- The top row is the window's title bar too: it drags the window, a double click maximizes it. -->
 <header class="top" class:editing={frame.editing} class:full={phone && extHere}>
   {#if onSetup === false}
-    <Picker known={characters} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
+    <Picker known={characters} {rests} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
   {/if}
   {#if !onSetup}
     <nav aria-label={t('app.top.sections')} class:editing={frame.editing && frame.spaces.length > 1} class:many={frame.spaces.length > 3}>

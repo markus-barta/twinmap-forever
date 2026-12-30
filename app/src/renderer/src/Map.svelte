@@ -71,7 +71,7 @@
   import { pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, type SavedPin } from '../../shared/saved'
   import { markPart, sendState, type GameMark, type Inbox, type Pin } from '../../shared/send'
   import { companionPin, GLYPHS, pin, pinSize, playerPin } from './marks'
-  import { mapLook, objectives, questPin } from './packs.svelte'
+  import { icons, mapLook, objectives, packPin, sized } from './packs.svelte'
   import { COLOURS } from './look'
   import type { Library } from '../../shared/library'
   import { exitsOf } from '../../shared/zone-exits'
@@ -830,7 +830,7 @@
     const label = document.createElement('b')
     label.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: words }))
     mark.append(label)
-    return L.divIcon({ className: 'door', iconSize: [24, 24], html: mark })
+    return L.divIcon({ className: 'door', iconSize: [sized(24), sized(24)], html: mark })
   }
   function signIcon(kind: 'ship' | 'zeppelin', words: string, angle: number): L.DivIcon {
     const mark = document.createElement('div')
@@ -840,13 +840,13 @@
     return L.divIcon({ className: 'door', iconSize: [16, 16], html: mark })
   }
   function doorIcon(raid: boolean): L.DivIcon {
-    const mark = document.createElement('div'), picture = new Image(DOOR, DOOR)
+    const size = sized(DOOR), mark = document.createElement('div'), picture = new Image(size, size)
     mark.className = 'swirl'
     picture.alt = ''
-    picture.onerror = () => (mark.innerHTML = pin('dungeon'))
+    picture.onerror = () => (mark.innerHTML = pin('dungeon', sized(pinSize('dungeon'))))
     picture.src = `${TILES}/icons/${raid ? 'raid' : 'dungeon'}.png`
     mark.append(picture)
-    return L.divIcon({ className: 'door', iconSize: [DOOR, DOOR], html: mark })
+    return L.divIcon({ className: 'door', iconSize: [size, size], html: mark })
   }
   const bossIcon = (gone: boolean, rare: boolean): L.DivIcon => {
     const size = rare ? 26 : 22
@@ -1873,7 +1873,7 @@
       // Such a pin says "around here": it stands a little aside rather than on another pin or on the character's arrow.
       const taken: Point[] = [...[...alone].filter((q) => q.p.type !== 'objective'), ...(me && me.continent === continent ? [me.units] : [])]
       for (const group of groups) {
-        const [drawing, layer, above] = QUEST_PINS[group.type], [size, html] = questPin(drawing), units = clearOf(group, taken, (size + 4) / 2 ** far)
+        const [drawing, layer, above] = QUEST_PINS[group.type], [size, html] = packPin(drawing), units = clearOf(group, taken, (size + 4) / 2 ** far)
         taken.push(units)
         const tip = document.createElement('span')
         group.of.forEach((q, i) => {
@@ -1901,7 +1901,7 @@
       const tip = document.createElement('span')
       tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
       questLines(tip, p)
-      const [size, html] = questPin(drawing)
+      const [size, html] = packPin(drawing)
       L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }), ...(p.who && { who: p.who }) } as L.MarkerOptions & Of)
         .bindTooltip(tip, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
         .on('click', () => label(p, zone))
@@ -1926,7 +1926,7 @@
       return
     }
     for (const g of objectiveGroups([...alone].filter((q) => q.p.type === 'objective'), GATHER / 2 ** zoom, front)) {
-      const [size, html] = questPin(g.kind ?? 'objective'), one = g.of.length === 1 ? g.of[0]! : null
+      const [size, html] = packPin(g.kind ?? 'objective'), one = g.of.length === 1 ? g.of[0]! : null
       const tip = document.createElement('span')
       if (one) {
         tip.append(Object.assign(document.createElement('b'), { textContent: one.p.name }))
@@ -2183,7 +2183,8 @@
         const title = fish ? t('map.pins.catches') : p.name
         const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(p.who && { who: p.who }), ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
+        // Never under 7: small icons are as easy to point at.
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: Math.max(7, sized(7)), size: sized(fish ? 16 : service ? 24 : 20), lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(p.who && { who: p.who }), ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(
@@ -2207,7 +2208,7 @@
     drawMarks(view, far)
   }
   $effect(() => {
-    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, onlyMine, cls, skills, marked, flights, travel, ext, marksOff]
+    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, onlyMine, cls, skills, marked, flights, travel, ext, marksOff, icons.size]
     drawFixed()
   })
 
@@ -2269,7 +2270,7 @@
       const { m, set, zone, ll: alone } = group.of[0]!, many = group.of.length > 1
       const where = many ? map!.unproject([group.x, group.y], far) : alone
       const title = m.title ?? set.title
-      new FixedPinMark(where, { renderer: fixedCanvas, radius: 9, lozenge: false, ring: COLOURS.addon, size: 22, picture: pictureOf(String(m.icon ?? set.icon), 'pictures'), bubblingMouseEvents: false, ...(many && { count: group.of.length }) })
+      new FixedPinMark(where, { renderer: fixedCanvas, radius: Math.max(7, sized(9)), lozenge: false, ring: COLOURS.addon, size: sized(22), picture: pictureOf(String(m.icon ?? set.icon), 'pictures'), bubblingMouseEvents: false, ...(many && { count: group.of.length }) })
         .bindTooltip(
           () => {
             const tip = document.createElement('span')
@@ -2311,8 +2312,9 @@
         .addTo(travelLayers.dungeons)
     }
     // Where one goes from a zone into another (zone-exits.ts), under the doors: the names of its zones over it.
+    const [exitSize, exitHtml] = packPin('exit')
     for (const exit of exitsOf(maps, continent))
-      L.marker(at(exit), { keyboard: false, zIndexOffset: 100, icon: L.divIcon({ className: 'door', iconSize: [pinSize('exit'), pinSize('exit')], html: pin('exit') }) })
+      L.marker(at(exit), { keyboard: false, zIndexOffset: 100, icon: L.divIcon({ className: 'door', iconSize: [exitSize, exitSize], html: exitHtml }) })
         .bindTooltip(exit.name, { direction: 'top', offset: [0, -13], className: 'tip' })
         .on('click', () => labelPin(exit, exit.name, []))
         .addTo(travelLayers.exits)
@@ -2356,9 +2358,9 @@
     travelLayers.books.clearLayers()
     for (const { pin: p, at: where, zone } of laid) {
       if (!p.book || library?.handed.has(p.book.quest)) continue
-      const held = library?.held.has(p.book.item) === true, size = pinSize('book'), { item } = p.book
+      const held = library?.held.has(p.book.item) === true, [size, html] = packPin(held ? 'bookHeld' : 'book'), { item } = p.book
       const lines = [t('map.pins.book'), ...(held ? [t('map.pins.bookHeld')] : [])]
-      L.marker(where, { keyboard: false, zIndexOffset: 120, icon: L.divIcon({ className: 'door', iconSize: [size, size], html: pin(held ? 'bookHeld' : 'book') }) })
+      L.marker(where, { keyboard: false, zIndexOffset: 120, icon: L.divIcon({ className: 'door', iconSize: [size, size], html }) })
         .bindTooltip(
           () => {
             const tip = document.createElement('span')
@@ -3694,6 +3696,10 @@
     background: var(--map-dock);
     box-shadow: 0 0 0 1px var(--map-edge);
   }
+  .map :global(.dock svg) {
+    width: 80%;
+    height: 80%;
+  }
   .map :global(.dock.zeppelin) {
     border-color: var(--map-zeppelin);
   }
@@ -3701,7 +3707,7 @@
   .map :global(.sign b) {
     display: none;
     position: absolute;
-    left: 27px;
+    left: calc(100% + 3px);
     white-space: nowrap;
     font: 600 12.5px/15px var(--font);
     color: var(--map-label);

@@ -20,8 +20,8 @@
   import { SHOWS, type Shows } from '../../shared/character'
   import { again, setAgain } from './follow.svelte'
   import { RETURNS, type Return } from '../../shared/follow'
-  import { ARROW, ARROW_SIZES } from './look'
-  import { mapLook, mapLooks, objectiveLooks, objectives, packs, questieHere, setMapLook, setObjectiveLook, setPack } from './packs.svelte'
+  import { ARROW, ARROW_SIZES, ICON_SIZES } from './look'
+  import { mapLook, mapLooks, objectiveLooks, objectives, icons, packs, questieHere, setIconSize, setMapLook, setObjectiveLook, setPack } from './packs.svelte'
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
   import { QUALITIES, QUALITY_NAMES, qualityOf, type Quality } from '../../shared/quality'
   import { around, langNow, metresOn, metricOffered, num, t, type Key } from '../../shared/i18n'
@@ -222,6 +222,13 @@
         <label class="choice">{t('settings.again.label')} <select class="field size" value={again.after} onchange={(e) => setAgain(Number(e.currentTarget.value) as Return)}>{#each RETURNS as s (s)}<option value={s}>{t(`settings.again.after${s}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.again.hint')}</p>
       </div>
+      <!-- How much the ways on foot keep to the roads: found by the computer, for a phone too, and chosen there. -->
+      {#if inApp}
+        <div class="setting">
+          <label class="choice">{t('settings.roads.label')} <select class="field size" value={setup.roads ? 'prefer' : 'balanced'} onchange={(e) => window.twinmap.setRoads(e.currentTarget.value === 'prefer')}><option value="balanced">{t('settings.roads.balanced')}</option><option value="prefer">{t('settings.roads.prefer')}</option></select></label>
+          <p class="hint">{t('settings.roads.hint')}</p>
+        </div>
+      {/if}
       <!-- The character's arrow, on the 2D map and on the 3D view: any colour, and a size of the one first drawn. -->
       <div class="setting">
         <h3 class="sub">{t('settings.arrow.title')}</h3>
@@ -244,6 +251,11 @@
       <div class="setting">
         <label class="choice">{t('settings.icons.label')} <select class="field size" value={packs.chosen === 'questie' && !questieHere() ? 'twinmap' : packs.chosen} onchange={(e) => setPack(e.currentTarget.value as typeof packs.chosen)}><option value="twinmap">Twinmap</option><option value="game">{t('settings.icons.game')}</option>{#if questieHere()}<option value="questie">Questie</option>{/if}</select></label>
         <p class="hint">{t('settings.icons.hint')}</p>
+      </div>
+      <!-- How large the icons of the map are, whatever their pack: of each as it was drawn. -->
+      <div class="setting">
+        <label class="choice">{t('settings.iconSize.label')} <select class="field size" value={icons.size} onchange={(e) => setIconSize(Number(e.currentTarget.value))}>{#each ICON_SIZES as z (z)}<option value={z}>{num(z, { style: 'percent' })}</option>{/each}</select></label>
+        <p class="hint">{t('settings.iconSize.hint')}</p>
       </div>
       <!-- The objectives of quests (M21-F5): as icons, or as areas in the style of the game's map. -->
       <div class="setting">

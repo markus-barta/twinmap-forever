@@ -375,6 +375,7 @@ export default {
   picker: {
     inGame: 'Im Spiel',
     seen: '{ago} gesehen',
+    rested: 'Erholt {percent}',
     list: 'Charaktere',
     forget: 'Vergessen',
     note: 'Auf diesem Computer gespeichert, aus dem, was das Addon beim Spielen gemeldet hat. Klickt mit der rechten Maustaste auf einen Charakter, um ihn zu vergessen.',

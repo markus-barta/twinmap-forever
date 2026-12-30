@@ -72,10 +72,10 @@ export function playerPin(colour: string, size: number): string {
     px = Math.round(drawn * size)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${drawn} ${drawn}" width="${px}" height="${px}" aria-hidden="true">${arrowIn(colour)}</svg>`
 }
-/** The pin as markup, for Leaflet and for the page alike. */
-export function pin(name: PinName): string {
+/** The pin as markup, for Leaflet and for the page alike; px: as large as this, where not as it was drawn. */
+export function pin(name: PinName, px: number = DRAWINGS[name][0]): string {
   const [size, inside] = DRAWINGS[name]
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${inside}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${px}" height="${px}" aria-hidden="true">${inside}</svg>`
 }
 
 // What a companion does in the group, drawn on their disc: a shield, a cross, a sword.

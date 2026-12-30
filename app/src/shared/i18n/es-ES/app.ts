@@ -153,6 +153,10 @@ export default {
     actGone: 'Ya no está en el panel.',
     actProtected: 'El juego solo lo permite desde sus propios botones.',
     actNoAnswer: 'El juego no ha respondido.',
+    rowFirst: 'Selecciona primero una fila',
+    rowFor: 'Para {name}',
+    rowAct: '{name}, {label}',
+    toPlace: 'Mostrar {name} en el mapa',
   },
 
   elsewhere: {

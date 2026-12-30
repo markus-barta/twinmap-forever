@@ -10,7 +10,7 @@
 // its interface. Nothing else writes the slots any more: they are made for such an addon alone, and
 // taken away once the addon beside them needs none (removeSlots).
 // Slots adapted from wow-ai, Copyright (c) 2026 chelinho139, MIT License: full text in THIRD-PARTY-LICENSES.
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { writeAtomic } from './atomic.ts' // with its extension: the addon's tests run this file in Node as it is
 import { link } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
@@ -214,21 +214,41 @@ const slotToc = (addons: string, i: number): string => join(addons, slotName(i),
  * Puts the bank of font names into the game's AddOns folder, next to the addon; with slots, for an
  * addon from before the fonts carried everything, the slots too. Does nothing where they already
  * are. True when something was made: the game sees new names only from its next start.
+ * A folder that was copied (the game moved to another disk, a backup put back) has every name, but each a file of its own:
+ * the base files are written and the addon reads names that never change. Those are linked again.
  * ponytail: hard links need NTFS; on another file system this throws and the channel stays off. Copy the files if anyone has the game on one.
  */
 export async function installChannel(addons: string, slots = false): Promise<boolean> {
-  if (channelInstalled(addons) && (!slots || existsSync(slotFile(addons, SLOTS)))) return false
-  const dir = join(addons, SIGNAL)
+  const dir = join(addons, SIGNAL), spare = join(dir, 'link.tmp')
+  let made = false
   mkdirSync(dir, { recursive: true })
+  rmSync(spare, { force: true }) // left by an app closed halfway: it would count as one of the links
   const font = buildFont(readOutbox(addons).mark, dataAdvances())
+  const fileOf = (file: string): bigint => statSync(file, { bigint: true }).ino
   // A bank left half made is finished, never made again: a running game may already hold its names.
-  for (let i = channelInstalled(addons) ? BANK : 0; i < BANK; i++) {
-    const file = join(dir, nameOf(i))
-    if (existsSync(file)) continue
-    if (i % LINKS === 0) writeFileSync(file, font)
-    else await link(join(dir, nameOf(i - (i % LINKS))), file)
+  for (let b = 0; b < BANK; b += LINKS) {
+    const base = join(dir, nameOf(b))
+    if (!existsSync(base)) writeFileSync(base, font)
+    if (statSync(base).nlink >= LINKS) continue
+    const it = fileOf(base)
+    for (let i = b + 1; i < b + LINKS; i++) {
+      const file = join(dir, nameOf(i))
+      if (!existsSync(file)) await link(base, file)
+      else if (fileOf(file) !== it) {
+        // The link first, then in the place of the file: where links cannot be made no name is lost.
+        await link(base, spare)
+        try {
+          renameSync(spare, file)
+        } catch {
+          rmSync(spare, { force: true }) // the game has it open: at the next start of the app
+          continue
+        }
+      } else continue
+      made = true
+    }
   }
-  for (let i = 1; slots && i <= SLOTS; i++) {
+  if (!slots || existsSync(slotFile(addons, SLOTS))) return made
+  for (let i = 1; i <= SLOTS; i++) {
     const name = slotName(i)
     mkdirSync(join(addons, name), { recursive: true })
     if (!existsSync(slotFile(addons, i))) writeFileSync(slotFile(addons, i), 'TwinmapForeverInbox = nil\n')

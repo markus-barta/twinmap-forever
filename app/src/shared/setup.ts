@@ -35,6 +35,8 @@ export interface SetupStatus {
   far?: boolean
   /** False when the player turned off the look for a newer version; missing while it is on. */
   updates?: boolean
+  /** True when the player has the ways on foot keep to the roads more; missing while not. A page loads again when it changes. */
+  roads?: boolean
   /** The size of the whole app window the player picked, 1 being as made. A phone's browser has its own. */
   zoom?: number
   /** How many files of the game are damaged on this PC, the 3D view made without what they are for; missing while none is. */

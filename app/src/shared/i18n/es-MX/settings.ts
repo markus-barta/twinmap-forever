@@ -79,6 +79,13 @@ export default {
     hint: 'Con «Seguir» activado, cuando mueves el mapa y luego dejas de tocarlo. Con «Seguir» desactivado, el mapa se queda donde lo pongas.',
   },
 
+  roads: {
+    label: 'Recorridos a pie',
+    balanced: 'Equilibrados',
+    prefer: 'Preferir caminos',
+    hint: 'Con «Preferir caminos» siguen más los caminos, aunque sean un poco más largos. Las distancias a pie también lo toman en cuenta.',
+  },
+
   arrow: {
     title: 'Flecha',
     colour: 'Color',
@@ -127,6 +134,11 @@ export default {
     label: 'Íconos del mapa',
     game: 'Juego',
     hint: 'Para misiones disponibles, misiones para entregar y objetivos. Donde los íconos elegidos no tienen uno, se muestra el de Twinmap.',
+  },
+
+  iconSize: {
+    label: 'Tamaño de los íconos',
+    hint: 'Para misiones, objetivos, PNJ, minerales, hierbas y los demás íconos del mapa. Los jefes y Mis marcadores se quedan como están.',
   },
 
   objectives: {

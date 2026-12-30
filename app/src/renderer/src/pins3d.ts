@@ -24,6 +24,9 @@ export const ARC = { arc: true } as L.PolylineOptions
 /** A flight route of the net, not of the journey: an arc too, and gone in the distance as the pins are, a little farther. */
 export const ROUTE = { arc: true, thins: true } as L.PolylineOptions
 
+/** Whether a picture came whole: its size is known before, while it is still coming, and drawn then it is blank, and kept so. */
+const whole = (picture: HTMLImageElement): boolean => picture.complete && picture.naturalWidth > 0
+
 // A picture made smaller once, to the pixels it is drawn at: a thousand of them made smaller at
 // every frame, as the 3D view draws, took most of its time.
 const smaller = new WeakMap<HTMLImageElement, Map<number, HTMLCanvasElement>>()
@@ -63,9 +66,9 @@ function ringed(picture: HTMLImageElement, pixels: number, ring: string): HTMLCa
     g.arc(r, r, r - 4 * unit, 0, Math.PI * 2)
     g.clip()
     g.imageSmoothingQuality = 'high'
-    if (picture.naturalWidth) g.drawImage(picture, 1.5 * unit, 1.5 * unit, pixels - 3 * unit, pixels - 3 * unit)
+    if (whole(picture)) g.drawImage(picture, 1.5 * unit, 1.5 * unit, pixels - 3 * unit, pixels - 3 * unit)
     // Made again once the picture comes: until then the dark disc alone.
-    if (picture.naturalWidth) sizes.set(`${pixels} ${ring}`, made)
+    if (whole(picture)) sizes.set(`${pixels} ${ring}`, made)
   }
   return made
 }
@@ -82,22 +85,24 @@ export function paintFixed(ctx: CanvasRenderingContext2D, x: number, y: number, 
     if ((o.count ?? 0) > 1) countAt(ctx, x + size / 2 + 6, y + size / 2 + 2, o.count!)
     return
   }
-  if (o.picture.naturalWidth) {
-    const size = o.size ?? (o.lozenge ? 20 : 24), before = ctx.globalAlpha
+  const usual = o.lozenge ? 20 : 24, size = o.size ?? usual
+  if (whole(o.picture)) {
+    const before = ctx.globalAlpha
     ctx.globalAlpha = before * (o.alpha ?? 1) // a flight master the character has not learned is faded
     ctx.drawImage(atSize(o.picture, Math.round(size * scale)), x - size / 2, y - size / 2, size, size)
     ctx.globalAlpha = before
     if ((o.count ?? 0) > 1) countAt(ctx, x + size / 2, y + size / 2, o.count!)
     return
   }
+  const r = ((o.lozenge ? 5.1 : 6.25) * size) / usual
   ctx.beginPath()
   if (o.lozenge) {
-    ctx.moveTo(x, y - 5.1)
-    ctx.lineTo(x + 5.1, y)
-    ctx.lineTo(x, y + 5.1)
-    ctx.lineTo(x - 5.1, y)
+    ctx.moveTo(x, y - r)
+    ctx.lineTo(x + r, y)
+    ctx.lineTo(x, y + r)
+    ctx.lineTo(x - r, y)
     ctx.closePath()
-  } else ctx.rect(x - 6.25, y - 6.25, 12.5, 12.5)
+  } else ctx.rect(x - r, y - r, 2 * r, 2 * r)
   ctx.fillStyle = o.fillColor ?? '#fff'
   ctx.fill()
   ctx.lineWidth = 1.5
@@ -481,7 +486,7 @@ export class Pins3d {
     ctx.globalAlpha = shows
     if (o.picture) {
       paintFixed(ctx, s.x, s.y, { lozenge: o.lozenge === true, fillColor: o.fillColor, picture: o.picture, alpha: o.alpha, size: o.size, count: o.count, ring: o.ring }, ratio)
-      this.painted.push({ layer: mark, x: s.x, y: s.y, r: 10 })
+      this.painted.push({ layer: mark, x: s.x, y: s.y, r: mark.getRadius() + 3 })
       return
     }
     ctx.setLineDash([])

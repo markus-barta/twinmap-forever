@@ -868,7 +868,7 @@ body {
   inset: 0;
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), #000 calc(5% - 1px) 5%),
-    linear-gradient(var(--rested), var(--rested)) var(--v, 0%) 0 / var(--rest, 0%) 100% no-repeat;
+    linear-gradient(90deg, transparent var(--v, 0%), var(--rested) var(--v, 0%) calc(var(--v, 0%) + var(--rest, 0%)), transparent 0);
 }
 
 /* Thin bar: professions, reputations, progress of a guide. */

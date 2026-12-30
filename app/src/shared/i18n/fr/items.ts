@@ -367,6 +367,7 @@ export default {
   picker: {
     inGame: 'En jeu',
     seen: 'vu {ago}',
+    rested: 'Repos {percent}',
     list: 'Personnages',
     forget: 'Oublier',
     note: 'Gardés sur cet ordinateur, d’après ce que l’addon a transmis pendant vos parties. Faites un clic droit sur un personnage pour l’oublier.',

@@ -151,6 +151,10 @@ export default {
     actGone: 'Ce n’est plus dans le panneau.',
     actProtected: 'Le jeu ne le permet que depuis ses propres boutons.',
     actNoAnswer: 'Pas de réponse du jeu.',
+    rowFirst: 'Sélectionnez d’abord une ligne',
+    rowFor: 'Pour {name}',
+    rowAct: '{name}, {label}',
+    toPlace: 'Afficher {name} sur la carte',
   },
 
   elsewhere: {

@@ -372,6 +372,7 @@ export default {
   picker: {
     inGame: 'En el juego',
     seen: 'visto {ago}',
+    rested: 'Descanso {percent}',
     list: 'Personajes',
     // GS UNLEARN "Olvidar".
     forget: 'Olvidar',

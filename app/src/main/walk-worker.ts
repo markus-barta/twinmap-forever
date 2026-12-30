@@ -10,9 +10,9 @@ import { navFrom } from '../shared/nav-data'
 import { plan, type PlanLeg, type PlanWork, type Where } from '../shared/plan'
 import type { Travel } from '../shared/services'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
-import { readAddonNav, shortestPathFolder, walker, type Tracker, type Walker } from './walk'
+import { OFFROAD, PREFER_ROADS, readAddonNav, shortestPathFolder, walker, type Tracker, type Walker } from './walk'
 
-const { gameFolder, shipped } = workerData as { gameFolder: string | null; shipped: string }
+const { gameFolder, shipped, roads } = workerData as { gameFolder: string | null; shipped: string; roads: boolean }
 const finders = new Map<number, Walker | null>()
 // One character, followed on each continent: the floor it stands on is known from where it stood before.
 const trackers = new Map<number, Tracker>()
@@ -25,7 +25,7 @@ function finder(continent: number): Walker | null {
     } catch {
       // no file: no ways on foot, and the rest of the app goes on
     }
-    finders.set(continent, nav && walker(nav))
+    finders.set(continent, nav && walker(nav, roads ? PREFER_ROADS : OFFROAD))
   }
   return finders.get(continent) ?? null
 }

@@ -81,7 +81,7 @@ async function game() {
   const clicks = extClicks();
   let t = 1_000_000
   const send = (parts) => (hear(), signal.send(addons, parts));
-  const click = (k, on) => send({ act: clicks({ t: ++t, id: 'A:farm', k, ...(on !== undefined && { on }) }, t) });
+  const click = (k, on, r) => send({ act: clicks({ t: ++t, id: 'A:farm', k, ...(on !== undefined && { on }), ...(r !== undefined && { r }) }, t) });
   const got = () => JSON.parse(addon.lua('return (...).Json(CLICKS)'));
   const result = (n = t) => actsOf(app.sections.acts)[n];
   const panel = () => app.held['A:farm'] && shownOf(app.held['A:farm']);
@@ -287,6 +287,79 @@ test('notices: up, changed, taken away; three at once and six a minute at most; 
   assert.deepEqual(notices(), []);
   addon.lua('(...).receivers.ext({ open = {} }) me:Notice("done") me:Notice("rare")');
   assert.deepEqual(notices(), []);
+});
+
+// Rows to select (M39-F2): a list, buttons for its row and one of the whole panel.
+const ROWS = THEIRS.replace('{ type = "text", text = ZONE and "This zone" or "Everywhere" },', `{ type = "list", key = "alts", rows = ALTS, select = true },
+      { type = "actions", row = "alts", items = { { key = "bags", label = "Bags" } }, fallback = { type = "text", text = "Old app" } },`)
+  .replace('local key, on = ...', 'local key, on, row = ... if row then key = key .. ":" .. type(row) .. ":" .. row end')
+  .replace('CLICKS, ZONE = {}, true', 'CLICKS, ZONE = {}, true ALTS = { { key = "Ysolde", what = "Ysolde" }, { key = 12, what = "Twelve" } }');
+
+test('a button for a row: act gets the key of the row, and is never called without one that is there', async () => {
+  const { shownOf, actsOf } = await ext;
+  const addon = await load(ROWS.replace('me = TwinmapAPI.v1.Register("A")', ''));
+  const blocks = () => shownOf(addon.app.look().held['A:farm']).blocks;
+  const got = () => JSON.parse(addon.lua('return (...).Json(CLICKS)'));
+  let t = 0;
+  const act = (more) => (addon.lua(`(...).receivers.act({ { t = ${++t}, id = "A:farm", ${more} } })`), addon.run(3), actsOf(addon.app.look().sections.acts)[t]);
+  // An app of before says nothing of rows: no such buttons, what the addon gave in their place, the rest as always.
+  addon.lua('(...).receivers.ext({ open = { ["A:farm"] = 1 } })');
+  addon.run(8);
+  assert.deepEqual(blocks().map((b) => b.type), ['list', 'text', 'actions']);
+  assert.deepEqual(act('k = "bags"'), { s: 'x', why: 'gone' });
+  // The same panel once the app does: built again without the addon asking.
+  addon.lua('(...).receivers.ext({ open = { ["A:farm"] = 1 }, row = true })');
+  addon.run(8);
+  assert.deepEqual(blocks().slice(0, 2), [
+    { type: 'list', key: 'alts', select: true, rows: [{ key: 'Ysolde', what: 'Ysolde' }, { key: '12', what: 'Twelve' }] },
+    { type: 'actions', row: 'alts', items: [{ key: 'bags', label: 'Bags' }] },
+  ]);
+  for (const wrong of ['k = "bags"', 'k = "bags", r = "Nobody"', 'k = "bags", r = 12', 'k = "bags", r = "Ysolde", on = true', 'k = "new", r = "Ysolde"'])
+    assert.deepEqual(act(wrong), { s: 'x', why: 'gone' }, wrong);
+  assert.deepEqual(got(), []);
+  assert.deepEqual(act('k = "bags", r = "Ysolde"'), { s: 'd' });
+  assert.deepEqual(act('k = "bags", r = "12"'), { s: 'd' });
+  assert.deepEqual(act('k = "new"'), { s: 'd' });
+  assert.deepEqual(got(), ['bags:string:Ysolde/3', 'bags:string:12/3', 'new/2'], 'the row as a text; with no row nothing more than before');
+  // Read in a fight, and the row gone by its end: not done.
+  addon.lua('GAME.combat = true');
+  assert.deepEqual(act('k = "bags", r = "12"'), { s: 'f' });
+  addon.lua('GAME.combat = false table.remove(ALTS) p:Changed()');
+  addon.run(5);
+  assert.deepEqual(actsOf(addon.app.look().sections.acts)[t], { s: 'x', why: 'gone' });
+  assert.equal(got().length, 3);
+  // Data that never stops moving does not hold a click back.
+  addon.lua('local ns = ...; local tick = ns.Lane.Tick; ns.Lane.Tick = function(...) p:Changed() return tick(...) end');
+  assert.deepEqual(act('k = "bags", r = "Ysolde"'), { s: 'd' });
+});
+
+test('buttons for a row that cannot be are left out and said: no such list, a box, pick', async () => {
+  const addon = await load(`p = me:Panel("farm", { title = "Farm", act = function() end, build = function() return {
+    { type = "list", key = "plain", rows = { { key = 1, what = "One" } } },
+    { type = "actions", row = "plain", items = { { key = "a", label = "A" } } },
+    { type = "actions", row = {}, items = { { key = "b", label = "B" } } },
+    { type = "actions", row = "after", pick = true, items = { { key = "c", label = "C" }, { key = "d", label = "D", check = true } } },
+    { type = "table", key = "after", select = true, columns = { { title = "Zone" } }, rows = { { key = 1, cells = { "Felwood" } } } },
+  } end })`);
+  addon.lua('(...).receivers.ext({ open = { ["A:farm"] = 1 }, row = true })');
+  addon.run(8);
+  const { shownOf } = await ext, { blocks, missing } = shownOf(addon.app.look().held['A:farm']);
+  assert.deepEqual(blocks.map((b) => [b.type, b.items?.map((i) => i.key)]), [['list', undefined], ['actions', ['c']], ['table', undefined]]);
+  assert.deepEqual([blocks[1].pick, missing], [undefined, undefined]);
+  const report = addon.report();
+  for (const said of [/buttons for a row of "plain", left out: no list or table has that key and select/, /row is not right/, /pick is not for the buttons of a row/, /the box "d" is left out/]) assert.match(report, said);
+});
+
+test('a heading that folds goes with its key; without one it stays a heading, and it is said', async () => {
+  const addon = await load(`p = me:Panel("farm", { title = "Farm", build = function() return {
+    { type = "heading", key = "now", text = "Now", fold = true }, { type = "text", text = "One" }, { type = "heading", text = "Past", fold = true },
+  } end })`);
+  addon.lua('(...).receivers.ext({ open = { ["A:farm"] = 1 } })');
+  addon.run(8);
+  const { shownOf } = await ext;
+  assert.deepEqual(shownOf(addon.app.look().held['A:farm']).blocks, [{ type: 'heading', key: 'now', text: 'Now', fold: true }, { type: 'text', text: 'One' }, { type: 'heading', text: 'Past' }]);
+  assert.match(addon.report(), /a heading that folds needs a key/);
+  assert.equal(addon.lua('return tostring(api.Has("fold"))'), 'true');
 });
 
 test('a panel with buttons clicked over and over, and notices changing: the position is no later than with none', async () => {

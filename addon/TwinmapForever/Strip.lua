@@ -291,7 +291,8 @@ function ns.HouseHints()
   return { region = Str(Try(GetCurrentRegionName)), rs = Ruleset(), side = (faction == "Alliance" and "A") or (faction == "Horde" and "H") or nil, nh = AtNeutralHouse() }
 end
 
--- Level and experience, for the bar at the foot of the app's panel. Nothing at the level cap but the level.
+-- Level and experience, for the bar at the foot of the app's panel, and whether the character is in an inn or a city:
+-- the app counts from it what it gains rested once logged out. Nothing at the level cap but the level.
 -- The side too ("A" or "H"): the app shows only who serves it. And what tells the auction house the
 -- character sells at (the app's Auction House section): the region, the ruleset, the neutral town.
 local function BuildChar()
@@ -303,7 +304,7 @@ local function BuildChar()
   local name, surname = Try(UnitFullName, "player")
   name, surname = Str(name), Str(surname)
   if name and surname and surname ~= "" then name = name .. " " .. surname end
-  return { level = level, xp = Num(Try(UnitXP, "player")), max = Num(Try(UnitXPMax, "player")), rested = Num(Try(GetXPExhaustion)), side = side, name = name,
+  return { level = level, xp = Num(Try(UnitXP, "player")), max = Num(Try(UnitXPMax, "player")), rested = Num(Try(GetXPExhaustion)), resting = Try(IsResting) == true or nil, side = side, name = name,
     region = Str(Try(GetCurrentRegionName)), rs = Ruleset(), nh = AtNeutralHouse() }
 end
 

@@ -50,6 +50,12 @@ test('settings come back as they were written, and a file that is not ours gives
   writeSettings(file, { noFar: true })
   expect(readSettings(file)).toEqual({ noFar: true })
   expect(setupStatus(null, readSettings(file), '0.1.0').far).toBe(false)
+  // The ways on foot are balanced to begin with: only the choice of the roads is kept.
+  expect(setupStatus(null, {}, '0.1.0')).not.toHaveProperty('roads')
+  writeSettings(file, { roads: true })
+  expect(setupStatus(null, readSettings(file), '0.1.0').roads).toBe(true)
+  writeSettings(file, { roads: false })
+  expect(readSettings(file)).toEqual({})
   writeSettings(file, { zoom: 1.25 })
   expect(readSettings(file)).toEqual({ zoom: 1.25 })
   writeSettings(file, { noGpu: true })

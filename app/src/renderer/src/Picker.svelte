@@ -5,10 +5,11 @@
   // map. A right click on one that is not in game offers to forget it. In the live demo of the site a click opens the box
   // where the visitor writes a character's name instead (M32, Visitor.svelte).
   import { ago, type Known } from '../../shared/characters'
-  import { t } from '../../shared/i18n'
+  import { num, t } from '../../shared/i18n'
+  import { restedNow, type Rests } from '../../shared/rested'
   import { visitor } from './own-character.svelte'
 
-  let { known, shown, now, onpick, onforget }: { known: Known[]; shown: Known | null; now: number; onpick: (key: string | null) => void; onforget: (key: string) => void } = $props()
+  let { known, rests, shown, now, onpick, onforget }: { known: Known[]; rests: Rests; shown: Known | null; now: number; onpick: (key: string | null) => void; onforget: (key: string) => void } = $props()
 
   let open = $state(false)
   let forgetting = $state<string | null>(null)
@@ -46,6 +47,7 @@
     {#if open}
       <div class="list" role="listbox" aria-label={t('items.picker.list')}>
         {#each known as k (k.key)}
+          {@const rest = rests[k.key]}
           <div class="char" role="option" tabindex="-1" aria-selected={k.key === shown.key} class:current={k.key === shown.key}
             oncontextmenu={(e) => {
               e.preventDefault()
@@ -54,6 +56,11 @@
             <button class="pick" onclick={() => pick(k)}>
               <span class="n" style:color={k.color}>{k.key}</span>
               {#if k.line}<span class="d">{k.line}</span>{/if}
+              <!-- Its experience, and how much of a level is rested by now: who to play next. -->
+              {#if rest}
+                {@const rested = restedNow(rest, now, k.live)}{@const done = Math.min(100, (rest.xp / rest.max) * 100)}
+                <span class="rest"><span class="xp" style:--v="{done}%" style:--rest="{Math.min(100 - done, rested * 100)}%"></span>{t('items.picker.rested', { percent: num(Math.floor(rested * 100) / 100, { style: 'percent' }) })}</span>
+              {/if}
             </button>
             {#if forgetting === k.key}
               <button class="btn forget" onclick={() => (onforget(k.key), (forgetting = null))}>{t('items.picker.forget')}</button>
@@ -175,6 +182,21 @@
   .d {
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  .rest {
+    display: grid;
+    grid-template-columns: minmax(50px, 120px) auto;
+    white-space: nowrap;
+    justify-content: start;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font: var(--t-small);
+    color: var(--text);
+  }
+  .rest .xp {
+    height: 9px;
+    border-width: 1px;
   }
   .when {
     padding: 7px 16px 0 0;

@@ -162,6 +162,10 @@ export default {
     actGone: 'Этого больше нет в панели.',
     actProtected: 'Игра разрешает это только через свои кнопки.',
     actNoAnswer: 'Игра не ответила.',
+    rowFirst: 'Сначала выберите строку',
+    rowFor: 'Выбрано: {name}',
+    rowAct: '{name}, {label}',
+    toPlace: 'Показать на карте: {name}',
   },
 
   elsewhere: {

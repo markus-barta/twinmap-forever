@@ -92,6 +92,7 @@ else if (!inApp) {
     onKept: on('kept'),
     keep: call('keep', undefined),
     onSheets: on('sheets'),
+    onRests: on('rests'),
     forgetSheet: call('forget-sheet', undefined),
     onLooks: () => {}, // Blizzard is asked on the computer
     askLook: () => Promise.resolve('noAnswer'),
@@ -144,6 +145,7 @@ else if (!inApp) {
     setShareAuction: () => Promise.resolve(),
     setFar: () => Promise.resolve(),
     setUpdates: () => Promise.resolve(),
+    setRoads: () => Promise.resolve(), // chosen on the computer, which finds the ways
     setPause: call('set-pause', undefined),
     drawn: () => {},
     onUpdate: () => {}, // the app updates itself on its computer, never from here

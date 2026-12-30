@@ -39,7 +39,7 @@ async function throughTheApp(code, game = '') {
   const guides = offered.filter((s) => s.kind === 'guide' && !s.off).map((s) => s.id);
   const open = offered.filter((s) => !s.off && s.kind !== 'guide' && s.kind !== 'workspace').map((s) => s.id);
   assert.ok(open.length + guides.length > 0, 'something is offered');
-  addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} }, maps = { ${MAPS.join(', ')} } })`);
+  addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} }, row = true, maps = { ${MAPS.join(', ')} } })`);
   const shown = {};
   for (const round of ['first', 'after a change']) {
     if (round !== 'first') addon.lua('local ns = ... for _, id in ipairs({ ' + open.map((id) => JSON.stringify(id)).join(', ') + ' }) do ns.Lane.Changed(LANE[id]) end');
@@ -167,6 +167,20 @@ test('the example of buttons: a click on the box and on the button as the app se
   addon.lua('(...).receivers.act({ { t = 3, id = "MyQueue:queue", k = "clear" } })');
   addon.run(5);
   assert.deepEqual(actsOf(look().sections.acts), { 1: { s: 'd' }, 2: { s: 'd' }, 3: { s: 'x', why: 'no', say: 'Nothing is done yet' } });
+});
+
+test('the example of rows to select: the button comes with the row, and is not done for one that is gone', async () => {
+  const { shownOf, actsOf } = await ext;
+  const { addon } = await throughTheApp(addonCode('MyAlts', 'MyAlts', [path.join(EXAMPLES, 'v1', 'select.lua')]));
+  const blocks = () => shownOf(addon.app.look().held['MyAlts:alts']).blocks;
+  const act = (t, k, r) => (addon.lua(`(...).receivers.act({ { t = ${t}, id = "MyAlts:alts", k = "${k}", r = "${r}" } })`), addon.run(5));
+  assert.equal(blocks()[0].select, true);
+  act(1, 'bags', 'Ysolde');
+  assert.deepEqual([blocks()[2].title, blocks()[2].rows.map((r) => r.key)], ['Bags of Ysolde', ['2592', '2772']]);
+  act(2, 'forget', 'Ysolde');
+  assert.deepEqual(blocks()[0].rows.map((r) => r.key), ['Brannoc']);
+  act(3, 'bags', 'Ysolde');
+  assert.deepEqual(actsOf(addon.app.look().sections.acts), { 1: { s: 'd' }, 2: { s: 'd' }, 3: { s: 'x', why: 'gone' } });
 });
 
 test('the example addon: its button, its box and its line in Attention when the bags are full', async () => {

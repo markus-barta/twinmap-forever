@@ -152,6 +152,10 @@ export default {
     actGone: 'Es ist nicht mehr im Panel.',
     actProtected: 'Das Spiel erlaubt das nur über seine eigenen Schaltflächen.',
     actNoAnswer: 'Keine Antwort vom Spiel.',
+    rowFirst: 'Wählt zuerst eine Zeile aus',
+    rowFor: 'Für {name}',
+    rowAct: '{name}, {label}',
+    toPlace: '{name} auf der Karte zeigen',
   },
 
   elsewhere: {

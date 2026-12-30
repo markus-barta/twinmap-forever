@@ -170,7 +170,7 @@ test('a message missed marks the panel lost, and it comes whole when the app ask
     if (part) addon.lua(`ASK({ A = ${part.open.A} })`);
     return part;
   };
-  assert.deepEqual(tell(0), { open: { A: 1 } });
+  assert.deepEqual(tell(0), { open: { A: 1 }, row: true });
   addon.run(3);
   app.look();
   addon.lua('ROWS.A[1].count = 50; (...).Lane.Changed(PANEL.A)');
@@ -181,7 +181,7 @@ test('a message missed marks the panel lost, and it comes whole when the app ask
   app.look();
   assert.equal(app.held.A.lost, true);
   assert.deepEqual(shown('A')[1], ['k2', 2], 'it stays as it was meanwhile');
-  assert.deepEqual(tell(30_000), { open: { A: 2 } });
+  assert.deepEqual(tell(30_000), { open: { A: 2 }, row: true });
   assert.equal(tell(31_000), null, 'asked once');
   addon.run(3);
   app.look();

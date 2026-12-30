@@ -65,8 +65,9 @@ export function withMessage(held: Record<string, ExtPanel>, message: unknown, no
 const ASK_AGAIN = 20_000
 
 /** The part "ext" of the way to the game: the panels open, the addons the player turned off, by folder (their guides are
- * not followed), and the maps in sight, for the marks of other addons. */
-export type ExtAsk = { open: Record<string, number>; off?: string[]; maps?: number[] }
+ * not followed), and the maps in sight, for the marks of other addons. row: this app says which row a button is for; to an
+ * app that does not, the addon sends no such buttons. */
+export type ExtAsk = { open: Record<string, number>; row?: true; off?: string[]; maps?: number[] }
 
 /**
  * The part "ext": which panels are open, each with a number that goes up when it is to come whole, the addons turned off
@@ -83,7 +84,7 @@ export function extAsks(): (open: readonly string[], held: Record<string, ExtPan
       else (ask[id] = ++last), askedAt.set(id, now)
     }
     const sight = maps.slice(0, LIMITS.maps)
-    const part: ExtAsk = { open: ask, ...(off.length && { off: [...off].sort() }), ...(sight.length && { maps: sight }) }
+    const part: ExtAsk = { open: ask, ...(open.length && { row: true as const }), ...(off.length && { off: [...off].sort() }), ...(sight.length && { maps: sight }) }
     if (JSON.stringify(part) === told) return null
     sent = ask
     told = JSON.stringify(part)
@@ -148,8 +149,9 @@ export interface Stat {
   note?: string
   tone?: Tone
 }
-export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; rows: ListRow[]; of?: number }
-export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
+/** select: the player selects one of its rows, in the window alone; the game hears of it with a button for that row. */
+export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; select?: true; rows: ListRow[]; of?: number }
+export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; select?: true; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
 /** A button, or a box when check; on: the box is ticked, the button lit. A click goes back to the addon (extClicks). */
 export interface ExtAction {
   key: string
@@ -158,14 +160,15 @@ export interface ExtAction {
   on?: true
 }
 export type Block =
-  | { type: 'heading'; text: string }
+  /** fold: a click on it folds the blocks down to the next heading (unfolded); it is known by its key. */
+  | { type: 'heading'; text: string; key?: string; fold?: true }
   | { type: 'text'; text: string; tone?: Tone }
   | { type: 'stats'; items: Stat[]; of?: number }
   | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
   | ListBlock
   | TableBlock
-  /** pick: its buttons are one choice, drawn joined, the one with on picked. */
-  | { type: 'actions'; pick?: true; items: ExtAction[] }
+  /** pick: its buttons are one choice, drawn joined, the one with on picked. row: its buttons are for the row selected in the list or table with this key. */
+  | { type: 'actions'; pick?: true; row?: string; items: ExtAction[] }
 
 /** One line of live data, with no value while its addon has none to give. lines: what there is when the player asks for more, some with something at the right. */
 export interface Feed {
@@ -280,13 +283,27 @@ const cells: Read<Value[]> = (v) => (Array.isArray(v) ? v.slice(0, LIMITS.column
 const value: Read<Value> = (v) => valueOf(v)
 
 const BLOCKS: Record<Block['type'], Fields> = {
-  heading: { 'text!': label },
+  heading: { 'text!': label, key, fold: yes },
   text: { 'text!': said(LIMITS.text, true), tone },
   stats: { 'items!': listOf(LIMITS.stats, { 'label!': label, 'value!': value, note: label, tone }), of: whole },
   progress: { 'what!': value, 'progress!': progress, note, tone },
-  list: { 'key!': key, title: label, empty: note, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
-  table: { 'key!': key, title: label, empty: note, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
-  actions: { pick: yes, 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
+  list: { 'key!': key, title: label, empty: note, select: yes, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
+  table: { 'key!': key, title: label, empty: note, select: yes, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
+  actions: { pick: yes, row: key, 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
+}
+
+/** The list or the table with this key, when its rows are there to select. */
+export const selectable = (blocks: readonly Block[], of: string): ListBlock | TableBlock | undefined =>
+  blocks.find((b): b is ListBlock | TableBlock => (b.type === 'list' || b.type === 'table') && b.key === of && b.select === true)
+
+/** The blocks in sight: those under a heading that folds, down to the next heading, only while it is not folded. */
+export function unfolded(blocks: readonly Block[], folded: (key: string) => boolean): Block[] {
+  let shut = false
+  return blocks.filter((b) => {
+    if (b.type !== 'heading') return !shut
+    shut = b.fold === true && b.key !== undefined && folded(b.key)
+    return true
+  })
 }
 
 /** A panel as it may be shown: what holds of it, and what is to be said of the rest. */
@@ -322,7 +339,9 @@ export function shownOf(panel: ExtPanel): ExtShown {
     if (block.type === 'table') cut(block.ofColumns, block.columns.length, parts)
     if (block.type === 'stats') cut(block.of, block.items.length, parts)
   }
-  return { at: panel.at, blocks, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
+  // Buttons for a row of a list that is not there to select from have nothing to be for.
+  const shown = blocks.filter((b) => b.type !== 'actions' || b.row === undefined || selectable(blocks, b.row))
+  return { at: panel.at, blocks: shown, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
 }
 
 /** A feed as it may be shown: its block, and the lines of the one after it. */
@@ -524,12 +543,13 @@ export function keptPanels(before: ExtTold | null, next: ExtTold): ExtTold {
 // ---------------------------------------------------------------------------------------------------------------------
 // Buttons and boxes of the panels, and the notices of the addons in Attention.
 
-/** A click on a button or a box of a panel: t a number new for each, id the panel, k the key, on the new state of a box. */
+/** A click on a button or a box of a panel: t a number new for each, id the panel, k the key, on the new state of a box, r the key of the row a button is for. */
 export interface ExtClick {
   t: number
   id: string
   k: string
   on?: boolean
+  r?: string
 }
 /** A click is sent again with the ones after it for this long: the game reads every 5 seconds, and two clicks within one read both come. */
 const CLICKS_KEPT = 60_000

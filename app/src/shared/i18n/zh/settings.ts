@@ -80,6 +80,13 @@ export default {
     hint: '开启“跟随”时，移开地图后不再操作，地图就会回到角色。关闭“跟随”时，地图停在你移到的位置。',
   },
 
+  roads: {
+    label: '步行路径',
+    balanced: '均衡',
+    prefer: '优先走道路',
+    hint: '“优先走道路”会更多地沿着道路走，即使路程稍长。步行距离也按此计算。',
+  },
+
   arrow: {
     title: '箭头',
     colour: '颜色',
@@ -128,6 +135,11 @@ export default {
     label: '地图图标',
     game: '游戏',
     hint: '用于可接任务、可交任务和任务目标。所选图标中没有的，显示 Twinmap 的图标。',
+  },
+
+  iconSize: {
+    label: '图标大小',
+    hint: '用于任务、任务目标、NPC、矿脉、草药和地图上的其他图标。首领和我的标记保持不变。',
   },
 
   objectives: {

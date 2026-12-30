@@ -2,6 +2,7 @@
 // Kept by this window, as the arrow is: a phone chooses its own. A picture of a pack is asked the first time a pin
 // needs it; until it came, and where it never comes (no game, no Questie), the pin is ours.
 import { PACK_ICONS, PACKS, type Pack } from '../../shared/packs'
+import { ICON_SIZES } from './look'
 import { pin, pinSize, type PinName } from './marks'
 import { TILES } from './web'
 
@@ -12,6 +13,18 @@ export function setPack(to: Pack): void {
   packs.chosen = to
   localStorage.setItem('icon-pack', to)
 }
+
+// How large the icons of the map are, of each as it was drawn: the quests', the services', ore, herbs and fishing, the marks
+// of other addons, the doors, the docks and the books. Not the bosses, whose names hang under them, nor the player's own
+// pins. Kept by this window, as the pack is.
+const keptSize = Number(localStorage.getItem('icon-size'))
+export const icons = $state({ size: ICON_SIZES.includes(keptSize) ? keptSize : 1 })
+export function setIconSize(to: number): void {
+  icons.size = to
+  localStorage.setItem('icon-size', String(to))
+}
+/** An icon of so many px as it was drawn, in the px the player chose. */
+export const sized = (px: number): number => Math.round(px * icons.size)
 
 // The objectives as icons, or as areas in the style of the game's map (M21-F5): kept by this window, as the pack is.
 export const objectiveLooks = ['icons', 'areas'] as const
@@ -52,11 +65,11 @@ export const questieHere = (): boolean => came(urlOf('questie', PACK_ICONS.quest
 // A pack's pictures are drawn a little larger than our pins: the ! and the ? as large as the game's on its map, the dot
 // of an objective whose kind is not known as large as the others (ours is a small dot of 9 px).
 const SIZES: Partial<Record<PinName, number>> = { quest: 22, turnin: 22, objective: 14 }
-/** A quest pin as the chosen pack draws it: its size in px and its markup. */
-export function questPin(name: PinName): [number, string] {
+/** A pin as the chosen pack draws it, ours where it has none: its size in px and its markup. */
+export function packPin(name: PinName): [number, string] {
   const pack = packs.chosen, file = pack === 'twinmap' ? undefined : PACK_ICONS[pack][name]
   const url = pack !== 'twinmap' && file ? urlOf(pack, file) : null
-  if (!url || !came(url)) return [pinSize(name), pin(name)]
-  const size = SIZES[name] ?? pinSize(name)
+  if (!url || !came(url)) return [sized(pinSize(name)), pin(name, sized(pinSize(name)))]
+  const size = sized(SIZES[name] ?? pinSize(name))
   return [size, `<img src="${url}" width="${size}" height="${size}" alt="" draggable="false">`]
 }

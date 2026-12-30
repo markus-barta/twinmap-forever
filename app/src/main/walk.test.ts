@@ -4,7 +4,7 @@ import { deflateSync, inflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { navFrom, NAV_FORMATS } from '../shared/nav-data'
 import { chunkAt, hostileGround } from '../shared/towns'
-import { gridOf, known, plainFloors, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
+import { gridOf, known, plainFloors, PREFER_ROADS, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
 
 const shipped = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav0.json'), 'utf8'))!
 // Elwynn Forest as the game's tables have it: a percent of its map to yards north and west.
@@ -42,6 +42,25 @@ test('from one point to many in one search: behind the wall of Stormwind is furt
   expect(atSea).toBeNull()
   const [toSouth] = find.far(GOLDSHIRE, [south], 600)
   expect(find.far(GOLDSHIRE, [south, NORTHSHIRE], 600), 'not past the reach').toEqual([toSouth, null])
+})
+
+test('a long way takes the road: to Sentinel Hill over the bridge of Westfall, not straight across the river', () => {
+  const bridge: Yards = [-9840, 876], hill: Yards = [-10510, 1045]
+  for (const find of [walker(shipped), walker(shipped, PREFER_ROADS)]) {
+    const walk = find(GOLDSHIRE, hill)!
+    expect(Math.min(...walk.points.map((p) => crow(p, bridge)))).toBeLessThan(40)
+    expect(walk.yards).toBeLessThan(crow(GOLDSHIRE, hill) * 1.5)
+  }
+})
+
+test('with roads preferred a way is as long or longer, and what was within the reach still is', () => {
+  const find = walker(shipped), roads = walker(shipped, PREFER_ROADS)
+  const around = Array.from({ length: 40 }, (_, i): Yards => [GOLDSHIRE[0] + (100 + i * 25) * Math.cos(i * 0.7), GOLDSHIRE[1] + (100 + i * 25) * Math.sin(i * 0.7)])
+  const before = find.far(GOLDSHIRE, around, 1200), after = roads.far(GOLDSHIRE, around, 1200)
+  expect(before.filter((yards) => yards !== null).length).toBeGreaterThan(20)
+  expect(before.filter((yards, i) => yards !== null && after[i] === null)).toEqual([])
+  const lakeshire: Yards = [-9250, -2200]
+  expect(roads(GOLDSHIRE, lakeshire)!.yards).toBeGreaterThan(find(GOLDSHIRE, lakeshire)!.yards)
 })
 
 test('where nothing can be walked there is no way', () => {

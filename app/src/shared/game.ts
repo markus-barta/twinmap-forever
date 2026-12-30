@@ -49,6 +49,8 @@ export interface Character {
   max?: number
   /** Rested experience still to spend. */
   rested?: number
+  /** True in an inn or a city, where a character logged out gains rested experience faster. */
+  resting?: boolean
   /** "A" for the Alliance, "H" for the Horde. */
   side?: string
   /** Name and surname, as the character sheets are kept by (shared/sheet.ts). */

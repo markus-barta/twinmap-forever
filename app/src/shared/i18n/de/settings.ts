@@ -79,6 +79,13 @@ export default {
     hint: 'Wenn „Folgen“ an ist und Ihr die Karte verschiebt und dann in Ruhe lasst. Ist „Folgen“ aus, bleibt die Karte, wo Ihr sie hingeschoben habt.',
   },
 
+  roads: {
+    label: 'Wege zu Fuß',
+    balanced: 'Ausgewogen',
+    prefer: 'Straßen bevorzugen',
+    hint: 'Mit „Straßen bevorzugen“ bleiben sie mehr auf den Straßen, auch wenn der Weg etwas länger ist. Die Entfernungen zu Fuß richten sich ebenfalls danach.',
+  },
+
   arrow: {
     title: 'Pfeil',
     colour: 'Farbe',
@@ -127,6 +134,11 @@ export default {
     label: 'Kartensymbole',
     game: 'Spiel',
     hint: 'Für verfügbare Quests, Quests zum Abgeben und Questziele. Wo die gewählten Symbole keines haben, erscheint das von Twinmap.',
+  },
+
+  iconSize: {
+    label: 'Symbolgröße',
+    hint: 'Für Quests, Questziele, NSC, Erze, Kräuter und die übrigen Symbole der Karte. Bosse und Meine Markierungen bleiben, wie sie sind.',
   },
 
   objectives: {

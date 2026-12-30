@@ -38,6 +38,8 @@ export interface Settings {
   noFar?: boolean
   /** The look for a newer version on GitHub turned off (update.ts): kept only when off, as it is on to begin with. */
   noUpdates?: boolean
+  /** The ways on foot keep to the roads more (walk.ts, PREFER_ROADS): kept only when on. */
+  roads?: boolean
   /** The size of the whole window, one of ZOOMS; missing is 1. */
   zoom?: number
   /** Hardware acceleration turned off. Read as the app starts: a change counts from the next run. */
@@ -67,7 +69,7 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, shareAuction, noFar, noUpdates, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density, addons } = read as Record<string, unknown>
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, shareAuction, noFar, noUpdates, roads, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density, addons } = read as Record<string, unknown>
     const spaces = workspacesOf(workspaces), pages = webKeptOf(web), others = extKeptOf(addons)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
@@ -77,6 +79,7 @@ export function readSettings(file: string): Settings {
       ...(noGpu === true ? { noGpu } : {}),
       ...(noFar === true ? { noFar } : {}),
       ...(noUpdates === true ? { noUpdates } : {}),
+      ...(roads === true ? { roads } : {}),
       ...(langAsked === true ? { langAsked } : {}),
       ...(typeof participate === 'boolean' ? { participate } : {}),
       ...(typeof shareAuction === 'boolean' ? { shareAuction } : {}),
@@ -169,6 +172,7 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     ...(settings.shareAuction !== undefined ? { shareAuction: settings.shareAuction } : {}),
     ...(settings.noFar === true ? { far: false } : {}),
     ...(settings.noUpdates === true ? { updates: false } : {}),
+    ...(settings.roads === true ? { roads: true } : {}),
     theme: settings.theme ?? DEFAULT_THEME,
     accent: settings.accent ?? 'theme',
     density: settings.density ?? 'normal',

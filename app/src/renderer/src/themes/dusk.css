@@ -108,7 +108,7 @@
 :root[data-theme='dusk'] .plus { border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff26; color: var(--text) }
 :root[data-theme='dusk'] .xp { height: 8px; border: 0; background: #ffffff0f; box-shadow: none }
 :root[data-theme='dusk'] .xp::before { background: var(--xp-top) }
-:root[data-theme='dusk'] .xp::after { background: linear-gradient(color-mix(in srgb, var(--rested) 70%, transparent), color-mix(in srgb, var(--rested) 70%, transparent)) var(--v, 0%) 0 / var(--rest, 0%) 100% no-repeat }
+:root[data-theme='dusk'] .xp::after { background: linear-gradient(90deg, transparent var(--v, 0%), color-mix(in srgb, var(--rested) 70%, transparent) var(--v, 0%) calc(var(--v, 0%) + var(--rest, 0%)), transparent 0) }
 :root[data-theme='dusk'] .bar { border: 0; background: #ffffff0f }
 :root[data-theme='dusk'] .bar::-webkit-progress-bar { background: #ffffff0f }
 :root[data-theme='dusk'] .bar::-webkit-progress-value { background: var(--accent) }

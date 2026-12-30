@@ -191,6 +191,15 @@ test('the game found after the app started: the ways on foot are found again wit
   expect(h.workers.tiles.map((w) => w.workerData.gameFolder)).toEqual([h.game])
 })
 
+test('roads preferred in Settings: the ways on foot are found again with it, once, and what was asked is answered', async () => {
+  await start()
+  const floors = ask('walk-track', { continent: 0, at: { x: 0.5, y: 0.5 } }) as Promise<unknown>
+  await ask('set-roads', true)
+  await ask('set-roads', true)
+  expect(h.workers.walks.map((w) => [(w.workerData as { roads?: boolean }).roads, w.terminated])).toEqual([[false, true], [true, false]])
+  expect(await settled(floors)).toBeNull()
+})
+
 test('workers stopped for another game folder: what was asked of them is answered all the same (M20)', async () => {
   await start()
   const tilesFolder = join(h.dir, 'tiles')
@@ -258,7 +267,7 @@ test('the panels of other addons in sight are asked of the game, once it has hea
   await until(() => h.sent.some((s) => 'sync' in s))
   expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ ext: false })
   await vi.advanceTimersByTimeAsync(1000)
-  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 }, row: true } }])
 })
 
 test('a font held by another program as the app starts: the start send goes at a later look, and the panels are asked for', async () => {
@@ -274,7 +283,7 @@ test('a font held by another program as the app starts: the start send goes at a
   h.held = false
   await vi.advanceTimersByTimeAsync(5000)
   expect(h.sent.filter((s) => 'sync' in s)).toHaveLength(1)
-  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 }, row: true } }])
 })
 
 test('an addon that has taken no send is heard too, with no id; one from before the fonts carried everything is not', async () => {
