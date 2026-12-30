@@ -9,6 +9,7 @@ They use [the Twinmap API](api.md).
 | Addon | What you get |
 |---|---|
 | [Midnight Helper](https://www.curseforge.com/wow/addons/midnight-helper) | The feed "Do this now", the panels "What to press" and "Next boss", and the target of its arrow on the map |
+| [Rast Gold Maker Forever](https://www.curseforge.com/wow/addons/rast-gold-maker-forever) | Eight panels, among them Farm Tracker, Material Tracker, Alt Manager and Market Insights, feeds for gold per hour and the value of your session, and the profession trainers on the map |
 
 Add a panel from Edit layout > Add panel, and a feed from the Feeds panel, under Choose. Marks on the map are in Filters.
 
