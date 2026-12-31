@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { readStrip } from '../shared/strip'
 import fixtures from '../shared/strips.fixture.json'
-import { contentTop, FOREVER_PROGRAM, inContent, windowRecord } from './capture-darwin-frame'
+import { contentTop, FOREVER_PROGRAM, inContent, topAgain, windowRecord } from './capture-darwin-frame'
 
 test('reads the needed Quartz window fields even when a hidden window has no title or on-screen flag', () => {
   const record = { id: 12, pid: 200, bounds: { x: -640, y: 15, width: 640, height: 480 }, layer: 0 }
@@ -39,6 +40,26 @@ test('fullscreen under the notch of a MacBook that shows its screen scaled: the 
   }
   const picture = Buffer.from(Array.from({ length: wide * 4 }, (_, i) => (i * 37) % 256))
   expect(contentTop({ height: 1848, scale: 2, titleBar: 28 }, (y) => (y === 0 ? strip : picture))).toEqual({ top: 0, confirmed: true })
+})
+
+test('scaled to the screen, a row only partly the strip reads over a clear sky and not over a street: looked for again, the whole row is found', () => {
+  const wide = 2940, cells = fixtures.narrow[0]!, frame = { height: 1912, scale: 2, titleBar: 0 }
+  // The strip on row 65, and half of it on row 64, over what the game shows behind it.
+  const over = (behind: (x: number) => number, drawn = true) => (y: number): Buffer => {
+    const part = !drawn ? 0 : y === 65 ? 1 : y === 64 ? 0.5 : 0
+    return Buffer.from(Array.from({ length: wide }, (_, x) => [1, 2, 4].map((bit) => {
+      const strip = x < cells.length ? (Number(cells[x]) & bit ? 50 : 0) : 25
+      return Math.round(strip * part + behind(x) * (1 - part))
+    }).concat(255)).flat())
+  }
+  const sky = over(() => 180), street = over((x) => 60 + ((x * 37) % 150))
+  const first = contentTop(frame, sky)
+  expect(first).toEqual({ top: 64, confirmed: true })
+  expect(readStrip(street(64)).reading.kind).not.toBe('block')
+  expect(topAgain({ ...frame, ...first }, street)).toEqual({ top: 65, confirmed: true })
+  // No strip at this moment: the row known before is kept, for what is counted from it, and a guess stays a guess.
+  expect(topAgain({ ...frame, ...first }, over((x) => 60 + ((x * 37) % 150), false))).toEqual(first)
+  expect(topAgain({ ...frame, top: 0, confirmed: false }, over(() => 180, false))).toEqual({ top: 0, confirmed: false })
 })
 
 test('rectangles are measured from the content origin and stop at the physical edges', () => {

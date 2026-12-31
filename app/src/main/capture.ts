@@ -14,7 +14,8 @@ interface Capture {
   readRect(window: WindowHandle, x: number, y: number, width: number, height: number, own?: boolean): Reading | null
   readBox(window: WindowHandle, x: number, y: number, size: number): { size: number; rgb: Uint8Array } | null
   showsOnly(window: WindowHandle, x: number, y: number, size: number): boolean
-  readRow(window: WindowHandle, edge?: Edge): Buffer | null
+  /** lost: no block was read for a while. The Mac reader then looks for the row of the strip again. */
+  readRow(window: WindowHandle, edge?: Edge, lost?: boolean): Buffer | null
   readRowLater?(window: WindowHandle, edge?: Edge): Promise<Buffer | null>
   captureAllowed?(): boolean
   clientSize?(window: WindowHandle): { width: number; height: number } | null
@@ -48,8 +49,8 @@ export const readBox: Capture['readBox'] = (...args) => capture?.readBox(...args
 export const showsOnly: Capture['showsOnly'] = (...args) => capture?.showsOnly(...args) ?? false
 export const readRow: Capture['readRow'] = (...args) => capture?.readRow(...args) ?? null
 /** readRow without holding this thread while the screen is copied, where the reader can: only Windows so far (capture-win32.ts says why). */
-export const readRowLater = (window: WindowHandle, edge?: Edge): Promise<Buffer | null> =>
-  capture?.readRowLater?.(window, edge) ?? Promise.resolve(readRow(window, edge))
+export const readRowLater = (window: WindowHandle, edge?: Edge, lost?: boolean): Promise<Buffer | null> =>
+  capture?.readRowLater?.(window, edge) ?? Promise.resolve(readRow(window, edge, lost))
 export const captureAllowed = (): boolean => capture?.captureAllowed?.() ?? true
 export const requestCapture = (): boolean => capture?.requestCapture?.() ?? true
 export const stopCapture = (): void => capture?.stopCapture?.()

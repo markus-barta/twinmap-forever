@@ -10,7 +10,7 @@ import { app, screen } from 'electron'
 import koffi from 'koffi'
 import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
-import { contentTop, FOREVER_PROGRAM, inContent, windowRecord, type WindowRecord } from './capture-darwin-frame'
+import { FOREVER_PROGRAM, inContent, topAgain, windowRecord, type WindowRecord } from './capture-darwin-frame'
 import { problemList } from './capture-linux-frame'
 
 const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
@@ -268,7 +268,8 @@ function frameRow(frame: Frame, y: number): Buffer {
   return row
 }
 
-function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T): T | null {
+/** lost: no block came for a while, so the row of the strip is looked for again. */
+function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T, lost = false): T | null {
   const window = windowInfo(id)
   if (!window?.onScreen) {
     if (active?.id === id) stopCapture()
@@ -291,8 +292,8 @@ function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T)
   idle.refresh()
   if (!frame || flock(lockFd, SHARED | NONBLOCKING) !== 0) return null
   try {
-    if (!frame.confirmed && now >= frame.nextScan) {
-      const offset = contentTop(frame, (y) => frameRow(frame, frame.height + 1 + y))
+    if ((!frame.confirmed || lost) && now >= frame.nextScan) {
+      const offset = topAgain(frame, (y) => frameRow(frame, frame.height + 1 + y))
       frame.top = offset.top
       frame.confirmed = offset.confirmed
       frame.nextScan = now + 150
@@ -345,9 +346,10 @@ export const areaOf = (id: WindowHandle): (Rect & { edges: Rect }) | null =>
     edges: { x: 0, y: 0, width: frame.width, height: frame.height - frame.top },
   }))
 
-export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
+export const readRow = (id: WindowHandle, edge: Edge = 'top', lost = false): Buffer | null =>
   withFrame(id, (frame) =>
     edge === 'left' || edge === 'right'
       ? frameColumn(frame, edge === 'left' ? 0 : frame.width - 1)
       : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.top : frame.height)),
+    lost,
   )

@@ -23,12 +23,14 @@ const rect = (x: number, y: number, width: number, height: number): Uint8Array =
 
 let game: 'open' | 'gone' = 'open'
 let area: (Rect & { edges: Rect | null }) | null = null // told on Linux only
+let asked: (boolean | undefined)[] = [] // of each read of the strip, whether its row is to be looked for again
 vi.mock('./capture', () => ({
   areaOf: () => area,
   captureAllowed: () => true, findWindow: () => null, overEdges: () => [], programOf: () => null, screensInHdr: () => null, showsOnly: () => true, readBox: () => null,
   findGameWindow: () => (game === 'open' ? 1 : null), windowState: () => game, placeOf: () => ({ x: 0, y: 0, off: [] }), clientSize: () => ({ width: WIDE, height: HIGH }),
   readRect: (_: number, x: number, y: number, width: number, height: number) => ({ width, height, rgb: rect(x, y, width, height), at: { x, y } }),
-  readRowLater: async (_: number, at: Edge) => {
+  readRowLater: async (_: number, at: Edge, lost?: boolean) => {
+    asked.push(lost)
     const side = at === 'left' || at === 'right', rgb = rect(at === 'right' ? WIDE - 1 : 0, at === 'bottom' ? HIGH - 1 : 0, side ? 1 : WIDE, side ? HIGH : 1)
     return kept(`row ${at}`, () => Buffer.from(Array.from({ length: rgb.length / 3 }, (_, i) => [rgb[i * 3 + 2]!, rgb[i * 3 + 1]!, rgb[i * 3]!, 0]).flat()))
   },
@@ -70,6 +72,20 @@ test('what the edges of the window show is told for the log: the whole window, o
     expect(link.strip()).toMatch(/^window 160x120 at 5000,0; no part of it on a screen; top: not read; bottom: not read; left: not read; right: not read/)
   } finally {
     area = null
+    link.stop()
+  }
+})
+
+test('the row of the strip is looked for again only after longer without a block than a character standing still lets pass', async () => {
+  const link = startLink()
+  try {
+    asked = []
+    await vi.advanceTimersByTimeAsync(11_000)
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked).not.toContain(true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(asked.at(-1)).toBe(true)
+  } finally {
     link.stop()
   }
 })

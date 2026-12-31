@@ -24,9 +24,10 @@ const REPLAY_EVERY = Number(process.env.TWINMAP_REPLAY_EVERY) || 5000 // ms betw
 // every 10 s, so one row now and then would miss it; a whole second catches what a login sends.
 const PAUSED_EVERY = 5000
 const PAUSED_FOR = 1000
-// No block for this long, longer than the 10 s a character standing still lets pass: a filter on the picture is looked for,
-// once a second, one edge at a time, and believed at the third look in a row that shows it.
-const FILTER_AFTER = 12_000
+// No block for this long, longer than the 10 s a character standing still lets pass: the strip may have left the row it was
+// read on (capture-darwin.ts), and a filter on the picture is looked for, once a second, one edge at a time, and believed at
+// the third look in a row that shows it.
+const QUIET_AFTER = 12_000
 const FILTER_EVERY = 1000
 const FILTER_LOOKS = 3
 // Files beside Wow.exe that a program changing the game's picture puts there (ReShade and its kind load as one of these).
@@ -134,7 +135,7 @@ export function startLink(
   // When the last block was read, or could first have been, and the looks for a filter: the edge looked at, how many in a row showed it.
   let blockAt = 0, filterLookedAt = 0, filterEdge = 0, filterLooks = 0, filterTold = false, filteredAt = -Infinity
   const lookForFilter = (window: WindowHandle, now: number): void => {
-    if (now - blockAt < FILTER_AFTER || now - filterLookedAt < FILTER_EVERY) return
+    if (now - blockAt < QUIET_AFTER || now - filterLookedAt < FILTER_EVERY) return
     filterLookedAt = now
     const size = clientSize(window) // only Windows tells it
     if (!size) return
@@ -229,7 +230,7 @@ export function startLink(
     if (now - edgeSeenAt > EDGE_KEPT) edge = EDGES[(EDGES.indexOf(edge) + 1) % EDGES.length]!
     waiting = true
     const window = hwnd
-    void readRowLater(window, edge)
+    void readRowLater(window, edge, now - blockAt >= QUIET_AFTER)
       .then((row) => row && hwnd === window && onRow(window, row, Date.now()))
       .finally(() => (waiting = false))
     return READ_EVERY

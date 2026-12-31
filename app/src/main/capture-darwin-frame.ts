@@ -40,6 +40,16 @@ export function contentTop(
   return { top: expected, confirmed: false }
 }
 
+/** The same once blocks no longer come: a row that is only partly the strip reads over a clear sky or in the dark, and no
+ * more over a street, on a game macOS scales to the screen. A look that finds no strip leaves the row known before. */
+export function topAgain(
+  frame: { height: number; scale: number; titleBar: number; top: number; confirmed: boolean },
+  row: (y: number) => Buffer,
+): { top: number; confirmed: boolean } {
+  const found = contentTop(frame, row)
+  return found.confirmed || !frame.confirmed ? found : { top: frame.top, confirmed: true }
+}
+
 export function inContent(frame: { width: number; height: number; top: number }, x: number, y: number, width: number, height: number): boolean {
   return [x, y, width, height].every(Number.isSafeInteger) && x >= 0 && y >= 0 && width > 0 && height > 0
     && x + width <= frame.width && y + height <= frame.height - frame.top
