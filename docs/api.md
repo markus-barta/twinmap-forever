@@ -50,7 +50,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every release that adds something. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, `"fold"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, `"fold"`, `"route"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -60,6 +60,9 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | `me:Marks(key, def)` | Marks on Twinmap's map. |
 | `me:Workspace(key, def)` | A workspace the player can add with a click. |
 | `me:Notice(key, def)` | A line in the app's Attention. `me:Notice(key)` takes it away. |
+| `me:Route(def)` | Twinmap's route: the stops Next stop and the map walk. `me:Route()` or `me:ClearRoute()` takes yours away. |
+| `me:RouteNext(n)` | The stop to walk to, counted from 1. |
+| `me:AdvanceRoute()` | On to the stop after. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
 
@@ -293,6 +296,47 @@ A notice is one line in the app's Attention, with your addon's name, for somethi
 - The player can close one: it comes back when you change its text. They go at a `/reload`, so put them up again if they still hold. Nothing goes out during a fight.
 - An addon the player turned off in the app's Settings shows no notices.
 
+### A route
+
+Next stop and the line on the map follow Twinmap's own route, the one kept from one run to the next. A guide of yours shows steps; it does not fill that plate. To fill it, set the route:
+
+```lua
+me:Route({
+  stops = {
+    { map = 1429, x = 0.421, y = 0.659, title = "Goldshire" },
+    { place = { map = 1413, x = 0.512, y = 0.298 }, title = "The Crossroads" },
+  },
+  next = 1, -- the stop to walk to, counted from 1; may be left out
+})
+-- A stop done: on to the next, or say which one.
+me:AdvanceRoute()
+me:RouteNext(2)
+-- The last remaining stops, as they stand now:
+me:Route({ stops = remaining })
+me:ClearRoute() -- or me:Route()
+```
+
+| In `def` | |
+|---|---|
+| **`stops`** | The places, in the order to walk them. 30 at most, as Twinmap's own route. |
+| `next` | The stop to walk to, counted from 1. Past the last: the route is complete. Left out: the first, or where the player is when Twinmap has these very stops already. |
+
+| A stop | |
+|---|---|
+| **`title`** | Its name. `name` is taken as well. |
+| **`map`**, **`x`**, **`y`** | As a `place`: the game's map and 0 to 1. Or give `place = { map, x, y }`. |
+
+- The owner is your addon's folder, the `id` of `Register`. Twinmap writes it on the route.
+- An empty route, or a route you set, you may replace, move on or clear. A route the player made, and a route another addon set, stay as they are: your call still gives back `true` (Twinmap has your word), and Next stop does not change. Ask the player to Clear, then set the route again.
+- If the player adds, moves or takes away a stop, the route is theirs: you no longer replace it.
+- Skip, Arrive and a step the game walked keep you as owner, so you can still move `next` on.
+- `AdvanceRoute` goes on to the stop after the one you last gave, and never takes back a player who is further on already. `RouteNext` goes to the stop you say, back too.
+- The same route again changes nothing, so you may call `Route` whenever your list may have changed. A route the player cleared stays away until your list changes: a step on the old one does not bring it back. To put the same one back, for a button of yours: `ClearRoute()`, then `Route`.
+- `ClearRoute` takes away only a route you set.
+- An addon the player turned off in Settings does not change the route.
+- The route stays after a `/reload`, but your addon starts anew: set the route again before `RouteNext` or `AdvanceRoute`, which give back `nil` until then.
+- It goes out every 3 seconds at most, as it stands then, and not during a fight.
+
 ## Blocks
 
 A block is a table with a `type`. In bold what must be there. `false` is the same as leaving a field out, so `tone = low and "bad"` is fine.
@@ -358,6 +402,7 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | A workspace | 4 columns, 4 cells a column, 12 panels |
 | Marks | 500 a map, 48 KB a set |
 | Notices | 3 of an addon at once, 6 new or changed in a minute, 100 characters |
+| A route | 30 stops, 60 characters a title |
 | A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
 | Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block. In a guide: 200 the title of a guide or a step, `why`, a line or a label, 600 a step's note, 100 a chapter or a group, 300 an `id` |
 | `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |

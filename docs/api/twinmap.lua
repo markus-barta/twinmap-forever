@@ -243,6 +243,33 @@ function Provider:Workspace(key, def) end
 ---@return true? done
 ---@return string? why
 function Provider:Notice(key, def) end
+---@class TwinmapRouteStop
+---@field title? string its name; `name` is taken as well
+---@field name? string
+---@field map? integer the game's uiMapID, with x and y
+---@field x? number 0 to 1
+---@field y? number 0 to 1
+---@field place? TwinmapPlace
+---@class TwinmapRouteDef
+---@field stops TwinmapRouteStop[] in the order to walk them, 30 at most
+---@field next? integer the stop to walk to, counted from 1; left out: the first, or where the player is on these very stops
+---Twinmap's route, as Next stop and the map show it. With no def, takes yours away.
+---@param def? TwinmapRouteDef
+---@return true? done
+---@return string? why
+function Provider:Route(def) end
+---The stop to walk to, counted from 1. Only on a route you set.
+---@param n integer
+---@return true? done
+---@return string? why
+function Provider:RouteNext(n) end
+---On to the stop after the one you last gave; never back. Only on a route you set.
+---@return true? done
+---@return string? why
+function Provider:AdvanceRoute() end
+---Takes away a route you set. A route the player made stays.
+---@return true? done
+function Provider:ClearRoute() end
 
 ---@class TwinmapV1
 ---@field version integer goes up with every addition
@@ -253,7 +280,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select", "fold"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select", "fold", "route"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

@@ -2,6 +2,35 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.16.0 - 2026-12-31
+
+### New
+
+- **Zone exits.** A sign on the map shows where you go from one zone into the next: 70 places, from passes, roads and tunnels to city gates, lifts and portals, in 2D and in 3D. Rest the pointer on one for the names of its zones, or click it for the way there. Filters > World > Zone exits turns them off.
+- **Library books.** The 38 library books of WoW: Forever are on the map, each where it lies. A book in your bags or bank is dark, with a tick, and one you have handed in goes away. Click a book for the way there, or to add it to your route. Filters > World > Library books turns them off.
+- **How rested your characters are.** The list of characters, at the start of the top row, now shows the experience of each one and how much of a level is rested by now, with the game closed too. A character shows it once you have played it with this version.
+- **Icon size.** In Settings > Appearance, make the icons of the map smaller or larger, from 50% to 150%. Your computer and your phone each keep their own size. Bosses and My pins stay as they are.
+- **Zygor in the Guide panel.** Twinmap now follows the guide you have open in Zygor, step by step, and numbers its steps on the map. Back, Next and the choice between your open guides work from Twinmap.
+- **Workspaces from your addons.** An addon can now suggest a workspace with its panels and Twinmap's, all in place. In Edit layout, the + beside the workspaces lists them, and a click adds one. The workspaces you have are not touched.
+- **More in the panels of other addons.** Where an addon uses it, you can select a row of a list, so that its buttons act on that row, and fold a group with a click. For addon authors: `docs/api.md` tells how.
+- **Routes from other addons.** An addon can now fill your route in Twinmap and move it on as you go. It never replaces a route you made yourself. Nobody has tried it in the real game yet: if something looks wrong, tell us with Feedback.
+
+### Changed
+
+- **Long ways on foot take the roads.** They went straight across fields and rivers. To keep to the roads even more, choose Prefer roads in Settings > Appearance > Paths on foot. The distances on foot follow it too.
+- **A smaller Guide panel.** Beside the map, with no guide open, it is now only as tall as its text. A click on its title folds it, and Twinmap remembers.
+- **The log in Feedback.** When the link to the game is lost, or after Twinmap stopped unexpectedly, Feedback now has Add the log ticked and says why. Untick it to leave the log out.
+- **What Help improve Twinmap sends.** With it on, Twinmap now also tells us when a part of it stopped unexpectedly, and with which error.
+
+### Fixed
+
+- **Panels stuck on "Waiting for".** The panels of other addons could stay empty for good when the addon had lost its saved data, or when the game's folder had been copied. Twinmap now repairs this by itself: after a copy, it takes about a minute the first time you open it.
+- **Day and night in 3D.** Some zones were almost as bright at night as at noon, and Moonglade was red. Night is now as dark everywhere. The view also keeps the right hour when the link to the game is lost.
+- **Vendor prices.** In the Auction House, many weapons and armour, most of them new in WoW: Forever, had a wrong vendor price, often 0. Twinmap now works it out as the game does.
+- **A Guide panel that went away.** If your guide came only from an addon made for Twinmap, the Guide panel left your workspaces each time you opened the app.
+- **Downloads for Mac and Linux.** After a new version, their buttons could answer Not Found for hours. They now always give you an app, which then updates itself.
+- **Small things.** The Defense line of the Character panel showed a colour code, the rested part of the experience bar started too far to the left, and an icon of the map could stay empty until you opened Twinmap again.
+
 ## 1.15.0 - 2026-12-28
 
 ### New

@@ -27,6 +27,8 @@ test('a route of five stops comes back from what was saved as it was, and anythi
   expect(routeFrom('not json')).toEqual(noRoute())
   expect(routeFrom('{"stops":[{"name":"x"},7],"next":3}')).toEqual(noRoute())
   expect(routeFrom(JSON.stringify({ stops: [stop('a', 1), { name: 'broken', continent: 4, at: { x: 1, y: 1 } }], next: 9 }))).toEqual({ stops: [stop('a', 1)], next: 1, sent: false })
+  expect(routeFrom(JSON.stringify({ ...five(), owner: 'Questmeister' })).owner).toBe('Questmeister')
+  expect(routeFrom(JSON.stringify({ ...five(), owner: 'bad:id' })).owner).toBeUndefined()
 })
 
 test('stops are taken away and moved, and any change means the game no longer has the route', () => {
@@ -63,6 +65,10 @@ test('the band tells every state of the stop ahead', () => {
   expect(bandOf(walked, null, true)).toEqual({ state: 'complete' })
   expect(advance(walked)).toBe(walked)
   expect(addStop(walked, stop('new', 9)), 'a route walked to its end starts anew').toEqual({ stops: [stop('new', 9)], next: 0, sent: false })
+  expect(addStop({ ...five(), owner: 'Questmeister' }, stop('f', 5)).owner, 'a stop the player adds makes the route theirs').toBeUndefined()
+  expect(removeStop({ ...five(), owner: 'Questmeister' }, 0).owner).toBeUndefined()
+  expect(moveStop({ ...five(), owner: 'Questmeister' }, 1, 2).owner).toBeUndefined()
+  expect(advance({ ...five(), owner: 'Questmeister' }).owner, 'walking on keeps the owner').toBe('Questmeister')
 })
 
 test('a route goes to the game with every stop on its zone map and how near counts as there', () => {

@@ -34,8 +34,8 @@ test('a client with no way to ask for an addon takes any id', async () => {
 
 test('version, Has, and nothing on trial', async () => {
   const addon = await load(null);
-  assert.equal(addon.lua(`local out = { api.version, api.Has("panel"), api.Has("feed"), api.Has("marks"), api.Has("chart"), api.Has(), api.Has(SECRET), api.experimental == nil }
-    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '3 true true true false false false true');
+  assert.equal(addon.lua(`local out = { api.version, api.Has("panel"), api.Has("feed"), api.Has("marks"), api.Has("route"), api.Has("chart"), api.Has(), api.Has(SECRET), api.experimental == nil }
+    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '3 true true true true false false false true');
 });
 
 test('TwinmapAPI is the one new global name, whatever is done with it', () => {

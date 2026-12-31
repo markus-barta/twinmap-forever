@@ -1,8 +1,10 @@
 // What the app keeps for every screen that shows it, its own window and a phone on the home
-// network alike: the route, My pins and the shopping lists (M10-F4), the searches and favorites of the Auction House (M26-F8). One copy, held by the main process and written to a file;
+// network alike: the route, My pins and the shopping lists (M10-F4), the searches and favorites of the Auction House (M26-F8),
+// and which routes of other addons were taken already (addon-route.ts). One copy, held by the main process and written to a file;
 // a screen that changes one tells the app, and the app tells every screen.
 // The route and My pins are of the character in the game: each keeps its own, by the same name the sheet uses. The shopping
 // lists and the Auction House stay for the whole account. Until a character is known, the copy is the one kept before.
+import { askedFrom, type Asked } from './addon-route'
 import { ahKeptFrom, type AhKept } from './ah-kept'
 import { noRoute, routeFrom, type Route } from './route'
 import { savedFrom, type SavedPin } from './saved'
@@ -14,6 +16,7 @@ export interface Kept {
   pins: SavedPin[] | null
   shopping: ShoppingLists | null
   auction: AhKept | null
+  asked: Asked | null
 }
 
 export type KeptKey = keyof Kept
@@ -36,12 +39,13 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 /** What was kept, as a file or a screen gives it, checked. Whatever is not readable was never kept. */
 export function keptFrom(read: unknown): Kept {
-  const { route, pins, shopping, auction } = (typeof read === 'object' && read ? read : {}) as Record<string, unknown>
+  const { route, pins, shopping, auction, asked } = (typeof read === 'object' && read ? read : {}) as Record<string, unknown>
   return {
     route: typeof route === 'object' && route ? routeFrom(JSON.stringify(route)) : null,
     pins: Array.isArray(pins) ? savedFrom(JSON.stringify(pins)) : null,
     shopping: typeof shopping === 'object' && shopping ? shoppingFrom(JSON.stringify(shopping)) : null,
     auction: typeof auction === 'object' && auction ? ahKeptFrom(JSON.stringify(auction)) : null,
+    asked: typeof asked === 'object' && asked ? askedFrom(JSON.stringify(asked)) : null,
   }
 }
 
@@ -50,6 +54,7 @@ export function keep(kept: Kept, key: unknown, value: unknown): Kept {
   if (key === 'route') return { ...kept, route: routeFrom(JSON.stringify(value ?? null)) }
   if (key === 'pins') return { ...kept, pins: savedFrom(JSON.stringify(value ?? null)) }
   if (key === 'shopping') return { ...kept, shopping: shoppingFrom(JSON.stringify(value ?? null)) }
+  if (key === 'asked') return { ...kept, asked: askedFrom(JSON.stringify(value ?? null)) }
   if (key === 'auction') return { ...kept, auction: ahKeptFrom(JSON.stringify(value ?? null)) }
   return kept
 }

@@ -27,6 +27,8 @@ export interface Route {
   loop?: true
   /** The game had the loop to its end: it is to be sent once more, for the next round. The addon only knows routes that end. */
   again?: true
+  /** The addon that set this route, by its folder name. Missing: the player made it. */
+  owner?: string
 }
 
 export const MAX_STOPS = 30
@@ -54,7 +56,8 @@ export function routeFrom(saved: string | null): Route {
     const loop = read.loop === true && stops.length > 1
     const next = number(read.next) ? Math.max(0, Math.min(Math.floor(read.next), stops.length - +loop)) : 0
     const sent = read.sent === true && number(read.t)
-    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}), ...(loop && { loop }), ...(loop && !sent && read.again === true && { again: true }) } : noRoute()
+    const owner = typeof read.owner === 'string' && /^[^:/\\<>"|?*]{1,80}$/.test(read.owner) ? read.owner : undefined
+    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}), ...(loop && { loop }), ...(loop && !sent && read.again === true && { again: true }), ...(owner && !loop && { owner }) } : noRoute()
   } catch {
     return noRoute()
   }

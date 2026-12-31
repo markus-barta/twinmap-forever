@@ -14,8 +14,10 @@
   import type { LogQuest, QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
+  import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
+  import type { GameMap } from '../../shared/maps'
   import { kept } from './kept.svelte'
-  import { demo, inApp } from './web'
+  import { demo, inApp, TILES } from './web'
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
@@ -109,6 +111,15 @@
   const setRoute = (to: Route): void => {
     keptRoute.value = to
   }
+  // The maps of the game: an addon's stops come as a map and a percent of it, and need these to be placed.
+  let maps = $state.raw<GameMap[]>([])
+  $effect(() => {
+    if (!mapReady || maps.length) return
+    void fetch(`${TILES}/maps.json`)
+      .then((answer) => answer.json() as Promise<GameMap[]>)
+      .then((list) => (maps = list))
+      .catch(() => {})
+  })
   // The shopping lists (M10-F4), kept the same way: a + puts a recipe or an item on the list of the character picked.
   const keptShopping = kept('shopping', shoppingFrom)
   const addToList = (item: number, spell?: number): void => {
@@ -247,6 +258,20 @@
     setRoute(advance(route))
     if (route.sent && route.t) void window.twinmap.sendStep({ t: route.t, at: route.next + 1 })
   }
+  // A route another addon set (TwinmapAPI.v1, me:Route): Next stop and the line on the map follow it. A route the player
+  // made, or one of another addon, is left as it is. Each thing asked is done once, whatever the link does in between.
+  const keptAsked = kept('asked', askedFrom)
+  const addonRoutes = $derived(live ? addonRoutesFrom(link?.state.sections.addonroute) : [])
+  $effect(() => {
+    if (!keptRoute.heard || !keptAsked.heard || !ext) return
+    const { route: to, done } = hearAddons(route, keptAsked.value, addonRoutes, maps, ext.off)
+    if (done === keptAsked.value) return
+    keptAsked.value = done
+    if (to === route) return
+    setRoute(to)
+    if (to.sent && to.t) void window.twinmap.sendStep({ t: to.t, at: to.next + 1 })
+    else if (route.sent || (gameRoute && to.stops !== route.stops)) void window.twinmap.sendRoute(false)
+  })
   // The game may still have the route as it was before the last change here: it is let go there too.
   function clear(): void {
     if (route.sent || gameRoute) void window.twinmap.sendRoute(false)
