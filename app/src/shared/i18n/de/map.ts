@@ -62,6 +62,7 @@ export default {
       ore: 'Erze',
       herbs: 'Kräuter',
       fishing: 'Angeln',
+      lockpicking: 'Schlossknacken',
       zones: 'Ortsnamen',
       relief: 'Relief',
       levels: 'Zonenstufen',

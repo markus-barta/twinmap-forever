@@ -270,6 +270,28 @@ test('the panels of other addons in sight are asked of the game, once it has hea
   expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 }, row: true } }])
 })
 
+test("the game's own areas are asked of the addon only while a screen draws them, and again after a start", async () => {
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(join(addon, 'TwinmapForever.toc'), '## Version: 1.5.0\n## X-Channel: 2\n')
+  const asked = (): unknown[] => h.sent.filter((s) => 'questareas' in s && !('sync' in s)).map((s) => s.questareas)
+  await start()
+  await ask('quest-areas', false)
+  await until(() => h.sent.some((s) => 'sync' in s))
+  expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ questareas: false })
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(asked()).toEqual([])
+  await ask('quest-areas', true)
+  await ask('quest-areas', true)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(asked()).toEqual([true])
+  h.held = true // the font is held: told once it is free
+  await ask('quest-areas', false)
+  h.held = false
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(asked()).toEqual([true, false])
+})
+
 test('a font held by another program as the app starts: the start send goes at a later look, and the panels are asked for', async () => {
   const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
   mkdirSync(addon, { recursive: true })

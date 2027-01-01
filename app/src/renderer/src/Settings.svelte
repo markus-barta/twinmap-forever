@@ -21,7 +21,7 @@
   import { again, setAgain } from './follow.svelte'
   import { RETURNS, type Return } from '../../shared/follow'
   import { ARROW, ARROW_SIZES, ICON_SIZES } from './look'
-  import { mapLook, mapLooks, objectiveLooks, objectives, icons, packs, questieHere, setIconSize, setMapLook, setObjectiveLook, setPack } from './packs.svelte'
+  import { mapLook, mapLooks, objectiveLooks, objectives, icons, packs, questieHere, setIconSize, setMapLook, setObjectiveLook, setObjectiveProgress, setPack } from './packs.svelte'
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
   import { QUALITIES, QUALITY_NAMES, qualityOf, type Quality } from '../../shared/quality'
   import { around, langNow, metresOn, metricOffered, num, t, type Key } from '../../shared/i18n'
@@ -261,6 +261,10 @@
       <div class="setting">
         <label class="choice">{t('settings.objectives.label')} <select class="field size" value={objectives.look} onchange={(e) => setObjectiveLook(e.currentTarget.value as typeof objectives.look)}>{#each objectiveLooks as look (look)}<option value={look}>{t(`settings.objectives.${look}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.objectives.hint')}</p>
+        <!-- How far each quest is, as the game words it: off until asked for. -->
+        <label class="choice"><input type="checkbox" class="check" checked={objectives.tips} onchange={(e) => setObjectiveProgress('tips', e.currentTarget.checked)} />{t('settings.objectives.tips')}</label>
+        <label class="choice"><input type="checkbox" class="check" checked={objectives.list} onchange={(e) => setObjectiveProgress('list', e.currentTarget.checked)} />{t('settings.objectives.list')}</label>
+        <p class="hint">{t('settings.objectives.listHint')}</p>
       </div>
       {/if}
     {:else if cat === 'graphics'}

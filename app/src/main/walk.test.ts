@@ -44,13 +44,15 @@ test('from one point to many in one search: behind the wall of Stormwind is furt
   expect(find.far(GOLDSHIRE, [south, NORTHSHIRE], 600), 'not past the reach').toEqual([toSouth, null])
 })
 
-test('a long way takes the road: to Sentinel Hill over the bridge of Westfall, not straight across the river', () => {
-  const bridge: Yards = [-9840, 876], hill: Yards = [-10510, 1045]
-  for (const find of [walker(shipped), walker(shipped, PREFER_ROADS)]) {
+test('a long way takes the road: to Sentinel Hill by the road of Elwynn, and with roads preferred over the bridge of Westfall', () => {
+  // As Shortest Path 1.62.8 walks it (FindSync): a yard off the road at 1.5 it fords the river under the bridge, at 2.5 it does not.
+  const road: Yards = [-9747, 402], bridge: Yards = [-9840, 876], hill: Yards = [-10510, 1045]
+  for (const [find, by] of [[walker(shipped), [road]], [walker(shipped, PREFER_ROADS), [road, bridge]]] as const) {
     const walk = find(GOLDSHIRE, hill)!
-    expect(Math.min(...walk.points.map((p) => crow(p, bridge)))).toBeLessThan(40)
+    for (const place of by) expect(Math.min(...walk.points.map((p) => crow(p, place)))).toBeLessThan(40)
     expect(walk.yards).toBeLessThan(crow(GOLDSHIRE, hill) * 1.5)
   }
+  expect(Math.min(...walker(shipped, 1)(GOLDSHIRE, hill)!.points.map((p) => crow(p, road))), 'straight on, were the road worth nothing').toBeGreaterThan(40)
 })
 
 test('with roads preferred a way is as long or longer, and what was within the reach still is', () => {
@@ -139,7 +141,7 @@ test('floors packed by columns are put back in the layout of before, and those a
   const packed = floorsOf(columns).filter((s) => s[0] === ':')
   expect(packed.length).toBeGreaterThan(5)
   for (const s of packed) expect(plainFloors(s).slice(0, 60)).toMatch(/^[A-Za-z0-9+/]+$/)
-  expect(floorsOf(shipped).every((s) => plainFloors(s) === s)).toBe(true)
+  expect(floorsOf(format4).every((s) => plainFloors(s) === s)).toBe(true)
   // The ways are those of the grid shipped, but for what the new bake moved.
   for (const [a, b] of [[GOLDSHIRE, NORTHSHIRE], [[-9600, -200], [-8800, 700]], [[-9740, 120], [-9828, 124]]] as [Yards, Yards][]) {
     const there = walker(shipped)(a, b)!.yards
@@ -170,14 +172,23 @@ test('a folder with no Shortest Path Forever in it gives no grid', () => {
   expect(readAddonNav(join(__dirname, 'nowhere'), 0)).toBeNull()
 })
 
-test('the grid shipped is the one of Shortest Path Forever 1.59.5, and says so from the head of its files', () => {
+test('the grid shipped is the one of Shortest Path Forever 1.62.8, and says so from the head of its files', () => {
   expect(shipped.format).toBe(4)
-  expect(shipped.from).toBe('Shortest Path Forever 1.59.5')
+  expect(shipped.from).toBe('Shortest Path Forever 1.62.8')
   const grid = gridOf(join(__dirname, '..', '..', 'resources', 'nav'))
-  expect(grid).toContain('"from":"Shortest Path Forever 1.59.5"')
+  expect(grid).toContain('"from":"Shortest Path Forever 1.62.8"')
   expect(grid).toContain(shipped.source[1]!) // the bake: another bake of the same version is another grid
   expect(grid).not.toContain('"packed"')
   expect(gridOf(join(__dirname, 'nowhere'))).toBe('\n\n') // one line a world
+})
+
+test('the yards of a walk priced among the drops are read without their mark: through Orgrimmar, and into the Tower of Azora', () => {
+  // From 1.62 a dry walk round a corner is told as a drop, with 2048 added to its yards: read as they are, no way takes it.
+  const kalimdor = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav1.json'), 'utf8'))!
+  expect(walker(kalimdor)([1632.1, -4382], [1579.8, -4098])!.yards).toBeLessThan(380) // 366, and 416 without those walks
+  // Up into the tower as well as out of it: with the grid of 1.59.5 there was no way in from the north and the east.
+  const find = walker(shipped), tower = elwynn(64.6, 69.3)
+  for (const from of [elwynn(48.9, 41.6), elwynn(81.4, 66.1)]) expect(find(from, tower)!.yards).toBeLessThan(find(tower, from)!.yards * 1.2)
 })
 
 test('on Zephras Isle the way from the zeppelins\' tower follows the ground, on the grid of the island', () => {
@@ -229,12 +240,12 @@ test.each([['shipped', shipped], ['of format 3', format3], ['with floors by colu
 })
 
 test('a character in Stormwind is not put on the ground the grid keeps under the city', () => {
-  // A street of the Trade District, then a cell on: a wall in the grid, with only the ground 38 yards under.
-  const track = walker(shipped).track(), street: Yards = [-8839.8, 696.6], wall: Yards = [-8847.7, 696.6]
-  expect(walker(shipped).heights(wall)).toEqual([60])
-  expect(track(street)).toMatchObject({ z: 98, over: 0 })
+  // The floor of the cathedral, then a cell on: a wall in the grid, with only the ground 34 yards under.
+  const track = walker(shipped).track(), floor: Yards = [-8506.5, 851.5], wall: Yards = [-8498.5, 851.5]
+  expect(walker(shipped).heights(wall)).toEqual([74])
+  expect(track(floor)).toMatchObject({ z: 108, over: 0 })
   expect(track(wall)).toBeNull()
-  expect(track(street)).toMatchObject({ z: 98, over: 0 })
+  expect(track(floor)).toMatchObject({ z: 108, over: 0 })
 })
 
 test('where floors lie over one another, the height of an end says which one the way ends on', () => {

@@ -62,6 +62,7 @@ export default {
       ore: 'Руда',
       herbs: 'Травы',
       fishing: 'Рыбная ловля',
+      lockpicking: 'Вскрытие замков',
       zones: 'Названия мест',
       relief: 'Рельеф',
       levels: 'Уровни зон',

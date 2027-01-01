@@ -51,6 +51,7 @@ export type Yards = [number, number]
 const symbolAt = (s: string, i: number): number => B64[s.charCodeAt(i)]!
 const inflated = (blocks: string[]): string => Buffer.concat(blocks.map((b) => inflateSync(Buffer.from(b, 'base64')))).toString('latin1')
 const PLAIN = /^[A-Za-z0-9+/]*$/
+const WALK_MARK = 2048 // as Shortest Path's Routing/PathGrid.lua has it
 
 /**
  * The floors of a cluster of format 4 in the layout the reader below knows. From 1.61 Shortest Path Forever packs them
@@ -646,7 +647,8 @@ export function walker(nav: NavData, offroad = OFFROAD): Walker {
     for (const base of bases) stepsOut(base)
     const drops = num(s, pos, 3)
     pos += 3
-    for (let i = 0; i < drops; i++, pos += 8) add(num(s, pos, 3), sym(s, pos + 3) - 8, sym(s, pos + 4) - 8, sym(s, pos + 5), num(s, pos + 6, 2))
+    // From 1.62 a dry walk round a corner is priced among the drops, with WALK_MARK added to its yards.
+    for (let i = 0; i < drops; i++, pos += 8) add(num(s, pos, 3), sym(s, pos + 3) - 8, sym(s, pos + 4) - 8, sym(s, pos + 5), num(s, pos + 6, 2) % WALK_MARK)
     into(c)
   }
 
@@ -797,8 +799,9 @@ export function walker(nav: NavData, offroad = OFFROAD): Walker {
       const [gx, gy, c] = placeOf(here)
       const relax = (next: number, tx: number, ty: number, into: Cluster, target: number, drop: number): void => {
         if (done.has(next) || (within && !within.has(Math.floor(next / KEY)))) return
-        // Yards walked: dearer off the road, the map's own price in water, a drop at its own.
-        const step = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (1 + (offroad - 1) * (1 - into.road[target]! / 63)) * (into.val[target] === 2 ? nav.swim : 1) * (dear ? dear.at(tx, ty) : 1)
+        // Yards walked: the map's own price in water, a drop at its own; all of it dearer off the road, as Shortest Path has it.
+        const walks = drop > 0 ? drop : cell * (tx !== gx && ty !== gy ? Math.SQRT2 : 1) * (into.val[target] === 2 ? nav.swim : 1)
+        const step = walks * (1 + (offroad - 1) * (1 - into.road[target]! / 63)) * (dear ? dear.at(tx, ty) : 1)
         if (walked + step >= (cost.get(next) ?? Infinity)) return
         cost.set(next, walked + step)
         came.set(next, here)

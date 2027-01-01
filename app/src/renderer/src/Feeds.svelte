@@ -10,6 +10,7 @@
   import type { Continent } from '../../shared/maps'
   import ExtValue, { askNames } from './ExtValue.svelte'
   import Glyph from './Glyph.svelte'
+  import { under } from './under'
 
   // who: the name of the character in game. live: the game is telling. seen: in sight, the clock runs. folds: on a phone, its
   // title folds it, and folded is said back. choosing: the list of Choose is open.
@@ -71,17 +72,7 @@
   const more = (r: Row): boolean => !!r.feed?.lines?.length || (typeof r.feed?.value === 'string' && r.feed.value.length > 18)
   const go = (spot: { continent: Continent; at: Point }, title: string): void => onplace({ ...spot, title })
 
-  // Choose: in the top layer, under its button, or over it where there is more room above.
-  let list = $state<HTMLElement>()
-  function place(button: HTMLElement): void {
-    const r = button.getBoundingClientRect(), below = innerHeight - r.bottom, up = below < 260 && r.top > below
-    const width = Math.min(320, innerWidth - 16)
-    list!.style.left = `${Math.max(8, Math.min(r.right - width, innerWidth - width - 8))}px`
-    list!.style.width = `${width}px`
-    list!.style.top = up ? '' : `${r.bottom + 4}px`
-    list!.style.bottom = up ? `${innerHeight - r.top + 4}px` : ''
-    list!.style.maxHeight = `${(up ? r.top : below) - 12}px`
-  }
+  let list = $state<HTMLElement>() // of Choose
   const valueOf = (id: string): Value | undefined => told.panels[id]?.feed?.value
 </script>
 
@@ -94,7 +85,7 @@
     {#if folds}
       <button class="whole" aria-expanded={!folded} onclick={() => (folded = !folded)}><span class="t">{t('app.feeds.title')}</span><Glyph name={folded ? 'plus' : 'minus'} size={14} /></button>
     {:else}<span class="t">{t('app.feeds.title')}</span>{/if}
-    <button class="btn choose" popovertarget="feeds-choose" aria-expanded={choosing} onclick={(e) => place(e.currentTarget)}>{t('app.feeds.choose')}</button>
+    <button class="btn choose" popovertarget="feeds-choose" aria-expanded={choosing} onclick={(e) => under(e.currentTarget, list!, 320)}>{t('app.feeds.choose')}</button>
   </h2>
   <ul
     class="menu choosing"
@@ -364,14 +355,6 @@
     text-align: right;
   }
 
-  /* Choose: in the top layer, where the panel cannot cut it. */
-  .choosing {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    overflow-y: auto;
-    color: var(--text);
-  }
   .choosing .item {
     cursor: pointer;
   }

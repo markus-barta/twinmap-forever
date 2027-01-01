@@ -1,4 +1,4 @@
-// The pictures of the pins of services, ore, herbs and fishing, taken from the player's own game and kept
+// The pictures of the pins of services, ore, herbs, fishing and lockpicking, taken from the player's own game and kept
 // beside the tiles as PNG files: what the minimap shows for who offers a service, the cursor of
 // the game over a herb or a vendor, for a vein the picture of its ore, for a herb its own on a
 // dark disc (the cursor where its picture is missing), for a fishing pool the fish it gives (a fishing
@@ -20,8 +20,8 @@ const TRACKING = { flight: 136456, inn: 136458, bank: 136453, auction: 136452, s
 /** Interface/Minimap/POIIcons: the game's sheet of the icons of its maps' points, 14 cells of 18 pixels a row. The
  * battlegrounds' bases, towers, graveyards and flags are drawn from it, the cell the game gives (shared/battleground.ts). */
 const POI_ICONS = 136441
-/** Interface/Cursor: the picture beside the pointer. `ore` is for a vein whose ore has no picture. */
-const CURSORS = { herbs: 131018, vendors: 131014, ore: 131025 }
+/** Interface/Cursor: the picture beside the pointer. `ore` is for a vein whose ore has no picture, `lockpicking` the padlock the game shows over a lock to pick. */
+const CURSORS = { herbs: 131018, vendors: 131014, ore: 131025, lockpicking: 131026 }
 const ITEM_FILE = 841626, ITEM_ICON = 7 // the table of the items, and its column with the number of the picture
 const HEARTHSTONE = 6948 // the item: its picture, on a disc as a herb's, marks the inn the stone is bound at
 // The game keeps many small pictures on large sheets. Two tables say where each is: the sheets (their file) and
@@ -38,7 +38,7 @@ const SHEET_NAMES: Record<string, string> = {
 }
 /** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again,
  * and so is one made before a fish came into the table of fishing (its picture is new). */
-export const ICONS_MADE = `made-11-${Object.keys(FISH).length}`
+export const ICONS_MADE = `made-12-${Object.keys(FISH).length}`
 
 const SIZE = 32 // of an icon cut from an item's picture: the size of the others
 const FRAME = 5 // pixels of border an item's picture has on each side, of 64

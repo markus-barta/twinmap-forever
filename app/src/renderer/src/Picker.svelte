@@ -138,6 +138,8 @@
     top: calc(100% + 6px);
     z-index: 2500;
     width: 330px;
+    max-height: calc(100dvh - 58px); /* down to 12 px from the bottom of the window: more characters than that scroll */
+    overflow-y: auto;
     padding: 6px 0;
     background: var(--float);
     box-shadow:

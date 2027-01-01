@@ -57,6 +57,9 @@ function ns.QuestRow(id, hidden)
   return { id = id, done = Try(C_QuestLog and C_QuestLog.IsComplete, id) and true or false, o = objectives }
 end
 
+-- The game's tags of a quest of a dungeon, and of a raid (any, of 10, of 25).
+local DUNGEON = { [81] = true, [62] = true, [88] = true, [89] = true }
+
 local function BuildQuests()
   local modules = QuestieLoader and QuestieLoader._modules
   if modules and modules.QuestieMap and modules.ActiveQuests then return end
@@ -64,13 +67,18 @@ local function BuildQuests()
   local count = C_QuestLog and C_QuestLog.GetNumQuestLogEntries or GetNumQuestLogEntries
   if not count then return end
   local rows = Num(Try(count)) or 0
-  local log = {}
+  local log, dungeons = {}, {}
   for i = 1, rows do
     local id = RowAt(i)
-    if id then log[#log + 1] = ns.QuestRow(id) end
+    if id then
+      log[#log + 1] = ns.QuestRow(id)
+      local tag = Try(C_QuestLog and C_QuestLog.GetQuestTagInfo, id)
+      if type(tag) == "table" and DUNGEON[Num(tag.tagID) or 0] then dungeons[#dungeons + 1] = id end
+    end
   end
+  table.sort(dungeons)
   table.sort(log, function(a, b) return a.id < b.id end)
-  return { log = log, heads = ns.LogHeads() }
+  return { log = log, heads = ns.LogHeads(), d = #dungeons > 0 and dungeons or nil }
 end
 
 -- Every five seconds, as what Questie shows.

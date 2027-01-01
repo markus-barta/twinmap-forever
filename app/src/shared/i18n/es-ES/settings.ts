@@ -145,7 +145,11 @@ export default {
     label: 'Objetivos',
     icons: 'Iconos',
     areas: 'Áreas',
-    hint: 'Las áreas, como en el mapa del juego, se dibujan alrededor de los lugares donde Questie sitúa cada objetivo.',
+    game: 'Áreas del juego',
+    hint: 'Las áreas, como en el mapa del juego, se dibujan alrededor de los lugares donde Questie sitúa cada objetivo. Las áreas del juego son las que dibuja su propio mapa.',
+    tips: 'Mostrar el progreso al pasar el ratón',
+    list: 'Mostrar los objetivos en la lista de misiones',
+    listHint: 'Los signos - y + junto a una misión ocultan y muestran sus objetivos en la lista.',
   },
 
   graphics: {

@@ -34,6 +34,19 @@ test('ore or herbs unticked before they were per character stay off for every ch
   expect(gatherFrom('nonsense', before)).toEqual({})
 })
 
+test('lockpicking is on for a rogue alone, until the player chooses', () => {
+  const rogue = 1, other = 0
+  expect([rogue, other, undefined].map((is) => gatherShown({}, 'Shade', 'lockpicking', is))).toEqual([true, false, false])
+  // A rogue who hides it keeps it hidden, also while the class is not read yet.
+  const off = gatherChosen({}, 'Shade', 'lockpicking', rogue, false)
+  expect(gatherShown(off, 'Shade', 'lockpicking', rogue)).toBe(false)
+  expect(gatherSettled(off, 'Shade', { lockpicking: undefined })).toBe(off)
+  // Another class may turn it on, for itself alone.
+  const on = gatherChosen({}, 'Mage', 'lockpicking', other, true)
+  expect(gatherShown(on, 'Mage', 'lockpicking', other)).toBe(true)
+  expect(gatherShown(on, 'Priest', 'lockpicking', other)).toBe(false)
+})
+
 test('choices that still differ are left as they are, the same object', () => {
   const c = gatherChosen({}, 'Mage', 'ore', 0, true)
   expect(gatherSettled(c, 'Mage', { ore: 0, herbs: 0 })).toBe(c)

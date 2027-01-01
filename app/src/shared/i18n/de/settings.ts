@@ -145,7 +145,11 @@ export default {
     label: 'Questziele',
     icons: 'Symbole',
     areas: 'Bereiche',
-    hint: 'Die Bereiche werden wie auf der Spielkarte um die Orte gezeichnet, an denen Questie jedes Questziel zeigt.',
+    game: 'Bereiche des Spiels',
+    hint: 'Die Bereiche werden wie auf der Spielkarte um die Orte gezeichnet, an denen Questie jedes Questziel zeigt. Die Bereiche des Spiels sind die seiner eigenen Karte.',
+    tips: 'Fortschritt beim Darüberfahren zeigen',
+    list: 'Questziele in der Questliste zeigen',
+    listHint: 'Mit - und + neben einer Quest blendest du ihre Questziele in der Liste aus und ein.',
   },
 
   graphics: {

@@ -12,13 +12,13 @@ export default {
     // Tooltip on the name of a group, which turns all its layers off or on. {group}: one of map.layers.groups.
     hideAll: 'Hide all {group}',
     showAll: 'Show all {group}',
-    // The arrow beside Trainers, Ore, Herbs and Fishing that opens the list of their kinds beside the menu. {layer}: map.layers.names.trainers, .ore, .herbs or .fishing.
+    // The arrow beside Trainers, Ore, Herbs, Fishing and Lockpicking that opens the list of their kinds beside the menu. {layer}: map.layers.names.trainers, .ore, .herbs, .fishing or .lockpicking.
     kinds: 'Kinds of {layer}',
     // The first row of that list: hides the kinds that give the character no more skill points, grey in the game. Short.
     hideGrey: 'Hide grey',
     // Its tooltip.
     hideGreyTip: 'Hide what no longer raises your skill',
-    // Right of Hide grey: the character's skill in Mining or in Herbalism. {skill}: a number.
+    // Right of Hide grey: the character's skill in Mining, in Herbalism or in Lockpicking. {skill}: a number.
     skill: 'Skill {skill}',
     // In its place when the character has not learned the profession.
     notLearned: 'Not learned',
@@ -96,6 +96,8 @@ export default {
       herbs: 'Herbs',
       // Fishing pools and where fish are caught: the secondary skill, as the game names it.
       fishing: 'Fishing',
+      // The footlockers a rogue opens: the skill, as the game names it. Under the name of one with the skill it asks after it: "Lockpicking 110".
+      lockpicking: 'Lockpicking',
       // The names of towns, regions and areas written over the map.
       zones: 'Place names',
       // The shading of hills and valleys.

@@ -199,6 +199,7 @@
     <div class="xp" role="progressbar" aria-label="Experience" aria-valuenow="62" style:--v="62%"></div>
     <span>Experience, 35% and rested</span>
     <div class="xp" role="progressbar" aria-label="Experience with rest" aria-valuenow="35" style:--v="35%" style:--rest="30%"></div>
+    <div class="xp" role="progressbar" aria-label="Experience with quests to hand in" aria-valuenow="35" style:--v="35%" style:--rest="30%" style:--ready="15%"><i></i></div>
     <span>Experience, empty</span>
     <div class="xp" role="progressbar" aria-label="Experience, empty" aria-valuenow="0"></div>
     <span>Experience, full</span>

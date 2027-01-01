@@ -3,7 +3,7 @@
 // passages between two places, and the islands no walk leaves. The game's tables give the ways of the ships but not
 // their timetables, nor where the tram and the lifts stand or where a portal leads: those are the server's.
 // Adapted from Data/Routes.lua, Data/Transports.lua, Data/Portals.lua and Data/Taxi.lua of Shortest Path Forever
-// 1.59.5, Copyright (c) cjber, GPL-3.0-or-later, which its author made from the game's tables and the classic-db
+// 1.62.8, Copyright (c) cjber, GPL-3.0-or-later, which its author made from the game's tables and the classic-db
 // database of CMaNGOS (GPL-3.0): see THIRD-PARTY-LICENSES. Written by design/route-planner/f4/gen-transit.js.
 
 export type Spot = [map: number, x: number, y: number, z: number]

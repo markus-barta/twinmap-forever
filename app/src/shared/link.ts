@@ -114,11 +114,12 @@ function insideLine(inside: LinkSnapshot['inside']): string | undefined {
   return t('app.link.looking')
 }
 
-/** The experience bar: percent of the level done, and percent of it that rest will double. Null at the level cap. */
-export function experience(char: { xp?: number; max?: number; rested?: number }): { percent: number; rested: number } | null {
+/** The experience bar: percent of the level done, percent of it that rest will double, and percent that so much more XP (ready) would fill. Null at the level cap. */
+export function experience(char: { xp?: number; max?: number; rested?: number }, ready = 0): { percent: number; rested: number; ready: number } | null {
   if (char.xp === undefined || !char.max) return null
   const percent = Math.min(100, (char.xp / char.max) * 100)
-  return { percent, rested: Math.min(100 - percent, ((char.rested ?? 0) / char.max) * 100) }
+  const left = (xp: number): number => Math.min(100 - percent, (xp / char.max!) * 100)
+  return { percent, rested: left(char.rested ?? 0), ready: left(ready) }
 }
 
 /** Blocks that went by unseen, as a percent of all the blocks the addon drew. */

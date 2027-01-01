@@ -307,6 +307,7 @@ window.twinmap = {
   onTiles: on('tiles'),
   onSetup: on('setup'),
   onQuests: on('quests'),
+  questAreas: nothing,
   onKept: on('kept'),
   keep: (key, value) => {
     kept = keep(kept, key, value)

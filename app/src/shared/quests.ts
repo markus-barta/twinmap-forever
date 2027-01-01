@@ -1,6 +1,7 @@
 // The quests on the map: the icons the addon tells of Questie, and the pins the app makes of them
 // with the names of the player's own QuestieDB.
 import { gathered } from './geo'
+import type { GameMap } from './maps'
 import type { FixedPin } from './services'
 import type { Wowhead } from './wowhead'
 
@@ -25,6 +26,8 @@ export interface QuestieShown {
   heads?: Record<number, string>
   /** The quests still to do, from the game's log: only where the objectives are off in Questie, which then holds no icon of them. */
   log?: GameQuest[]
+  /** The quests of a dungeon or a raid, of those to take and to hand in, where the addon told any. */
+  dungeons?: number[]
 }
 /** A quest in the log. */
 interface ActiveQuest {
@@ -52,6 +55,8 @@ export interface QuestPin {
   quests: string[]
   /** What each of them gives, by its line in quests: missing where nothing is known. */
   rewards?: Record<string, QuestReward>
+  /** Those of a dungeon or a raid, by their line in quests: the pin is purple for them. Missing with none. */
+  dungeons?: string[]
   /** How far each of them is, by its line in quests: only those of the log whose objectives the game words. */
   objectives?: Record<string, QuestObjective[]>
   /** Its page on Wowhead (M28-F3): the quest, where a giver or a hand-in is there for one quest; else who or what stands there. */
@@ -90,12 +95,12 @@ export function objectiveGroups<T extends { x: number; y: number; p: QuestPin }>
 
 type Spot = { x: number; y: number }
 /** Where a quest's objectives are, as the game's map draws an area: rings of points (an area may be in pieces, and have holes). */
-interface ObjectiveArea {
+export interface ObjectiveArea {
   quest: string
   rings: Spot[][]
 }
 /**
- * The objectives as areas (M21-F5); the game's own are the server's and never told to an addon. For each quest, all
+ * The objectives as areas (M21-F5); the game's own are drawn from what the addon traces (areasFrom). For each quest, all
  * the ground within reach of one of its places, traced on a grid of cells (marching squares): places near each other
  * make one area that follows them, a place alone a round one.
  */
@@ -193,6 +198,9 @@ export function xpDrop(questLevel: number, level: number): 'less' | number | nul
   return level >= at ? 'less' : at - level <= 2 ? at : null
 }
 
+/** What handing in now every quest of the log that is ready gives a character, in XP. One whose XP is not known does not count. */
+export const readyXp = (log: LogQuest[], level: number): number => log.reduce((sum, q) => sum + (q.done && q.level && q.xp ? questXp(q.xp, q.level, level) : 0), 0)
+
 /** A quest of the log, by the name its pins carry. */
 export interface LogQuest {
   name: string
@@ -205,6 +213,49 @@ export interface LogQuest {
   /** Its XP as QuestieDB has it (QuestReward): the level it is reckoned at, and the whole of it. */
   level?: number
   xp?: number
+  /** How far it is, as the game words it: only while it is not done. */
+  objectives?: QuestObjective[]
+}
+
+/** A quest where the game's own map puts it: its icon's place and the rings of its area, in percent of the map. No rings: a place alone. */
+export interface GameArea<Quest = string> {
+  quest: Quest
+  /** The game's map, by its id. */
+  map: number
+  x: number
+  y: number
+  rings: Spot[][]
+}
+
+/** The addon's section of the game's own areas, checked: { q: [[quest, map, x, y, [x, y, x, y...], ...]] }, places in hundredths of a percent. */
+export function areasFrom(section: unknown): GameArea<number>[] {
+  const rows = typeof section === 'object' && section ? (section as Record<string, unknown>).q : null
+  const place = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10000
+  return (Array.isArray(rows) ? rows : []).flatMap((row: unknown): GameArea<number>[] => {
+    if (!Array.isArray(row)) return []
+    const [quest, map, x, y, ...told] = row as unknown[]
+    if (!Number.isInteger(quest) || !Number.isInteger(map) || !place(x) || !place(y)) return []
+    const rings = told.flatMap((flat): Spot[][] => {
+      if (!Array.isArray(flat) || flat.length < 6 || flat.length % 2 || !flat.every(place)) return []
+      return [Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[2 * i]! / 100, y: flat[2 * i + 1]! / 100 }))]
+    })
+    return [{ quest: quest as number, map: map as number, x: x / 100, y: y / 100, rings }]
+  })
+}
+
+/** The pins with the objectives of each quest the game tells of at the game's own place, one a quest, in place of Questie's: for the list to lead where the map draws it. */
+export function pinsOfGame(pins: QuestPin[], areas: GameArea[], maps: GameMap[]): QuestPin[] {
+  const told = areas.flatMap((a) => {
+    const zone = maps.find((m) => m.id === a.map && m.level === 'zone' && m.rect && m.area)
+    return zone ? [{ ...a, area: zone.area }] : []
+  })
+  const own = new Set(told.map((a) => a.quest))
+  const left = pins.flatMap((p) => {
+    if (p.type !== 'objective') return [p]
+    const quests = p.quests.filter((q) => !own.has(q))
+    return quests.length === p.quests.length ? [p] : quests.length ? [{ ...p, quests }] : []
+  })
+  return [...left, ...told.map((a): QuestPin => ({ type: 'objective', area: a.area, x: a.x, y: a.y, name: a.quest, quests: [a.quest] }))]
 }
 
 /** What the main process tells the window: whether the player has Questie's data, the pins and the log. */
@@ -214,6 +265,8 @@ export interface QuestsStatus {
   pins: QuestPin[]
   /** Every quest of the log, with or without a pin: told with the pins, once the game has spoken. */
   log?: LogQuest[]
+  /** Where the game's own map puts the quests still to do, by name: told with the pins, by an addon that traces them. */
+  areas?: GameArea[]
   /** Services, ore and herbs: told once, when the QuestieDB is opened, since they do not change. */
   fixed?: FixedPin[]
 }
@@ -266,8 +319,15 @@ export function shownFrom(section: unknown): QuestieShown {
     const targets = Array.isArray(quest.targets) ? quest.targets.filter((t): t is string => typeof t === 'string') : []
     return [{ id: quest.id as number, done: quest.done === true, targets }]
   })
-  const heads = headsFrom(told.heads), log = Array.isArray(told.log) ? logFrom(told) : null
-  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }), ...(log && { log }) }
+  const heads = headsFrom(told.heads), log = Array.isArray(told.log) ? logFrom(told) : null, dungeons = dungeonsFrom(told)
+  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }), ...(log && { log }), ...(dungeons && { dungeons }) }
+}
+
+/** The quests of a dungeon or a raid a section tells (Questie's, or the game's log). An addon older than this tells none. */
+export function dungeonsFrom(section: unknown): number[] | undefined {
+  const told = typeof section === 'object' && section ? (section as Record<string, unknown>).d : null
+  const ids = (Array.isArray(told) ? told : []).filter((id): id is number => Number.isInteger(id))
+  return ids.length ? ids : undefined
 }
 
 /** The headers of the game's log, as the addon sends them: each followed by the numbers of its quests. */

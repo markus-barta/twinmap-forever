@@ -89,6 +89,7 @@ else if (!inApp) {
     onTiles: on('tiles'),
     onSetup: on('setup'),
     onQuests: on('quests'),
+    questAreas: call('quest-areas', undefined),
     onKept: on('kept'),
     keep: call('keep', undefined),
     onSheets: on('sheets'),

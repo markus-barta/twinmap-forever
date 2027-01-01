@@ -16,9 +16,11 @@
 <script lang="ts">
   // The title of a band: a click folds what is under it away, + and - say which way it goes. What is under it is left out
   // by who shows it, with folded.
+  import type { Snippet } from 'svelte'
   import Glyph from './Glyph.svelte'
 
-  let { id, text, count }: { id: string; text: string; count?: string | number } = $props()
+  // children: what stands at the end of the title, past the sign: a button of its own.
+  let { id, text, count, children }: { id: string; text: string; count?: string | number; children?: Snippet } = $props()
 </script>
 
 <h2 class="band">
@@ -27,6 +29,7 @@
     {#if count !== undefined}<span class="count">{count}</span>{/if}
     <span class="sign" class:alone={count === undefined}><Glyph name={folded[id] ? 'plus' : 'minus'} size={14} /></span>
   </button>
+  {@render children?.()}
 </h2>
 
 <style>

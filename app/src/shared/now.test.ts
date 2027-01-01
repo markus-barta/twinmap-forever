@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { unitsOfPlace } from './geo'
 import type { GameMap } from './maps'
-import { availableRows, nearbyRows, nearest, questGroups, questRows, REORDER_EVERY, steady, wayOf, whereIs, type NowRow } from './now'
+import { availableRows, lowestFirst, nearbyRows, nearest, questGroups, questListed, questListFrom, questRows, REORDER_EVERY, steady, wayOf, whereIs, type NowRow } from './now'
 import type { QuestPin } from './quests'
 import type { FixedPin } from './services'
 
@@ -67,14 +67,14 @@ test("the log in groups, as the game's log heads them: the zone the character is
   ]
   const me = at(1, 50, 50)
   const log = [
-    { name: 'Rats in the Cellar', done: false, zone: 12, level: 5, xp: 300 }, // no header told: named by its zone in QuestieDB
+    { name: 'Rats in the Cellar', done: false, zone: 12, level: 5, xp: 300, objectives: [{ text: 'Cellar Rat: 3/8', done: false }] }, // no header told: named by its zone in QuestieDB
     { name: 'Elsewhere', done: false, head: 'Zone 2' },
     { name: 'A Class Quest', done: false, head: 'Warlock', zone: 12 }, // the header wins over the zone
     { name: 'In a Dungeon', done: true, head: 'Zone 2' }, // with no place: in its group all the same
     { name: 'Nowhere', done: false }, // neither: in no group
   ]
   const rows = questRows(log, pins, MAPS, me.continent, me.at)
-  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', level: 5, reward: { level: 5, xp: 300 } })
+  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', level: 5, reward: { level: 5, xp: 300 }, objectives: [{ text: 'Cellar Rat: 3/8', done: false }] })
   const groups = questGroups([...rows.placed, ...rows.placeless], me.zone.name)
   expect(groups.map((g) => `${g.name}: ${g.rows.map((r) => r.name).join(', ')}`)).toEqual([
     'Zone 1: Rats in the Cellar',
@@ -96,6 +96,30 @@ test('available here: the quests to take in the zone the character is in, each o
   const me = at(1, 50, 50), rows = availableRows(pins, MAPS, 12, me.at)
   expect(rows.map((r) => `${r.key} ${r.name} ${r.level} ${r.kind} ${Math.round(wayOf(me.at, r.at).yards)} ${r.reward?.xp ?? '-'}`).sort()).toEqual(['q:[5] A Job A Job 5 Quest 20 -', 'q:[7] Two Jobs Two Jobs 7 Quest 100 -'])
   expect(availableRows(pins, MAPS, 99, me.at), 'a zone the app has no map of').toEqual([])
+})
+
+test('the lowest level first, the nearest first within a level, and last those whose level is not known', () => {
+  const pins = [quest('available', 12, 80, 50, 'Far', '[12] Far Twelve'), quest('available', 12, 60, 50, 'Near', '[12] Near Twelve'), quest('available', 12, 52, 50, 'Next', 'No Level', '[20] Twenty'), quest('available', 12, 95, 50, 'Edge', '[9] Nine')]
+  const me = at(1, 50, 50).at, rows = availableRows(pins, MAPS, 12, me).sort((a, b) => wayOf(me, a.at).yards - wayOf(me, b.at).yards), before = rows.map((r) => r.name)
+  expect(before).toEqual(['No Level', 'Twenty', 'Near Twelve', 'Far Twelve', 'Nine'])
+  expect(lowestFirst(rows).map((r) => r.name)).toEqual(['Nine', 'Near Twelve', 'Far Twelve', 'Twenty', 'No Level'])
+  expect(rows.map((r) => r.name), 'the rows given stay as they were').toEqual(before)
+})
+
+test('each box takes away its own quests, with a place on the map or without', () => {
+  const pins = [quest('objective', 12, 60, 50, 'Cellar Rat', 'Rats'), quest('turnin', 12, 55, 50, 'Miller Odo', 'Parcel')]
+  const { placed, placeless } = questRows([{ name: 'Rats', done: false }, { name: 'Parcel', done: true }, { name: 'In a Dungeon', done: false }, { name: 'Done There', done: true }], pins, MAPS, 0, at(1, 50, 50).at)
+  const names = (saved: object): string[] => [...placed, ...placeless].filter((r) => questListed(questListFrom(JSON.stringify(saved)), r)).map((r) => r.name)
+  expect(names({})).toEqual(['Parcel', 'Rats', 'In a Dungeon', 'Done There'])
+  expect(names({ todo: false })).toEqual(['Parcel', 'Done There'])
+  expect(names({ handIn: false })).toEqual(['Rats', 'In a Dungeon'])
+})
+
+test('the choices of the list as saved, and as they start', () => {
+  const start = { byLevel: false, todo: true, handIn: true, available: true, xp: true, onBar: true }
+  for (const saved of [null, 'nonsense', 'null', '[]', '{"todo":"no"}']) expect(questListFrom(saved)).toEqual(start)
+  const chosen = { ...start, byLevel: true, xp: false }
+  expect(questListFrom(JSON.stringify(chosen))).toEqual(chosen)
 })
 
 test('who is near: givers of quests and services of the character\'s side, each once, the nearest first', () => {

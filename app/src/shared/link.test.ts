@@ -86,9 +86,13 @@ test('a different protocol says which of the two to update, whatever else is tru
 })
 
 test('the experience bar: percent done, and the rested part never past the end of the level', () => {
-  expect(experience({ xp: 8432, max: 13600, rested: 2040 })).toEqual({ percent: 62, rested: 15 })
+  expect(experience({ xp: 8432, max: 13600, rested: 2040 })).toEqual({ percent: 62, rested: 15, ready: 0 })
   expect(experience({ xp: 12000, max: 13600, rested: 9000 })!.rested).toBeCloseTo(100 - (12000 / 13600) * 100)
-  expect(experience({ xp: 0, max: 400 })).toEqual({ percent: 0, rested: 0 })
+  expect(experience({ xp: 0, max: 400 })).toEqual({ percent: 0, rested: 0, ready: 0 })
+  // The XP ready to hand in, from the same end as the rest; more than the level still asks stops at the end of the bar.
+  expect(experience({ xp: 50, max: 200, rested: 20 }, 60)).toEqual({ percent: 25, rested: 10, ready: 30 })
+  expect(experience({ xp: 50, max: 200 }, 900)!.ready).toBe(75)
+  expect(experience({}, 900), 'at the level cap').toBeNull()
   expect(experience({})).toBeNull()
   expect(experience({ xp: 0, max: 0 })).toBeNull()
 })

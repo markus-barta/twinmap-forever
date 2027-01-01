@@ -61,6 +61,7 @@ export default {
       ore: 'Gisements',
       herbs: 'Herbes',
       fishing: 'Pêche',
+      lockpicking: 'Crochetage',
       zones: 'Noms des lieux',
       relief: 'Relief',
       levels: 'Niveau des zones',

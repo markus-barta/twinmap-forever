@@ -80,6 +80,24 @@ local function Log(modules)
   return log
 end
 
+-- The quests of a dungeon or a raid among those with an icon to take or to hand in, by Questie's own word, which corrects
+-- what the game has wrong and knows a quest not taken yet too. nil with none.
+local function Dungeons(icons, db)
+  if not db then return nil end
+  local out, seen = {}, {}
+  for _, list in ipairs({ icons.a, icons.t }) do
+    for i = 1, #list, 4 do
+      local id = list[i]
+      if not seen[id] then
+        seen[id] = true
+        if Try(db.IsDungeonQuest, id) or Try(db.IsRaidQuest, id) then out[#out + 1] = id end
+      end
+    end
+  end
+  table.sort(out)
+  return #out > 0 and out or nil
+end
+
 local function BuildQuestie()
   local modules = QuestieLoader and QuestieLoader._modules
   if not (modules and modules.QuestieMap and modules.ActiveQuests) then return end
@@ -111,6 +129,7 @@ local function BuildQuestie()
   -- The headers of the game's own log: the app groups the quests as the game does (Quests.lua).
   out.heads = ns.LogHeads and ns.LogHeads()
   out.log = Log(modules)
+  out.d = Dungeons(out.icons, modules.QuestieDB)
   return out
 end
 

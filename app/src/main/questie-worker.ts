@@ -2,7 +2,7 @@
 // reading of the strip). The main process sends it what Questie shows (or, without Questie, the
 // game's own log, from which the same is made here), and it answers with the pins; or what was typed in the search, and it answers with what it found.
 import { parentPort, workerData } from 'node:worker_threads'
-import type { GameQuest, QuestieShown, QuestObjective, QuestsStatus } from '../shared/quests'
+import type { GameArea, GameQuest, QuestieShown, QuestObjective, QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -10,10 +10,10 @@ import { readFileSync } from 'node:fs'
 import type { GameMap } from '../shared/maps'
 import { ABOUT_NPC, type Ask } from './gamelog'
 import { setLang } from '../shared/i18n'
-import { bossDrops, doerIndex, fixedPins, itemSources, metWhereQuestieSays, openQuestie, placed, questLog, questMoney, questPins, search, searchIndex, shownFromLog, withLog, withSteps } from './questie'
+import { bossDrops, doerIndex, fixedPins, gameAreas, itemSources, metWhereQuestieSays, openQuestie, placed, questLog, questMoney, questPins, search, searchIndex, shownFromLog, withLog, withSteps } from './questie'
 
 /** What the main process asks. */
-export type Asked = (({ shown: QuestieShown } | { log: GameQuest[]; heads?: Record<number, string> }) & { progress: Record<number, QuestObjective[]> }) | { search: string; id: number } | { sources: number; id: number } | { boss: number; items: number[]; id: number } | { placed: Ask[]; id: number; maps: string | null }
+export type Asked = (({ shown: QuestieShown } | { log: GameQuest[]; heads?: Record<number, string>; dungeons?: number[] }) & { progress: Record<number, QuestObjective[]>; areas: GameArea<number>[] }) | { search: string; id: number } | { sources: number; id: number } | { boss: number; items: number[]; id: number } | { placed: Ask[]; id: number; maps: string | null }
 /** The answer to a search, with the number it was asked with. */
 export interface Answer { id: number; found: Found[] }
 /** Who sells, drops or holds an item, with the number it was asked with. */
@@ -54,7 +54,7 @@ parentPort?.on('message', (asked: Asked) => {
   else if ('sources' in asked) tell({ id: asked.id, sources: db ? itemSources(db, asked.sources) : { sold: [], drops: [], found: [] } })
   else if ('boss' in asked) tell({ id: asked.id, drops: db ? bossDrops(db, asked.boss, asked.items) : { drops: [], many: [] } })
   else if (db) {
-    const shown = withSteps('log' in asked ? { ...shownFromLog(db, asked.log), ...(asked.heads && { heads: asked.heads }) } : withLog(db, asked.shown), asked.progress)
-    tell({ questie: db.version, pins: questPins(db, shown, questMoney((workerData as { gameFolder: string }).gameFolder), asked.progress), log: questLog(db, shown) })
+    const shown = withSteps('log' in asked ? { ...shownFromLog(db, asked.log), ...(asked.heads && { heads: asked.heads }), ...(asked.dungeons && { dungeons: asked.dungeons }) } : withLog(db, asked.shown), asked.progress)
+    tell({ questie: db.version, pins: questPins(db, shown, questMoney((workerData as { gameFolder: string }).gameFolder), asked.progress), log: questLog(db, shown, asked.progress), areas: gameAreas(db, asked.areas) })
   }
 })

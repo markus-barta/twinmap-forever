@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
-import { objectiveAreas, objectiveGroups, questXp, shownFrom, xpDrop, type ObjectiveKind } from './quests'
+import { areasFrom, objectiveAreas, objectiveGroups, pinsOfGame, questXp, readyXp, shownFrom, xpDrop, type ObjectiveKind } from './quests'
+
+test('the XP ready to hand in is that of the quests that are done, at the level of the character', () => {
+  const log = [{ name: 'Ready', done: true, level: 20, xp: 1000 }, { name: 'Ready, far under', done: true, level: 14, xp: 1000 }, { name: 'Not yet', done: false, level: 20, xp: 1550 }, { name: 'Of no known XP', done: true }]
+  expect(readyXp(log, 20)).toBe(1000 + 800)
+  expect(readyXp(log, 30)).toBe(questXp(1000, 20, 30) + questXp(1000, 14, 30))
+  expect(readyXp([log[2]!, log[3]!], 20)).toBe(0)
+  expect(readyXp([], 20)).toBe(0)
+})
 
 test("the headers of the game's log, as the addon sends them: each followed by its quests", () => {
   expect(shownFrom({ active: [], heads: ['Elwynn Forest', 7, 10, 'Warrior', 20, 3.5, null, 'Westfall'] }).heads).toEqual({ 7: 'Elwynn Forest', 10: 'Elwynn Forest', 20: 'Warrior' })
@@ -51,4 +59,22 @@ test("objectives as areas: a quest's places near each other are one area round t
   const started = performance.now()
   expect(objectiveAreas([at(0, 0, ['Far']), at(150, 150, ['Far'])], 0.49, 0.1)[0]!.rings.length).toBe(2)
   expect(performance.now() - started, 'ms').toBeLessThan(50)
+})
+
+test("the areas of the game's own map, as the addon sends them: places in percent, what does not hold left out", () => {
+  const told = { q: [[861, 1412, 4813, 2871, [5460, 2616, 5195, 2234, 5039, 2056], [1, 2, 3, 4]], [744, 1412, 3829, 3731], [5, 1412, 20000, 1], 'x', [7, 1412, 1, 1, [1, 2, 3, 4, 5, 'x']]] }
+  expect(areasFrom(told)).toEqual([
+    { quest: 861, map: 1412, x: 48.13, y: 28.71, rings: [[{ x: 54.6, y: 26.16 }, { x: 51.95, y: 22.34 }, { x: 50.39, y: 20.56 }]] },
+    { quest: 744, map: 1412, x: 38.29, y: 37.31, rings: [] },
+    { quest: 7, map: 1412, x: 0.01, y: 0.01, rings: [] },
+  ])
+  expect(areasFrom(undefined), 'an addon older than this').toEqual([])
+})
+
+test("the list leads to the game's own place of a quest, and to Questie's where the game tells none", () => {
+  const pin = (type: 'objective' | 'turnin', x: number, ...quests: string[]) => ({ type, area: 215, x, y: 10, name: quests[0]!, quests })
+  const maps = [{ id: 1412, name: 'Mulgore', parent: 0, level: 'zone' as const, continent: 1 as const, rect: { minX: 0, maxX: 1, minY: 0, maxY: 1 }, area: 215 }]
+  const area = (quest: string, map: number) => ({ quest, map, x: 45, y: 30, rings: [] })
+  const pins = pinsOfGame([pin('objective', 1, 'Rites', 'Wolves'), pin('objective', 2, 'Rites'), pin('turnin', 3, 'Rites')], [area('Rites', 1412), area('Wolves', 9)], maps)
+  expect(pins.map((p) => [p.type, p.x, p.quests]), 'a map the app does not have changes nothing').toEqual([['objective', 1, ['Wolves']], ['turnin', 3, ['Rites']], ['objective', 45, ['Rites']]])
 })

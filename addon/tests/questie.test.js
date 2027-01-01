@@ -127,6 +127,31 @@ test('with the objectives off in Questie the log goes out beside, without what t
   assert.equal(section(addon, 'questie').log?.length ?? 0, 0);
 });
 
+test('the quests of a dungeon or a raid are told, by Questie, of those to take and to hand in', () => {
+  const addon = enterWorld(QUESTIE + ICONS + `
+    QuestieLoader._modules.QuestieDB = { IsDungeonQuest = function(id) return id == 64 or id == 102 end, IsRaidQuest = function(id) return id == 12 end }
+  `);
+  addon.run(12);
+  assert.deepEqual(section(addon, 'questie').d, [12, 64], 'not 102, which has only objectives on the map');
+  addon.lua('QuestieLoader._modules.QuestieDB.IsDungeonQuest = function() error("changed") end; FRAMES[12] = nil');
+  addon.run(15);
+  assert.equal(section(addon, 'questie').d, undefined, 'a Questie that no longer has them stops nothing');
+});
+
+test("without Questie the game's own tag tells the quests of a dungeon or a raid", () => {
+  const addon = enterWorld(`
+    C_QuestLog = {
+      GetNumQuestLogEntries = function() return 4 end,
+      GetInfo = function(i) return { questID = ({ 30, 20, 10, 40 })[i] } end,
+      GetQuestTagInfo = function(id) return ({ [30] = { tagID = 81 }, [20] = { tagID = 1 }, [10] = { tagID = 88 } })[id] end,
+    }
+  `);
+  addon.run(12);
+  const told = section(addon, 'quests');
+  assert.deepEqual(told.log.map((q) => q.id), [10, 20, 30, 40]);
+  assert.deepEqual(told.d, [10, 30]);
+});
+
 test('without Questie nothing is sent about quests', () => {
   const addon = enterWorld();
   addon.run(12);

@@ -15,14 +15,19 @@ const inTask = (drawn: string): string => `${task}<g transform="scale(1.125)">${
 const arrowIn = (colour: string): string => `<path d="M14 1.2 23.3 24.5 14 18.7 4.7 24.5Z" fill="${colour}" ${EDGE} stroke-width="1.9"/>`
 // An open book, on a square of 24.
 const BOOK = (pages: string): string => `<g fill="${pages}" stroke="${C.edge}" stroke-linejoin="round"><path d="M12 7.800C10 6.200 7 6 4.600 6.800v9.800C7 15.800 10 16 12 17.600Z"/><path d="M12 7.800c2-1.600 5-1.800 7.400-1v9.800c-2.400-.8-5.400-.6-7.400 1Z"/></g>`
-const disc = `<circle cx="10" cy="10" r="9.25" fill="${C.quest}" ${EDGE}/>`
+const disc = (fill: string): string => `<circle cx="10" cy="10" r="9.25" fill="${fill}" ${EDGE}/>`
+const TAKE = `<path d="M10 4.9v6.4" ${DRAWN} stroke-width="2.5"/><circle cx="10" cy="15" r="1.45"/>` // the !
+const HAND_IN = `<path d="M7.2 8a2.8 2.8 0 1 1 4.3 2.4c-1 .6-1.5 1.1-1.5 2.1" ${DRAWN} stroke-width="2.2"/><circle cx="10" cy="15.5" r="1.35"/>` // the ?
 
 /** Each pin: its size on the map in px, and what is inside its svg (a square of that size). */
 const DRAWINGS = {
   // A quest to pick up.
-  quest: [20, `${disc}<path d="M10 4.9v6.4" ${DRAWN} stroke-width="2.5"/><circle cx="10" cy="15" r="1.45"/>`],
+  quest: [20, disc(C.quest) + TAKE],
   // A quest to hand in.
-  turnin: [20, `${disc}<path d="M7.2 8a2.8 2.8 0 1 1 4.3 2.4c-1 .6-1.5 1.1-1.5 2.1" ${DRAWN} stroke-width="2.2"/><circle cx="10" cy="15.5" r="1.35"/>`],
+  turnin: [20, disc(C.quest) + HAND_IN],
+  // The same of a dungeon or a raid.
+  questDungeon: [20, disc(C.questDungeon) + TAKE],
+  turninDungeon: [20, disc(C.questDungeon) + HAND_IN],
   // Where an objective still open is found, when what it asks for is not known.
   objective: [9, `<circle cx="4.5" cy="4.5" r="3.75" fill="${C.objective}" ${EDGE}/>`],
   // The same, by what it asks for: a sword to slay, a pouch to loot, a cog for an object to

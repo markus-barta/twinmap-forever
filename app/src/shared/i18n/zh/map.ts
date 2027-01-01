@@ -65,6 +65,7 @@ export default {
       ore: '矿脉',
       herbs: '草药',
       fishing: '钓鱼',
+      lockpicking: '开锁',
       zones: '地名',
       relief: '地形',
       levels: '地区等级',

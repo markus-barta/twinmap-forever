@@ -28,6 +28,7 @@ Sheet.lua
 Portrait.lua
 Questie.lua
 Quests.lua
+QuestAreas.lua
 Group.lua
 Bosses.lua
 Death.lua

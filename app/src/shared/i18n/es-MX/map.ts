@@ -61,6 +61,7 @@ export default {
       ore: 'Minerales',
       herbs: 'Hierbas',
       fishing: 'Pesca',
+      lockpicking: 'Ganzúa',
       zones: 'Nombres de lugares',
       relief: 'Relieve',
       levels: 'Nivel de las zonas',

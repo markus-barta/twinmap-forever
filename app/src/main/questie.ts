@@ -5,12 +5,13 @@ import { readFileSync, statSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
-import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
+import type { GameArea, GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
 import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { dropperFor, MANY, type BossDrops } from '../shared/loot'
 import { GATHER_PLACES } from '../shared/gather-places'
+import { LOCK_PLACES } from '../shared/lock-places'
 import { LIBRARIANS } from '../shared/library'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
@@ -403,7 +404,7 @@ function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_
 
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
- * place it stands, every vein of ore and every herb (with those of the new zones it lacks), and where fish are caught and pools may appear (fishing.ts),
+ * place it stands, every vein of ore and every herb (with those of the new zones it lacks), the footlockers a rogue opens (lock-places.ts), and where fish are caught and pools may appear (fishing.ts),
  * named in the game's language by QuestieDB.
  */
 export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): FixedPin[] {
@@ -437,6 +438,11 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     add('Object', id, { name: named('Object', id, english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
   }
   pins.push(...morePlaces(pins, (id, english) => named('Object', id, english)))
+  // Every place QuestieDB has for a footlocker is in the table, which has more: its own are not read, so none comes twice.
+  for (const [object, english, need, area, ...at] of LOCK_PLACES) {
+    const name = named('Object', object, english)
+    for (let i = 0; i + 1 < at.length; i += 2) pins.push({ area, x: at[i]!, y: at[i + 1]!, name, layers: ['lockpicking'], kind: english, ...(need && { need }) })
+  }
   const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
   // Wreckage and debris come first in the table: a school at the same place is drawn over them.
   for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
@@ -641,18 +647,28 @@ export function metWhereQuestieSays(db: Questie, id: number, place: number[], ma
   return nearest === Infinity || nearest <= near
 }
 
+/** A quest's name as QuestieDB has it. */
+const questName = (db: Questie, id: number): string => {
+  const name = db.get('Quest', id, QUEST.name)
+  return typeof name === 'string' && name ? name : t('app.found.questNumber', { id })
+}
+
+/** The areas of the game's own map, each quest by the name its pins have. */
+export const gameAreas = (db: Questie, told: GameArea<number>[]): GameArea[] => told.map((a) => ({ ...a, quest: questName(db, a.quest) }))
+
 /** The quests of the log, each by the name its pins carry. */
-export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
+export function questLog(db: Questie, shown: QuestieShown, progress: Record<number, QuestObjective[]> = {}): LogQuest[] {
   return shown.active.map((q) => {
-    const name = db.get('Quest', q.id, QUEST.name), zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
+    const zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
     const [level, xp] = db.xp.get(q.id) ?? []
     return {
-      name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }),
+      name: questName(db, q.id),
       done: q.done,
       ...(head && { head }),
       // Under 0 a class, a profession, a holiday: no zone to name it by.
       ...(typeof zone === 'number' && zone > 0 && { zone }),
       ...(level && xp && { level, xp }),
+      ...(!q.done && progress[q.id] && { objectives: progress[q.id] }),
     }
   })
 }
@@ -720,6 +736,7 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       if (type !== 'objective' && found && found.far < SAME_SPOT && found.who[0] === 'Npc') pin.who ??= found.who[1]
       if (pin.quests.includes(quest)) continue
       pin.quests.push(quest)
+      if (type !== 'objective' && shown.dungeons?.includes(icon.quest)) pin.dungeons = [...(pin.dungeons ?? []), quest]
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
       const reward: QuestReward = { ...(xp && xpLevel && xpLevel > 0 && { level: xpLevel, xp }), ...(copper && copper > 0 && { copper }) }
       if (reward.xp || reward.copper) pin.rewards = { ...pin.rewards, [quest]: reward }

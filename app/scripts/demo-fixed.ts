@@ -1,11 +1,12 @@
-// The services, ore, herbs and fishing of the whole world for the live demo of the site (demo-fixed.json), made by the
+// The services, ore, herbs, fishing and footlockers of the whole world for the live demo of the site (demo-fixed.json), made by the
 // code the demo is built from: scripts/demo-site.js runs this at every gathering, so the two are never of two versions.
 import { fixedPins, openQuestie } from '../src/main/questie'
 import { POOL_GROUPS } from '../src/shared/fishing'
+import { LOCK_PLACES } from '../src/shared/lock-places'
 import { HERBS, ORES, type FixedPin } from '../src/shared/services'
 import { TRAINER_KINDS } from '../src/shared/trainers'
 
-const KINDS: Partial<Record<string, object>> = { ore: ORES, herbs: HERBS, fishing: POOL_GROUPS }
+const KINDS: Partial<Record<string, object>> = { ore: ORES, herbs: HERBS, fishing: POOL_GROUPS, lockpicking: Object.fromEntries(LOCK_PLACES.map(([, name]) => [name, 1])) }
 
 /** The kinds of the pins that the page does not know, as "layer:kind": it stops at the first one it meets. */
 export function unknownKinds(pins: Pick<FixedPin, 'layers' | 'kind' | 'trains'>[]): string[] {

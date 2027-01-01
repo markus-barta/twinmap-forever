@@ -1,5 +1,5 @@
 // What stands on the map whatever the character does: who offers a service, where ore and herbs
-// grow (both from the player's QuestieDB, and gather-places.ts for the zones new in Forever), where fish are caught and pools may appear (fishing.ts), the doors of the dungeons, the flight routes and the ships
+// grow (both from the player's QuestieDB, and gather-places.ts for the zones new in Forever), the footlockers a rogue opens (lock-places.ts), where fish are caught and pools may appear (fishing.ts), the doors of the dungeons, the flight routes and the ships
 // and zeppelins (all from the game's own tables; the doors the tables do not give are in dungeon-doors.ts,
 // which of the game's ways are ships and zeppelins in VESSELS).
 import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, TABLE_DOOR_AT, type Entrance } from './dungeon-doors'
@@ -12,7 +12,7 @@ import type { Table } from './wdc5'
 /** The bit of an NPC's flags behind each layer of services: QuestieDB's npcFlags of this game. */
 export const SERVICE_FLAGS = { vendors: 4, flight: 8, trainers: 16, inn: 128, bank: 256, auction: 4096, stable: 8192, repair: 16384 } as const
 export type ServiceLayer = keyof typeof SERVICE_FLAGS
-export type FixedLayer = ServiceLayer | 'ore' | 'herbs' | 'fishing'
+export type FixedLayer = ServiceLayer | 'ore' | 'herbs' | 'fishing' | 'lockpicking'
 
 export const servicesOf = (flags: number): ServiceLayer[] => (Object.keys(SERVICE_FLAGS) as ServiceLayer[]).filter((layer) => Math.floor(flags / SERVICE_FLAGS[layer]) % 2 === 1)
 
@@ -39,8 +39,8 @@ const ORE = /\b(Vein|Deposit)$/
 const ORES_LONGEST_FIRST = Object.keys(ORES).sort((a, b) => b.length - a.length) // "Truesilver" is not silver, "Rich Thorium" not thorium
 /** The name of a herb's own icon (icons.ts): Khadgar's Whisker is herb-khadgars-whisker. */
 export const herbIcon = (kind: string): string => `herb-${kind.toLowerCase().replaceAll("'", '').replaceAll(' ', '-')}`
-/** The skill lines of the professions that gather them. */
-export const GATHER_SKILL = { ore: 186, herbs: 182, fishing: 356 } as const
+/** The skill lines of the professions that gather them, and of Lockpicking. */
+export const GATHER_SKILL = { ore: 186, herbs: 182, fishing: 356, lockpicking: 633 } as const
 
 /** What an object of QuestieDB is by its English name: ore or a herb, of which kind, and the skill it asks; null for anything else. */
 export function resourceOf(name: string): { layer: 'ore' | 'herbs'; kind?: string; need?: number } | null {
@@ -92,7 +92,7 @@ export interface FixedPin {
   /** What a vendor sells: items by number. */
   sells?: number[]
   /** Of ore and herbs: the kind (a key of HERBS or ORES) and the skill it asks. Missing for a vein of no kind listed.
-   * Of a fishing pool: its group (a key of POOL_GROUPS), without a skill. */
+   * Of a fishing pool: its group (a key of POOL_GROUPS), without a skill. Of a footlocker: its English name, without a skill where it is not known. */
   kind?: string
   need?: number
   /** Of a place where fish are caught: each fish (its item and name) with how many catches were reported there, most first. */
@@ -279,7 +279,7 @@ function vessels(pathNodes: Table, areas: Table): NonNullable<Travel['vessels']>
   })
 }
 
-const ICON_ORDER = ['flight', 'inn', 'bank', 'auction', 'stable', 'repair', 'trainers', 'vendors', 'ore', 'herbs', 'fishing'] as const satisfies readonly FixedLayer[]
+const ICON_ORDER = ['flight', 'inn', 'bank', 'auction', 'stable', 'repair', 'trainers', 'vendors', 'ore', 'herbs', 'fishing', 'lockpicking'] as const satisfies readonly FixedLayer[]
 // What is sold, told by what the game writes under the name of who sells it, in English.
 const SOLD: [RegExp, string][] = [
   [/reagent/i, 'reagents'],

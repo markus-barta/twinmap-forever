@@ -66,6 +66,7 @@ export default {
       ore: '광물',
       herbs: '약초',
       fishing: '낚시',
+      lockpicking: '자물쇠 따기',
       zones: '지명',
       relief: '지형',
       levels: '지역 레벨',

@@ -114,6 +114,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   extTurn: (addon: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-turn', addon, on),
   extAct: (click: { id: string; k: string; on?: boolean; r?: string }): Promise<{ seq: number; t: number } | { error: string }> => ipcRenderer.invoke('ext-act', click),
   extChoose: (feed: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-choose', feed, on),
+  // Whether this window draws the objectives as the game's own areas: the addon traces them only then.
+  questAreas: (on: boolean): Promise<void> => ipcRenderer.invoke('quest-areas', on),
   onQuests: (listener: (status: QuestsStatus) => void) => {
     ipcRenderer.on('quests', (_event, status: QuestsStatus) => listener(status))
   },

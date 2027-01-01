@@ -32,6 +32,7 @@ export const LAYER_GROUPS = [
       { id: 'ore', built: true },
       { id: 'herbs', built: true },
       { id: 'fishing', built: true },
+      { id: 'lockpicking', built: true },
     ],
   },
   {
@@ -81,9 +82,10 @@ export function layersFrom(saved: string | null, anew: readonly LayerId[] = []):
 // Ore, herbs and fishing, character by character: on for a character that has learned the profession (or whose skills are
 // not read yet), off for one that has not, unless the player chose otherwise for that character. A choice that
 // comes to agree with what the character would have anyway is forgotten, so learning the profession later turns
-// the layer on by itself. '*' holds a choice for every character: the layers unticked before they were per character.
-export type GatherLayer = 'ore' | 'herbs' | 'fishing'
-export const GATHER_LAYERS = ['ore', 'herbs', 'fishing'] as const satisfies readonly GatherLayer[]
+// the layer on by itself. Lockpicking goes by the class: on for a rogue of any level, off for everyone else and while
+// the class is not known. '*' holds a choice for every character: the layers unticked before they were per character.
+export type GatherLayer = 'ore' | 'herbs' | 'fishing' | 'lockpicking'
+export const GATHER_LAYERS = ['ore', 'herbs', 'fishing', 'lockpicking'] as const satisfies readonly GatherLayer[]
 export type GatherChoices = Record<string, Partial<Record<GatherLayer, boolean>>>
 
 /** The choices as saved; the first time, the ore or herbs the player had unticked for all characters stay off for all of them. */
@@ -102,8 +104,8 @@ export function gatherFrom(saved: string | null, before: LayerChoices): GatherCh
   return {}
 }
 
-/** What a character has when it has chosen nothing: the choice for all, else the profession. skill: undefined while unread, 0 when not learned. */
-const gatherBase = (choices: GatherChoices, layer: GatherLayer, skill: number | undefined): boolean => choices['*']?.[layer] ?? skill !== 0
+/** What a character has when it has chosen nothing: the choice for all, else the profession. skill: undefined while unread, 0 when not learned (of lockpicking: not a rogue). */
+const gatherBase = (choices: GatherChoices, layer: GatherLayer, skill: number | undefined): boolean => choices['*']?.[layer] ?? (layer === 'lockpicking' ? !!skill : skill !== 0)
 
 export const gatherShown = (choices: GatherChoices, who: string, layer: GatherLayer, skill: number | undefined): boolean =>
   choices[who]?.[layer] ?? gatherBase(choices, layer, skill)
