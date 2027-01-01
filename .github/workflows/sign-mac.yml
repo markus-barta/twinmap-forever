@@ -11,9 +11,15 @@ name: Sign macOS builds
 # staples it. A third job, with no secret, publishes it as release mac-<their tag> of this fork, where their
 # release workflow picks it up and checks it. Tags of this fork never start with v: release.yml builds the
 # Windows app for those.
+#
+# There is one app for Apple Silicon (arm64) and, from the tags whose package.json has dist:mac:intel on, one for
+# Intel Macs (x64). Each comes in runs of its own, so the Intel app never holds up the other: the arm64 run makes the
+# release, and a later x64 one adds its app to it.
 on:
   schedule:
     - cron: '7,37 * * * *'
+    # The Intel app (ARCH in the first job, and the group below).
+    - cron: '22,52 * * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -24,13 +30,18 @@ on:
         description: Publish a release. Off, the signed build stays an artifact of the run (always off for a commit SHA).
         type: boolean
         default: true
+      arch:
+        description: The app for Apple Silicon (arm64) or for Intel Macs (x64). The Intel one is published only into the release the other has made.
+        type: choice
+        options: [arm64, x64]
+        default: arm64
 
 permissions:
   contents: read
 
 # One at a time: a second run waits, then finds the release already signed.
 concurrency:
-  group: sign-mac
+  group: sign-mac-${{ inputs.arch || (github.event.schedule == '22,52 * * * *' && 'x64') || 'arm64' }}
   cancel-in-progress: false
 
 env:
@@ -45,6 +56,7 @@ jobs:
       version: ${{ steps.find.outputs.version }}
       publish: ${{ steps.find.outputs.publish }}
       todo: ${{ steps.find.outputs.todo }}
+      arch: ${{ steps.find.outputs.arch }}
     steps:
       - id: find
         env:
@@ -52,6 +64,7 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           # A scheduled run has no inputs: it publishes.
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          ARCH: ${{ inputs.arch || (github.event.schedule == '22,52 * * * *' && 'x64') || 'arm64' }}
         run: |
           set -euo pipefail
           ref="${INPUT_REF:-$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)}"
@@ -64,34 +77,55 @@ jobs:
           else echo "::error::Not a version tag or a full commit SHA: $ref"; exit 1; fi
           sha=$(gh api "repos/$UPSTREAM/commits/$commit" --jq .sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit for $ref"; exit 1; }
+          package=$(gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode)
+          case "$ARCH" in arm64) script=dist:mac ;; x64) script=dist:mac:intel ;; *) echo "::error::Not an app: $ARCH"; exit 1 ;; esac
+          # What a release holds of an app, the zip and its checksum: all, none or part. An upload that broke off can
+          # leave an empty file with the right name.
+          files() {
+            jq -r --arg zip "Twinmap-$version-$1.zip" '[.assets[] | select(.name == $zip or .name == $zip + ".sha256")]
+              | if length == 0 then "none" elif length == 2 and all(.[]; .state == "uploaded" and .size > 0) then "all" else "part" end' <<<"$state"
+          }
           todo=true
-          if ! gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode | jq -e '.scripts["dist:mac"]' >/dev/null; then
-            echo "$ref has no macOS build: nothing to sign."; todo=false
-          elif [ "$publish" = true ] && state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
+          if ! jq -e --arg script "$script" '.scripts[$script]' <<<"$package" >/dev/null; then
+            echo "$ref has no macOS build for $ARCH: nothing to sign."; todo=false
+          elif [ "$publish" = true ]; then
+            state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets,body 2>/dev/null) || state=""
             # Done means published with both files. Anything else needs a look, not a silent skip.
-            if jq -e --arg zip "Twinmap-$version-arm64.zip" '(.isDraft | not) and ([.assets[].name] | index($zip) and index($zip + ".sha256"))' <<<"$state" >/dev/null; then
-              echo "mac-$ref is signed already."; todo=false
-            else
-              echo "::error::Release mac-$ref exists but is a draft or lacks its files: delete it to sign again."; exit 1
-            fi
+            case "$ARCH ${state:+$(jq .isDraft <<<"$state") $(files arm64) $(files x64)}" in
+              "arm64 ") ;;
+              "arm64 false all "*|"x64 false all all") echo "mac-$ref has its $ARCH app already."; todo=false ;;
+              "x64 false all none")
+                # Checked here too, before a Mac is taken: how the notes of the arm64 run begin (last job).
+                jq -e --arg from "Twinmap $version for Apple Silicon, built from the source of $UPSTREAM at $ref (commit $sha)," '.body | startswith($from)' <<<"$state" >/dev/null \
+                  || { echo "::error::The notes of mac-$ref do not begin with an arm64 app built from $sha"; exit 1; } ;;
+              "x64 false all part") echo "::error::Release mac-$ref holds only a part of the x64 app: delete that part to sign it again."; exit 1 ;;
+              # Not there, a draft or incomplete: the arm64 run is at work, or says itself what is wrong.
+              "x64 "|"x64 true "*|"x64 false none "*|"x64 false part "*) echo "mac-$ref has no arm64 app yet, which comes first: next time."; todo=false ;;
+              *) echo "::error::Release mac-$ref is a draft or lacks its arm64 app: delete it to sign again."; exit 1 ;;
+            esac
           fi
-          echo "$ref = $sha, version $version, publish $publish, to do $todo"
-          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; } >> "$GITHUB_OUTPUT"
+          echo "$ref = $sha, version $version, app $ARCH, publish $publish, to do $todo"
+          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; echo "arch=$ARCH"; } >> "$GITHUB_OUTPUT"
 
   # Their code runs here, with a read-only token and no secret but the key for the prices, in the step that builds.
   build:
     needs: find
     if: needs.find.outputs.todo == 'true'
-    # Intel: GitHub often gives no arm64 runner for hours (catubba/twinmap-forever#444). The app is for arm64 Macs
+    # Intel: GitHub often gives no arm64 runner for hours (catubba/twinmap-forever#444). The arm64 app is built here
     # all the same: dist:mac passes --arm64, the capture helper is compiled with -target arm64, and the native
     # packages are swapped below. The sign job checks the result.
     runs-on: macos-15-intel
     env:
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
+      ARCH: ${{ needs.find.outputs.arch }}
+      # What lipo calls it, their script that builds it, and the folder electron-builder writes it in.
+      CODE: ${{ needs.find.outputs.arch == 'x64' && 'x86_64' || 'arm64' }}
+      SCRIPT: ${{ needs.find.outputs.arch == 'x64' && 'dist:mac:intel' || 'dist:mac' }}
+      BUILT: ${{ needs.find.outputs.arch == 'x64' && 'app/dist/mac/Twinmap.app' || 'app/dist/mac-arm64/Twinmap.app' }}
     steps:
       - name: Check the values from the first job
-        run: '[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]'
+        run: '[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$ARCH" =~ ^(arm64|x64)$ ]]'
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: catubba/twinmap-forever
@@ -106,8 +140,8 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
-          # npm installs the native packages of the Mac it runs on, an Intel one. The app takes those of arm64 Macs
-          # instead: the versions of their lockfile, each checked against the lockfile's integrity.
+          # npm installs the native packages of the Mac it runs on, an Intel one. The app takes those of the Macs it
+          # is for instead: the versions of their lockfile, each checked against the lockfile's integrity.
           jq -r '.packages | to_entries[] | select((.value.dev | not) and ((.value.os // []) | index("darwin")) and ((.value.cpu // []) | length > 0))
             | [.key, (.value.version // ""), (.value.integrity // ""), (.value.cpu | join(","))] | join("\u001f")' package-lock.json > "$RUNNER_TEMP/native.txt"
           # A separator that is not white space: an empty field stays a field of its own.
@@ -115,13 +149,13 @@ jobs:
             name=${path##*node_modules/}
             [[ "$path" == node_modules/* && -n "$version" && "$integrity" == sha512-* && -n "$cpu" ]] \
               || { echo "::error::The lockfile entry of $path lacks a version, an integrity or a cpu"; exit 1; }
-            case ",$cpu," in *,arm64,*) ;; *) rm -rf "$path"; continue ;; esac
+            case ",$cpu," in *",$ARCH,"*) ;; *) rm -rf "$path"; continue ;; esac
             [ -d "$path" ] && continue
             tgz=$(npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --silent | tail -1)
             [ "sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$tgz" | base64)" = "$integrity" ] \
               || { echo "::error::$name@$version is not the one of the lockfile"; exit 1; }
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
-            echo "$name@$version for arm64"
+            echo "$name@$version for $ARCH"
           done < "$RUNNER_TEMP/native.txt"
       # With the version of the tag, and with the key the Mac app asks for prices with (app/src/main/prices.ts there).
       # Their mac-app.yml builds the same tag with the same key and compares: without it here, or with another one, it
@@ -138,19 +172,19 @@ jobs:
           if [ "$RELEASED" = true ] && ! [[ "$MAIN_VITE_PRICES_KEY" =~ ^[0-9a-fA-F]{32,}$ ]]; then
             echo "::error::The secret PRICES_KEY_MAC is not set, or is not 32 or more hex digits"; exit 1
           fi
-          npm run dist:mac -- -c.extraMetadata.version="$VERSION"
-      - name: The app and its capture helper are arm64 only
+          npm run "$SCRIPT" -- -c.extraMetadata.version="$VERSION"
+      - name: The app and its capture helper are for that Mac only
         run: |
           set -euo pipefail
           for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture; do
-            echo "$f: $(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")"
-            [ "$(lipo -archs "app/dist/mac-arm64/Twinmap.app/$f")" = arm64 ]
+            echo "$f: $(lipo -archs "$BUILT/$f")"
+            [ "$(lipo -archs "$BUILT/$f")" = "$CODE" ]
           done
       # ditto keeps the symlinks inside the frameworks, which the artifact upload would flatten.
-      - run: ditto -c -k --keepParent app/dist/mac-arm64/Twinmap.app Twinmap-unsigned.zip
+      - run: ditto -c -k --keepParent "$BUILT" Twinmap-unsigned.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: unsigned
+          name: unsigned-${{ needs.find.outputs.arch }}
           path: Twinmap-unsigned.zip
           retention-days: 3
 
@@ -162,12 +196,14 @@ jobs:
     environment: mac-signing
     env:
       VERSION: ${{ needs.find.outputs.version }}
+      ARCH: ${{ needs.find.outputs.arch }}
+      CODE: ${{ needs.find.outputs.arch == 'x64' && 'x86_64' || 'arm64' }}
     steps:
       - name: Check the values from the first job
-        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]'
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$ARCH" =~ ^(arm64|x64)$ ]]'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: unsigned
+          name: unsigned-${{ needs.find.outputs.arch }}
           path: ${{ runner.temp }}/unsigned
 
       # The archive came from a job that ran their code: only Twinmap.app/... entries, unpacked in a folder of
@@ -190,21 +226,22 @@ jobs:
             resolved=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$link")
             case "$resolved" in "$app"/*) ;; *) echo "::error::Symlink out of the app: $link"; exit 1 ;; esac
           done < "$RUNNER_TEMP/links"
-          # Built on an Intel Mac for arm64 Macs: every Mach-O file holds arm64 code, the app and its capture helper
-          # nothing else, and the native code of koffi, through which the app reads the game, is there for arm64.
+          # Every Mach-O file holds code for the Macs this app is for (the arm64 one is built on an Intel Mac), the app
+          # and its capture helper nothing else, and the native code of koffi, through which the app reads the game,
+          # is there for them.
           find "$app" -type f -print0 > "$RUNNER_TEMP/files"
           macho=0
           while IFS= read -r -d '' f; do
             case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
             archs=$(lipo -archs "$f") || { echo "::error::Unreadable Mach-O file ${f#"$app"/}"; exit 1; }
             macho=$((macho + 1))
-            case " $archs " in *" arm64 "*) ;; *) echo "::error::No arm64 code in ${f#"$app"/} ($archs)"; exit 1 ;; esac
+            case " $archs " in *" $CODE "*) ;; *) echo "::error::No $CODE code in ${f#"$app"/} ($archs)"; exit 1 ;; esac
           done < "$RUNNER_TEMP/files"
           for f in Contents/MacOS/Twinmap Contents/Helpers/twinmap-capture \
-            Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node; do
-            [ -f "$app/$f" ] && [ "$(lipo -archs "$app/$f" 2>/dev/null)" = arm64 ] || { echo "::error::$f is missing or not arm64 only"; exit 1; }
+            "Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-$ARCH/darwin_$ARCH/koffi.node"; do
+            [ -f "$app/$f" ] && [ "$(lipo -archs "$app/$f" 2>/dev/null)" = "$CODE" ] || { echo "::error::$f is missing or not $CODE only"; exit 1; }
           done
-          echo "$macho Mach-O files, all with arm64 code"
+          echo "$macho Mach-O files, all with $CODE code"
           echo "APP=$work/Twinmap.app" >> "$GITHUB_ENV"
 
       - name: A keychain of its own with the Developer ID
@@ -315,17 +352,17 @@ jobs:
       - name: Pack
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/out" zip="Twinmap-$VERSION-arm64.zip"
+          out="$RUNNER_TEMP/out" zip="Twinmap-$VERSION-$ARCH.zip"
           mkdir "$out"
           ditto -c -k --keepParent "$APP" "$out/$zip"
           (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256" && cat "$zip.sha256")
           for file in "$out/$zip" "$out/$zip.sha256"; do [ -f "$file" ] && [ ! -L "$file" ]; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: signed
+          name: signed-${{ needs.find.outputs.arch }}
           path: |
-            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-arm64.zip
-            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-arm64.zip.sha256
+            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ needs.find.outputs.arch }}.zip
+            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ needs.find.outputs.arch }}.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
@@ -341,13 +378,14 @@ jobs:
       REF: ${{ needs.find.outputs.ref }}
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
+      ARCH: ${{ needs.find.outputs.arch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Check the values from the first job
-        run: '[[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$REF" == "v$VERSION" ]]'
+        run: '[[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$REF" == "v$VERSION" && "$ARCH" =~ ^(arm64|x64)$ ]]'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: signed
+          name: signed-${{ needs.find.outputs.arch }}
           path: ${{ runner.temp }}/signed
       # The tag mac-<their tag> marks the commit of this fork whose workflow made the build, not its source:
       # the source is their commit, named in the notes.
@@ -355,8 +393,27 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/signed"
-          zip="Twinmap-$VERSION-arm64.zip"
+          zip="Twinmap-$VERSION-$ARCH.zip"
           shasum -a 256 -c "$zip.sha256"
+          # The Intel app goes into the release its Apple Silicon run made, from the same commit of theirs. The tag marks
+          # the workflow of that run, maybe not of this one. Nothing already there is replaced.
+          if [ "$ARCH" = x64 ]; then
+            state=$(gh release view "mac-$REF" -R "$GITHUB_REPOSITORY" --json isDraft,assets,body)
+            jq -e --arg zip "Twinmap-$VERSION-arm64.zip" '(.isDraft | not) and ([.assets[] | select((.name == $zip or .name == $zip + ".sha256") and .state == "uploaded" and .size > 0)] | length == 2)' <<<"$state" >/dev/null \
+              || { echo "::error::Release mac-$REF is a draft or lacks its arm64 app"; exit 1; }
+            # An older run started again finds the app of a later one: its files and its notes stay.
+            jq -e --arg zip "$zip" 'all(.assets[].name; . != $zip and . != $zip + ".sha256")' <<<"$state" >/dev/null \
+              || { echo "::error::Release mac-$REF holds files of the x64 app already"; exit 1; }
+            jq -e --arg from "Twinmap $VERSION for Apple Silicon, built from the source of $UPSTREAM at $REF (commit $SHA)," '.body | startswith($from)' <<<"$state" >/dev/null \
+              || { echo "::error::The notes of mac-$REF do not begin with an arm64 app built from $SHA"; exit 1; }
+            # The notes before the files, which are what makes it done. The line of an attempt that got no further goes,
+            # as it was written: one changed by hand stays.
+            intel="The app for Intel Macs (x64), from the same commit, was built and signed by"
+            notes=$(jq -r --arg line "$intel [this run](${RUN_URL%/*}/" '.body | gsub("\r"; "") | split("\n") | map(select((startswith($line) and (ltrimstr($line) | test("^[0-9]+\\)\\.$"))) | not)) | join("\n")' <<<"$state")
+            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "$notes"$'\n\n'"$intel [this run]($RUN_URL)."
+            gh release upload "mac-$REF" -R "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
+            exit 0
+          fi
           # A tag left from an earlier attempt must mark this same commit (GitHub ignores --target for an existing
           # tag). Only a 404 means there is none; any other error stops here.
           if existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/mac-$REF" --jq .object.sha 2>"$RUNNER_TEMP/tag-error"); then
