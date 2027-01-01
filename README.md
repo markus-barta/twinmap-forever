@@ -154,7 +154,7 @@ No second monitor? In the app, open **Settings**, turn on **Phone and tablet**, 
 
 Twinmap never touches the game's memory and never plays for you.
 
-- **From the game to the app.** The addon draws a line one pixel tall at the edge of the game window and writes your position, your zone, your quests and what your character carries, wears and knows in the colors of its pixels. The app reads that line from the screen.
+- **From the game to the app.** The addon draws a line one pixel tall (two on a Mac) at the edge of the game window and writes your position, your zone, your quests and what your character carries, wears and knows in the colors of its pixels. The app reads that line from the screen.
 - **The map.** The app builds the map from the files of your own game, so it always matches your version of the game. No map is downloaded.
 - **Inside dungeons.** The game does not tell addons where you are in a dungeon. Twinmap finds your place from where the game points on your screen, or takes it from MapUtils or Dungeon Maps Navigation, and reads the game's minimap on the screen too. Keep the minimap visible, not rotating and zoomed all the way out. In battlegrounds the app finds your place from the minimap alone.
 - **The picture of your character.** When you open the character window, the app reads the picture of your character from the screen, as it does the minimap.
@@ -200,7 +200,7 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 - **Global shortcuts** and a **signed installer**
 </details>
 
-> **Photosensitivity warning.** The addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
+> **Photosensitivity warning.** The addon sends data by changing the colors of a line one pixel thick (two on a Mac) at the edge of the game window, many times per second. Its settings in the game can pause it, and the pause button at the top of the app pauses it too.
 
 ## For addon authors
 

@@ -143,7 +143,7 @@ export function windowState(id: WindowHandle): 'gone' | 'minimized' | 'open' {
 }
 
 type Layout = { width: number; height: number; scale: number; titleBar: number }
-type Frame = Layout & { address: bigint; length: number; top: number; confirmed: boolean; nextScan: number }
+type Frame = Layout & { address: bigint; length: number; top: number; strip: number; confirmed: boolean; nextScan: number }
 type Capture = { id: WindowHandle; geometry: string; child: ChildProcess; lockFd: number; sharedFd?: number; frame?: Frame; deadline: number; idle: NodeJS.Timeout }
 
 let active: Capture | undefined
@@ -243,7 +243,7 @@ function startCapture(id: WindowHandle, geometry: string): Capture | undefined {
         }
         const address = BigInt(map(null, length, 1, 1, frameFd, 0) as number | bigint) // PROT_READ, MAP_SHARED
         if (address === 0n || address === 0xffff_ffff_ffff_ffffn) throw new Error('could not map the shared frame')
-        capture.frame = { width, height, scale, titleBar, address, length, top: 0, confirmed: false, nextScan: 0 }
+        capture.frame = { width, height, scale, titleBar, address, length, top: 0, strip: 0, confirmed: false, nextScan: 0 }
       } catch (error) {
         problem(error instanceof Error ? error.message : String(error))
         retryCapture()
@@ -295,6 +295,7 @@ function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T,
     if ((!frame.confirmed || lost) && now >= frame.nextScan) {
       const offset = topAgain(frame, (y) => frameRow(frame, frame.height + 1 + y))
       frame.top = offset.top
+      frame.strip = offset.strip
       frame.confirmed = offset.confirmed
       frame.nextScan = now + 150
     }
@@ -350,6 +351,6 @@ export const readRow = (id: WindowHandle, edge: Edge = 'top', lost = false): Buf
   withFrame(id, (frame) =>
     edge === 'left' || edge === 'right'
       ? frameColumn(frame, edge === 'left' ? 0 : frame.width - 1)
-      : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.top : frame.height)),
+      : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.strip : frame.height)),
     lost,
   )

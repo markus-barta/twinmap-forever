@@ -250,7 +250,8 @@ export function startLink(
       if (seen) (edgeSeenAt = now), drawnWhilePaused()
       return
     }
-    // A game stretched to fill its monitor: the width it drew at is found once and kept.
+    // A game stretched to fill its monitor: the width it drew at is found once and kept, as long as blocks read at it.
+    if (now - blockAt > EDGE_KEPT) drew = undefined
     const read = readStrip(row, drew)
     const reading = read.reading
     if (read.drew) drew = read.drew

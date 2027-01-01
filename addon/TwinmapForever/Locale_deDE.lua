@@ -56,7 +56,7 @@ ns.texts.deDE = {
   ["strip.tipHideInside"] = "Rechtsklick blendet sie bis zum nächsten Dungeon oder Schlachtfeld aus.",
   ["strip.filter"] = "Ein Filter auf dem Spielbild (NVIDIA-Spielfilter, ReShade) hindert Twinmap daran, den Streifen des Addons zu lesen. Das Addon hat daneben eine ruhende graue Linie hinzugefügt: 2 Pixel statt 1. Besteht danach immer noch keine Verbindung, schaltet den Filter aus.\n\nSo entfernt Ihr die Linie: Optionen > Addons > Twinmap Forever > Streifen.",
 
-  ["options.flicker"] = "Warnung zur Lichtempfindlichkeit: Twinmap sendet Daten an die App, indem es viele Male pro Sekunde die Farben einer ein Pixel hohen Linie am Rand des Spielfensters ändert. Wenn Euch flackerndes Licht zu schaffen macht, pausiert den Streifen mit der Schaltfläche unten oder jederzeit mit /twinmap pause.",
+  ["options.flicker"] = "Warnung zur Lichtempfindlichkeit: Twinmap sendet Daten an die App, indem es viele Male pro Sekunde die Farben einer ein Pixel (auf dem Mac zwei) hohen Linie am Rand des Spielfensters ändert. Wenn Euch flackerndes Licht zu schaffen macht, pausiert den Streifen mit der Schaltfläche unten oder jederzeit mit /twinmap pause.",
   ["options.row"] = "{label}: {value}",
   ["options.strip"] = "Streifen",
   ["options.strip.on"] = "An",

@@ -56,7 +56,7 @@ ns.texts.esES = {
   ["strip.tipHideInside"] = "Clic derecho para ocultarla hasta la próxima mazmorra o el próximo campo de batalla.",
   ["strip.filter"] = "Un filtro en la imagen del juego (filtro de juego de NVIDIA, ReShade) impide que Twinmap lea la franja del addon. El addon ha añadido al lado una línea gris fija: 2 píxeles en lugar de 1. Si sigue sin haber conexión, desactiva el filtro.\n\nPara quitar la línea: Opciones > Addons > Twinmap Forever > Franja.",
 
-  ["options.flicker"] = "Aviso de fotosensibilidad: Twinmap envía datos a la aplicación cambiando muchas veces por segundo los colores de una línea de un píxel en el borde de la ventana del juego. Si las luces parpadeantes te afectan, pon la franja en pausa con el botón de abajo o en cualquier momento con /twinmap pause.",
+  ["options.flicker"] = "Aviso de fotosensibilidad: Twinmap envía datos a la aplicación cambiando muchas veces por segundo los colores de una línea de un píxel (dos en Mac) en el borde de la ventana del juego. Si las luces parpadeantes te afectan, pon la franja en pausa con el botón de abajo o en cualquier momento con /twinmap pause.",
   ["options.row"] = "{label}: {value}",
   ["options.strip"] = "Franja",
   ["options.strip.on"] = "Activada",

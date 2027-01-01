@@ -447,7 +447,7 @@ export default {
     getOptional: 'Get {name} on CurseForge',
     retry: 'Try again',
     // Shown on the page of the addon and on the page of the game, in a box of its own.
-    photosensitivity: 'Photosensitivity warning: the addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can slow it down or pause it.',
+    photosensitivity: 'Photosensitivity warning: the addon sends data by changing the colors of a line one pixel thick (two on a Mac) at the edge of the game window, many times per second. Its settings in the game can pause it.',
     // Each page: a title (short, also in the row on top), why it is there, then what is true now.
     game: {
       title: 'Find the game',

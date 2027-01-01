@@ -15,6 +15,11 @@ local _, ns = ...
 
 -- Tuning knobs.
 local CELL = 1        -- physical pixels per cell
+-- How many pixels the strip goes in from the edge. On a Mac, with the game in a window, macOS draws a black line over the first
+-- row of the game, under the title bar; and full screen at a size under the screen's own it blends each row of the game with the
+-- next. Of two rows one always shows whole. The app looks for them row by
+-- row along the top only: at the other edges it reads the outermost line, which macOS covers too.
+local THICK = ns.Try(IsMacClient) and 2 or 1
 local RESERVED = 40   -- bytes of a block that are not section data: header, checksum, record
 local REFRESH = 30    -- resend an unchanged section this often: nothing acks and a block can be missed. An app opened after the game asks for everything itself (Inbox.lua)
 local START_DELAY = 5 -- seconds after entering the world
@@ -407,7 +412,7 @@ local function PlaceShield(resized)
   local at = SHIELD_POINTS[edge] or SHIELD_POINTS.TOP
   shield:ClearAllPoints()
   shield:SetPoint(at[1], strip, at[2], 0, 0)
-  if Side() then shield:SetSize(CELL, RowCells() * CELL) else shield:SetSize(RowCells() * CELL, CELL) end
+  if Side() then shield:SetSize(CELL, RowCells() * CELL) else shield:SetSize(RowCells() * CELL, CELL) end -- one pixel, however thick the strip
   shield:Show()
 end
 
@@ -429,7 +434,7 @@ local function Place()
     -- One UI unit = one physical pixel.
     local _, physH = GetPhysicalScreenSize()
     strip:SetScale(768 / physH)
-    if Side() then strip:SetSize(CELL, RowCells() * CELL) else strip:SetSize(RowCells() * CELL, CELL) end
+    if Side() then strip:SetSize(THICK, RowCells() * CELL) else strip:SetSize(RowCells() * CELL, THICK) end
     sized = true
   end
   PlaceShield(resized)
@@ -462,12 +467,12 @@ local function Paint(key, cells)
     local t = f.cells[i]
     if not t then
       t = f:CreateTexture(nil, "OVERLAY")
-      t:SetSize(CELL, CELL)
       f.cells[i] = t
     end
     if t.side ~= side then -- placed again when the strip goes from a row to a column, or back
       t:ClearAllPoints()
       t:SetPoint("TOPLEFT", f, "TOPLEFT", Along(i - 1))
+      if side then t:SetSize(THICK, CELL) else t:SetSize(CELL, THICK) end
       t.side = side
     end
     if was.v[i] ~= v then

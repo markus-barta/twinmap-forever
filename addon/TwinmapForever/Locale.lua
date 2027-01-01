@@ -85,7 +85,7 @@ ns.texts = {
 
     -- The addon's page in the game's settings (Options.lua). A button reads options.row: "Strip: On". Buttons are 180 wide.
     -- At the top of the strip's page; the button below is the Strip one (On, Paused).
-    ["options.flicker"] = "Photosensitivity warning: Twinmap sends data to the app by changing the colors of a one pixel line at the edge of the game window, many times per second. If flickering light affects you, pause the strip with the button below, or at any time with /twinmap pause.",
+    ["options.flicker"] = "Photosensitivity warning: Twinmap sends data to the app by changing the colors of a line one pixel thick (two on a Mac) at the edge of the game window, many times per second. If flickering light affects you, pause the strip with the button below, or at any time with /twinmap pause.",
     -- {label}: a setting; {value}: its value.
     ["options.row"] = "{label}: {value}",
     ["options.strip"] = "Strip",

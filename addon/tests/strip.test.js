@@ -184,6 +184,35 @@ test('when the window changes size the strip follows at once: new width, new pix
   assert.equal(addon.lua('return 768 / TwinmapForeverStrip.scale'), '720.0');
 });
 
+test('on a Mac the strip goes two pixels in from its edge, past the line macOS draws over the first; elsewhere one', () => {
+  const sizes = (addon) => addon.lua('return TwinmapForeverStrip.w .. "x" .. TwinmapForeverStrip.h .. " " .. CELL_W .. "x" .. CELL_H');
+  // Notes the size of the strip and of the last cell sized.
+  const enter = (mac, side) => {
+    const addon = loadAddon(DIR, { before: `function IsMacClient() return ${mac} end
+      local create = CreateFrame
+      function CreateFrame(...)
+        local f = create(...)
+        function f:SetSize(w, h) self.w, self.h = w, h end
+        local texture = f.CreateTexture
+        function f:CreateTexture(...) local t = texture(self, ...) function t:SetSize(w, h) CELL_W, CELL_H = w, h end return t end
+        return f
+      end` });
+    addon.fire('PLAYER_LOGIN');
+    addon.lua(`local ns = ...; ns.db.position = "${side}"`);
+    addon.fire('PLAYER_ENTERING_WORLD');
+    addon.run(10);
+    assert.equal(data(decodeStrip(addon.strips()[0])).zone, 'Elwynn Forest', 'the same cells');
+    return addon;
+  };
+  assert.equal(sizes(enter(false, 'TOP')), '1920x1 1x1');
+  assert.equal(sizes(enter(true, 'TOP')), '1920x2 1x2');
+  const moved = enter(true, 'LEFT');
+  assert.equal(sizes(moved), '2x1080 2x1');
+  moved.lua('local ns = ...; ns.db.position = "BOTTOM"');
+  moved.run(10);
+  assert.equal(sizes(moved), '1920x2 1x2', 'the cells turn with the strip');
+});
+
 test('a strip with one wrong cell is refused', () => {
   const addon = enterWorld();
   addon.run(10);

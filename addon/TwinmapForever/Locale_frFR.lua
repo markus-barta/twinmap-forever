@@ -57,7 +57,7 @@ ns.texts.frFR = {
   ["strip.tipHideInside"] = "Clic droit pour la cacher jusqu’au prochain donjon ou champ de bataille.",
   ["strip.filter"] = "Un filtre de l’image du jeu (filtre de jeu NVIDIA, ReShade) empêche Twinmap de lire la bande de l’addon. L’addon a ajouté à côté une ligne grise fixe\194\160: 2 pixels au lieu de 1. Si la connexion ne revient pas, désactivez le filtre.\n\nPour retirer la ligne\194\160: Options > AddOns > Twinmap Forever > Bande.",
 
-  ["options.flicker"] = "Avertissement sur la photosensibilité\194\160: Twinmap envoie des données à l’application en changeant plusieurs fois par seconde les couleurs d’une ligne d’un pixel au bord de la fenêtre du jeu. Si la lumière clignotante vous gêne, mettez la bande en pause avec le bouton ci-dessous, ou à tout moment avec /twinmap pause.",
+  ["options.flicker"] = "Avertissement sur la photosensibilité\194\160: Twinmap envoie des données à l’application en changeant plusieurs fois par seconde les couleurs d’une ligne d’un pixel (deux sur Mac) au bord de la fenêtre du jeu. Si la lumière clignotante vous gêne, mettez la bande en pause avec le bouton ci-dessous, ou à tout moment avec /twinmap pause.",
   ["options.row"] = "{label}\194\160: {value}",
   ["options.strip"] = "Bande",
   ["options.strip.on"] = "Activée",

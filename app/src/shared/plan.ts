@@ -101,7 +101,8 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
     }
     const stops = line.stops.map((s) => add(s.at, s.name ?? nameOf(s.at)))
     // ponytail: a ship's whole way is drawn, past a third stop too (Menethil, Southshore, Auberdine); cut it between its two docks if that shows.
-    const way = vessel?.way.flatMap((run) => run.points.map(([x, y]) => where(run.continent, { x, y })))
+    const recorded = vessel?.way.flatMap((run) => run.points.map(([x, y]) => where(run.continent, { x, y })))
+    const way = recorded && recorded.length > 0 ? recorded : undefined
     line.stops.forEach((s, i) =>
       line.stops.forEach((o, j) => {
         if (i === j || flat(s.at, o.at) + Math.abs(s.at[3] - o.at[3]) < 1) return

@@ -57,7 +57,7 @@ ns.texts.koKR = {
   ["strip.tipHideInside"] = "오른쪽 클릭: 다음 던전이나 전장까지 숨기기.",
   ["strip.filter"] = "게임 화면에 적용된 필터(NVIDIA 게임 필터, ReShade) 때문에 Twinmap이 애드온의 띠를 읽지 못합니다. 애드온이 띠 옆에 움직이지 않는 회색 선을 추가했습니다. 이제 1픽셀이 아니라 2픽셀입니다. 그래도 연결되지 않으면 필터를 끄십시오.\n\n선을 없애려면: 설정 > 애드온 > Twinmap Forever > 띠.",
 
-  ["options.flicker"] = "광과민성 경고: Twinmap은 게임 창 가장자리에 있는 1픽셀 두께의 선 색을 1초에 여러 번 바꿔 앱으로 정보를 보냅니다. 깜박이는 빛에 영향을 받는다면 아래 버튼으로 띠를 일시 정지하거나, /twinmap pause로 언제든 일시 정지하십시오.",
+  ["options.flicker"] = "광과민성 경고: Twinmap은 게임 창 가장자리에 있는 1픽셀(Mac에서는 2픽셀) 두께의 선 색을 1초에 여러 번 바꿔 앱으로 정보를 보냅니다. 깜박이는 빛에 영향을 받는다면 아래 버튼으로 띠를 일시 정지하거나, /twinmap pause로 언제든 일시 정지하십시오.",
   ["options.row"] = "{label}: {value}",
   ["options.strip"] = "띠",
   ["options.strip.on"] = "켜짐",

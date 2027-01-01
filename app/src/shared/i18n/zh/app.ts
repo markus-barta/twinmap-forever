@@ -299,7 +299,7 @@ export default {
     getAddon: '从CurseForge获取Twinmap Forever',
     getOptional: '从CurseForge获取{name}',
     retry: '重试',
-    photosensitivity: '光敏性警告：插件通过每秒多次改变游戏窗口边缘一条1像素宽线条的颜色来发送数据。可以在游戏中的插件设置里降低发送速度或暂停发送。',
+    photosensitivity: '光敏性警告：插件通过每秒多次改变游戏窗口边缘一条1像素宽（Mac上为2像素）线条的颜色来发送数据。可以在游戏中的插件设置里暂停发送。',
     game: {
       title: '查找游戏',
       intro: 'Twinmap需要知道World of Warcraft: Forever的安装位置。它只读取该文件夹，绝不会修改其中的任何内容。',

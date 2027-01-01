@@ -297,7 +297,7 @@ export default {
     getAddon: 'Descargar Twinmap Forever de CurseForge',
     getOptional: 'Descargar {name} de CurseForge',
     retry: 'Reintentar',
-    photosensitivity: 'Advertencia de fotosensibilidad: el addon envía datos cambiando los colores de una línea de un píxel en el borde de la ventana del juego, muchas veces por segundo. Sus opciones en el juego permiten hacerlo más lento o pausarlo.',
+    photosensitivity: 'Advertencia de fotosensibilidad: el addon envía datos cambiando los colores de una línea de un píxel (dos en Mac) en el borde de la ventana del juego, muchas veces por segundo. Sus opciones en el juego permiten pausarlo.',
     game: {
       title: 'Encontrar el juego',
       intro: 'Twinmap necesita saber dónde está instalado World of Warcraft: Forever. Solo lee esa carpeta; nunca cambia nada en ella.',

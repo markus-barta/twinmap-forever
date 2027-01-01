@@ -56,7 +56,7 @@ ns.texts.zhCN = {
   ["strip.tipHideInside"] = "右键点击以隐藏，直到下一个地下城或战场。",
   ["strip.filter"] = "作用于游戏画面的滤镜（NVIDIA游戏滤镜、ReShade）使Twinmap无法读取插件的信号条。插件已在旁边添加一条静止的灰线：由1像素变为2像素。如果仍然没有连接，请关闭滤镜。\n\n要去掉这条线：设置选项 > 插件 > Twinmap Forever > 信号条。",
 
-  ["options.flicker"] = "光敏性警告：Twinmap通过每秒多次改变游戏窗口边缘一条1像素宽的线的颜色，向应用传送数据。如果闪烁的光线会对你造成影响，请用下方的按钮暂停信号条，或随时输入/twinmap pause暂停。",
+  ["options.flicker"] = "光敏性警告：Twinmap通过每秒多次改变游戏窗口边缘一条1像素宽（Mac上为2像素）的线的颜色，向应用传送数据。如果闪烁的光线会对你造成影响，请用下方的按钮暂停信号条，或随时输入/twinmap pause暂停。",
   ["options.row"] = "{label}：{value}",
   ["options.strip"] = "信号条",
   ["options.strip.on"] = "开启",

@@ -303,7 +303,7 @@ export default {
     // The name before a verb with no particle.
     getOptional: 'CurseForge에서 {name} 받기',
     retry: '다시 시도',
-    photosensitivity: '광과민성 경고: 애드온은 게임 창 가장자리에 있는 1픽셀 줄의 색을 1초에 여러 번 바꾸어 데이터를 보냅니다. 게임 안의 애드온 설정에서 전송을 늦추거나 일시 정지할 수 있습니다.',
+    photosensitivity: '광과민성 경고: 애드온은 게임 창 가장자리에 있는 1픽셀(Mac에서는 2픽셀) 줄의 색을 1초에 여러 번 바꾸어 데이터를 보냅니다. 게임 안의 애드온 설정에서 전송을 일시 정지할 수 있습니다.',
     game: {
       title: '게임 찾기',
       intro: 'Twinmap은 World of Warcraft: Forever 설치 위치를 알아야 합니다. 이 폴더는 읽기만 하며 그 안의 어떤 것도 바꾸지 않습니다.',

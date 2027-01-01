@@ -290,6 +290,27 @@ test('a strip drawn at the size of a MacBook panel reads on the bigger picture m
   }
 })
 
+test('a strip drawn at a width of no list reads, and tells that width near enough for the minimap', () => {
+  const s = strips.session[0]!, usual = decodeRow(pixels(s))
+  for (const [cells, wide] of [[1933, 2940], [2511, 2936], [2101, 5120], [2900, 2940]] as const) {
+    const row = new Uint8Array(cells * 4).fill(25)
+    row.set(pixels(s, 50, 0))
+    const read = readStrip(stretched(row, wide))
+    expect(read.reading, `${cells} on ${wide}`).toEqual(usual)
+    expect(Math.abs(read.drew! - cells) / cells, `${cells} on ${wide}`).toBeLessThan(0.002)
+    expect(readStrip(stretched(row, wide), read.drew).reading, 'the width kept').toEqual(usual)
+    expect(readStrip(stretched(row, wide), 1234).reading, 'another width known, from before').toEqual(usual)
+  }
+})
+
+test('a strip that ends before the row does reads, however bright the picture is past its end, stretched or not', () => {
+  for (const s of strips.session.slice(0, 2)) for (const [cells, wide] of [[2560, 2560], [2560, 4096], [2563, 4096]] as const) for (const bright of [40, 110, 255]) {
+    const row = Uint8Array.from({ length: cells * 4 }, (_, i) => (i % 4 === 3 ? 0 : i < 2400 * 4 ? 25 : 8 + ((i * 37) % (bright - 7))))
+    row.set(pixels(s, 50, 0))
+    expect(readStrip(cells === wide ? row : stretched(row, wide)).reading, `${cells} on ${wide}, up to ${bright}`).toEqual(decodeRow(pixels(s)))
+  }
+})
+
 test('a stretched strip in negative still reads; an even row and one of a scene are no strip at any width', () => {
   const row = pixels(strips.session[0]!, 101, 0), negative = row.map((v, i) => (i % 4 === 3 ? 0 : 101 - v))
   const read = readStrip(stretched(negative, 2560))
@@ -418,6 +439,9 @@ test('the log says what an edge shows when no strip reads there', () => {
   expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12).map((v, i) => (i % 4 === 3 ? 0 : v + (i % 3))))).toBe('one colour 14,14,14') // noise stays one colour
   const picture = Uint8Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 0 : (i * 37) % 256))
   expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+, starts( \d+,\d+,\d+){5}$/)
+  // The strip at rest, ending before the row does.
+  const short = Uint8Array.from({ length: 4000 }, (_, i) => (i % 4 === 3 ? 0 : i < 3200 ? 25 : (i * 37) % 200))
+  expect(rowLooks(short)).toMatch(/, starts( 25,25,25){5}, grey 0-800 of 1000$/)
 })
 
 test('a window over part of the strip is found by the long blocks that never read, and the blocks asked for get shorter until they do', () => {
