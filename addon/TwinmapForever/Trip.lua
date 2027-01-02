@@ -2,7 +2,8 @@
 -- "trip" (app/src/main/trip.ts), and here it is a dashed line on the world map and on the minimap, cut where the
 -- character is, and the turn the arrow points to (Arrow.lua). Where the character is on it is found here, never going
 -- back: a flight, a ship or the hearthstone move the line on without waiting for the app, which sends a trip only when
--- the journey changes. With Shortest Path in the game nothing of it is drawn: Shortest Path guides.
+-- the journey changes. With Shortest Path in the game nothing of it is drawn: Shortest Path guides. Nor while PathLab
+-- leads (PathLab.lua).
 -- The world map is only read (its map, its canvas, its scale, the canvas's size), and the line is a frame of ours made
 -- with no parent and then set under the canvas, with no script, no mouse and no field the map's code reads: Forever's
 -- gamepad interface reads the map from protected code, and a value of ours in it gets that code blocked. As Polestar
@@ -96,11 +97,11 @@ local function Here()
   if Num(north) and Num(west) then return continent, north, west end
 end
 
-local function ShortestPath() return type(ShortestPathForever) == "table" and type(ShortestPathForever.API) == "table" end
+function ns.HasShortestPath() return type(ShortestPathForever) == "table" and type(ShortestPathForever.API) == "table" end
 
--- The trip is the way to the point the arrow follows, and Shortest Path does not guide.
+-- The trip is the way to the point the arrow follows, and neither Shortest Path nor PathLab guides.
 local function Active()
-  if not trip or ShortestPath() then return false end
+  if not trip or ns.HasShortestPath() or ns.PathLabLeads() then return false end
   local target = ns.Target and ns.Target()
   if not target then return false end
   local c, north, west = ns.WorldOf(target)

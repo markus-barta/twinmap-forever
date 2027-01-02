@@ -2,6 +2,38 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.17.0 - 2027-01-02
+
+### New
+
+- **The dungeon you are in.** Inside a dungeon or a raid, Now lists its bosses with their portraits, wing by wing. A boss you kill goes dark. Click one to see what it drops, with the chance where one is known, and the + puts an item on your Shopping list.
+- **Dungeon log.** In the same place, Twinmap times your run and counts the bosses, your deaths and the gold you loot. For your past runs, up to 60 for each character, open Edit layout and choose Add panel > Dungeon log. A run goes on after a death or a /reload. It ends when you have been out for half an hour, reset the dungeon or enter another one. Nobody has tried the bosses and the log in the real game yet: if something looks wrong, tell us with Feedback.
+- **Group panel.** In Add panel, Group lists your companions, in a party or in a raid: role, level, zone, how far they are, and who is dead, a ghost or offline. Click one to see it on the map. Health is not there, because the game hides it from addons in a fight. Nobody has tried it in the real game yet: if something looks wrong, tell us with Feedback.
+- **Friends panel.** In Add panel, Friends lists who is playing Forever now, from the game and from Battle.net: character, level, zone, away or busy. The addon never sends their BattleTag or real name, and it reads the list only while you have the panel. Nobody has tried it in the real game yet: if something looks wrong, tell us with Feedback.
+- **When the ship leaves.** Every dock on the map now says when its ship or zeppelin arrives and leaves, counting down. A ~ marks an estimate: take that ship once, and Twinmap puts its time right for a day. The way Twinmap plans for you waits for the ship as long as it really takes. Nobody has tried it in the real game yet: if something looks wrong, tell us with Feedback.
+- **Two more languages.** Twinmap now speaks Português (Brasil) and 繁體中文, the app and the addon. Choose yours in Settings > General. If something reads wrong in your language, tell us with Feedback.
+- **Footlockers to pick.** Filters > Resources > Lockpicking shows 597 places of footlockers and strongboxes, with the skill they ask where it is known. It is on for rogues and off for every other class.
+- **Quest areas as the game draws them.** In Settings > Appearance > Objectives, choose The game's areas to see the blue areas of the game's own map. Thanks to jdrobertso.
+- **Objectives in the quest list.** In the same place, Show objectives in the quest list puts them under each quest, and Show progress on hover adds their count when you rest the pointer on a quest. Both are off until you turn them on. Thanks to jdrobertso.
+- **Your quest list, your way.** The button at the end of the title of Quests puts the lowest level first, and hides the quests to do, to hand in or to take, or the XP. It changes the list only: the map has its own Filters.
+- **XP ready to hand in.** A yellow stripe on the experience bar shows how much XP your finished quests give, with the number above it. The same menu of Quests turns it off.
+- **PathLab.** With this addon in the game, and without Shortest Path Forever, PathLab guides you to the point or the route you choose in Twinmap, and the map draws the way it found.
+
+### Changed
+
+- **Purple quests.** The ! and ? of a quest of a dungeon or a raid are now purple on the map. With Questie this covers the quests to take too.
+- **Small panels.** Character, Bags, Bank, Talents and Next stop now get smaller, down to 70%, before they scroll. Character fits whole in a small square.
+- **Shortest Path Forever 1.62.8.** Twinmap has the newer ways on foot of this addon. It finds some that were missing, such as the way into the Tower of Azora, and reads the files of the new version.
+- **One more library book.** A Luddite's Guide to Caring for Your Demonic Pet, in the Swamp of Sorrows, goes away from the map once you hand it in, like the others.
+- **A thicker strip on a Mac.** The line the addon draws is now two pixels thick on a Mac, because macOS can cover or blend the first one. On Windows and Linux it is still one.
+
+### Fixed
+
+- **Link lost on a Mac.** In a window, or full screen at a lower resolution, Twinmap could stay without a link, or lose it while you played until you opened it again. It now finds the strip there, and looks for it again when it loses it. Full screen on a MacBook with a notch has not been tried yet.
+- **Link lost at some sizes.** When the game draws at a size smaller than its window, Twinmap could not read the strip. It now tries every width.
+- **The way after a flight.** After you landed, the map could keep the way from before the flight. Twinmap now plans it again from where you are. Nobody has tried this in the real game yet.
+- **A long list of characters.** With more characters than fit in the window, the last ones could not be reached. The list now scrolls.
+
 ## 1.16.0 - 2026-12-31
 
 ### New

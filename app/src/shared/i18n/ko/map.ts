@@ -159,6 +159,8 @@ export default {
     bookHeld: '이미 가방이나 은행에 있음',
     shipTo: '배: {place}',
     zeppelinTo: '비행선: {place}',
+    callArrives: '{arrives} 후 도착, {leaves} 후 출발',
+    callDocked: '정박 중, {leaves} 후 출발',
     entranceOf: '입구: {name}',
     // Rare as the game's map legend says it for creatures (glossary).
     rareBoss: '{name} (희귀)',

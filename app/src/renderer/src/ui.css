@@ -264,6 +264,11 @@
   --display: Marcellus, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
   line-break: strict;
 }
+/* Traditional Chinese in the forms of Taiwan; its line breaks are those of every Chinese, above. */
+:root:lang(zh-TW) {
+  --font: 'Barlow Semi Condensed', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif;
+  --display: Marcellus, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif;
+}
 
 *,
 *::before,

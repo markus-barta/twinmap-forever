@@ -441,6 +441,29 @@
   .picture .wait small {
     color: var(--text-dim);
   }
+  /* In a place too small for it (fit.ts), its numbers beside the doll, the lines a little closer. */
+  :global([data-form='side']) main {
+    padding: 10px 14px;
+  }
+  :global([data-form='side']) .doll {
+    display: grid;
+    grid-template-columns: 282px minmax(210px, 340px);
+    gap: 0 22px;
+    max-width: none;
+  }
+  :global([data-form='side']) .doll header,
+  :global([data-form='side']) .doll .note {
+    grid-column: 1 / -1;
+  }
+  :global([data-form='side']) .doll header {
+    padding-bottom: 8px;
+  }
+  :global([data-form='side']) .picture .under {
+    flex-wrap: wrap;
+  }
+  :global([data-form='side']) .picture .when {
+    width: 100%;
+  }
   .stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -467,6 +490,26 @@
   .stats b {
     font-weight: 500;
     color: var(--text);
+  }
+  :global([data-form='side']) .stats {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  :global([data-form='side']) .stats h4 {
+    grid-column: auto;
+    margin: 0;
+  }
+  :global([data-form='side']) .stats h4:not(:first-child) {
+    margin-top: 3px;
+  }
+  :global([data-form='side']) .stats div {
+    height: 18px;
+  }
+  :global([data-form='side']) .stats div:empty {
+    display: none;
   }
   .weapons {
     display: flex;

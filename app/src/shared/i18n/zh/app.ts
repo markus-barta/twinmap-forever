@@ -118,6 +118,45 @@ export default {
     nobody: '你的插件目前没有提供实时数据。',
   },
 
+  runs: {
+    title: '地下城记录',
+    since: '{time}开始',
+    out: '{time}离开',
+    time: '时间',
+    bosses: '首领',
+    deaths: '死亡',
+    looted: '拾取',
+    bossCount: { other: '{count}个首领' },
+    deathCount: { other: '死亡{count}次' },
+    progress: '{killed}/{all}',
+    killed: '已击杀',
+    items: { other: '{count}件物品' },
+    none: '还没有记录',
+    noneLine: '进入地下城或团队副本后，每次的用时、击败的首领、死亡次数和拾取的金币都会记录在这里。',
+  },
+
+  group: {
+    title: '小队',
+    raid: '团队',
+    sub: '第{n}小队',
+    dead: '死亡',
+    ghost: '灵魂',
+    offline: '离线',
+    show: '在地图上显示{name}',
+    none: '你现在独自一人',
+    noneLine: '加入小队或团队后，队友会显示在这里。',
+    noGame: '游戏连接后，队友会显示在这里。',
+  },
+
+  friends: {
+    title: '好友',
+    away: '离开',
+    busy: '忙碌',
+    none: '没有好友在线',
+    noneLine: '游戏好友和战网好友在玩Forever时会显示在这里。',
+    asking: '游戏连接且脱离战斗后，好友会显示在这里。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '来自你的插件',

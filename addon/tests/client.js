@@ -214,7 +214,7 @@ const STUB = `
     if unit == "npc" and GAME.trainer then return "Creature-0-5250-0-11-" .. GAME.trainer.npc .. "-0000ABCDEF" end
     if unit == "target" or unit == "mouseover" then return GAME[unit] end
   end
-  function UnitIsDead(unit) return unit == "target" and GAME.target ~= nil and GAME.dead == true end
+  function UnitIsDead(unit) local p = GAME.party and GAME.party[unit] if p then return p.dead == true end return unit == "target" and GAME.target ~= nil and GAME.dead == true end
   function UnitClassification(unit) local c = CREATURE_OF(unit) if c then return c.classification end if unit == "target" and GAME.target then return GAME.classification or "normal" end end
   function GetNumLootItems() return GAME.loot and #GAME.loot or 0 end
   function GetLootSourceInfo(slot) if GAME.loot and GAME.loot[slot] then return GAME.loot[slot], 1 end end
@@ -273,7 +273,10 @@ const STUB = `
   -- GAME.dead, GAME.ghost: the character is dead, and released. GAME.corpse = { map, x, y }: where the game shows the corpse,
   -- on that map only. GAME.parents[map]: the map around a map, and GAME.continents[map] when that one is a continent.
   function UnitIsDeadOrGhost() return GAME.dead == true or GAME.ghost == true end
-  function UnitIsGhost() return GAME.ghost == true end
+  function UnitIsGhost(unit) local p = GAME.party and GAME.party[unit] if p then return p.ghost == true end return GAME.ghost == true end
+  function UnitIsConnected(unit) local p = GAME.party and GAME.party[unit] return not (p and p.offline) end
+  function UnitIsFeignDeath(unit) local p = GAME.party and GAME.party[unit] return p ~= nil and p.feign == true end
+  function GetRaidRosterInfo(i) local p = GAME.raid and GAME.party["raid" .. i] if p then return p.name, 0, p.sub end end
   -- A battleground: GAME.pois = { { id, name, x, y, texture } } the points of the map the character is on,
   -- GAME.flags = { { x, y, picture } } its flags, x nil for one the game does not show.
   C_AreaPoiInfo = {
@@ -291,7 +294,7 @@ const STUB = `
   function GetNumBattlefieldFlagPositions() return GAME.flags and #GAME.flags or 0 end
   C_PvP = { GetBattlefieldFlagPosition = function(i, map) local f = GAME.flags and GAME.flags[i] if f and map == GAME.map then return f[1], f[2], f[3] end end }
   C_DeathInfo = { GetCorpseMapPosition = function(map) local c = GAME.corpse return c and c.map == map and CreateVector2D(c.x, c.y) or nil end }
-  function UnitLevel(unit) local c = CREATURE_OF(unit) if c then return c.level end return GAME.level end
+  function UnitLevel(unit) local p = GAME.party and GAME.party[unit] if p then return p.level or 0 end local c = CREATURE_OF(unit) if c then return c.level end return GAME.level end
   function UnitXP() return GAME.xp end
   function UnitXPMax() return GAME.xpMax end
   function GetXPExhaustion() return GAME.rested end
@@ -318,6 +321,7 @@ const STUB = `
       return 0, CreateVector2D((map - 1429) * 5000 + (0.5 - at.y) * 2000, (0.5 - at.x) * 2000)
     end,
     GetMapPosFromWorldPos = function(_, world, map)
+      map = map or GAME.map -- asked for no map, the game chooses the one the place is on
       return map, CreateVector2D(0.5 - world.y / 2000, 0.5 - (world.x - (map - 1429) * 5000) / 2000)
     end,
     -- The place on a map is told only for the map the character is on.

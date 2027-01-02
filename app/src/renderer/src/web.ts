@@ -73,6 +73,7 @@ else if (!inApp) {
       ahead = Math.min(ahead, Date.now() - Number(lastEventId))
       const times = snapshot.state.updatedAt
       for (const section of Object.keys(times)) times[section]! += ahead
+      if (snapshot.state.ahead !== undefined) snapshot.state.ahead -= ahead
       listener(snapshot)
     })
   window.twinmap = {

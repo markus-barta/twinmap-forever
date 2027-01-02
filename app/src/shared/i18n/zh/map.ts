@@ -158,6 +158,8 @@ export default {
     bookHeld: '已在背包或银行中',
     shipTo: '船：{place}',
     zeppelinTo: '飞艇：{place}',
+    callArrives: '{arrives}后到达，{leaves}后离开',
+    callDocked: '已停靠，{leaves}后离开',
     entranceOf: '入口：{name}',
     // Rare as the game's map legend says it for creatures (MAP_LEGEND_RARE).
     rareBoss: '{name}（稀有）',

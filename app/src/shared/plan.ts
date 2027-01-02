@@ -3,16 +3,18 @@
 // and with the hearthstone from where it stands. As Routing/Planner.lua of Shortest Path Forever 1.48.1 plans it,
 // adapted, Copyright (c) cjber, GPL-3.0-or-later (see THIRD-PARTY-LICENSES): the same places, ways and costs
 // (design/route-planner.md, section 2), searched over the place and how it was reached (no walk after a walk, the
-// boarding of a flight paid once for a row of flights). Unlike it: the wait for a ship, the tram or a lift is always
-// half its period (Shortest Path learns the timetables by watching them); no flight from a flight master the character
+// boarding of a flight paid once for a row of flights). Unlike it: the wait for a ship is the one of its timetable
+// (timetable.ts) at the moment the journey gets to the dock, and half its period where that is not known, as it always is
+// for the tram and the lifts; no flight from a flight master the character
 // has not learned yet; a walk is measured on the grid only when the best journey so far takes it, the straight line
 // standing for it until then, where Shortest Path bakes the walks between its places.
 import { unitsOfWorld, worldOfUnits } from './geo'
 import { t } from './i18n'
-import { span, type Journey } from './journey'
+import { legWords, span, type Journey } from './journey'
 import { drawn } from './maps'
 import type { Pin } from './send'
 import type { Travel, VesselStop } from './services'
+import { nextCall, ridesFrom, type Rides } from './timetable'
 import { LANDMASSES, LINES, PORTALS } from './transit'
 
 /** A place in yards of the world: the game's map (0 and 1 the continents, 2991 Zephras Isle), x north, y west, how high when known. */
@@ -32,6 +34,8 @@ export interface PlanAsk {
   fast?: boolean
   /** Where the hearthstone takes it, and in how many seconds the stone is ready (0 when it is). Missing without a stone. */
   hearth?: { at: Where; name: string; ready: number }
+  /** The second of the server it is planned at, and what rides said of the ships: for when they leave. Missing when the game has not told its clock. */
+  clock?: { at: number; rides: Rides }
 }
 
 /** A journey asked of the thread of the walks: what is asked, and the travel.json of the map shown. */
@@ -43,7 +47,7 @@ export type Walk = (from: Where, to: Where, reach: number) => { yards: number; p
 /**
  * A leg as Shortest Path's Journey() tells it. mode: in its words ("walk", "flight", "boat", "zeppelin", "tram", "lift",
  * "portal", "passage", "teleport"). seconds: with the wait, of which `wait` waiting for a ship, the tram or a lift (half
- * its period). name: the place it leads to. way: the points to draw, a walk's turns, a flight's way.
+ * its period when its timetable is not known). name: the place it leads to. way: the points to draw, a walk's turns, a flight's way.
  */
 export interface PlanLeg { mode: string; seconds: number; wait?: number; from: Where; to: Where; name: string; way: Where[] }
 
@@ -64,7 +68,8 @@ const MEASURES = 40 // walks measured at most for one plan; the others keep the 
 const reachOf = (straight: number): number => 3 * straight + 400
 
 interface Place { at: Where; name: string }
-interface Edge { to: number; mode: string; seconds: number; wait?: number; way?: Where[] }
+/** calls: the way and the stop of a ship, whose wait is that of the moment one gets there; seconds is then the ride alone. */
+interface Edge { to: number; mode: string; seconds: number; wait?: number; way?: Where[]; calls?: [path: number, stop: number] }
 type Step = { from: number; to: number; edge: Edge }
 
 const BASE = 0, FLOWN = 1, WALKED = 2
@@ -91,7 +96,8 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
     const way = f.points.map((p) => where(places[a]!.at[0], { x: p[0], y: p[1] }))
     edges[a]!.push({ to: b, mode: 'flight', seconds: yards(way) / FLIGHT_SPEED / (ask.fast ? FAST : 1), way })
   }
-  // Ships, zeppelins, the tram and the lifts: from each stop to each one after it, waiting half the period.
+  // Ships, zeppelins, the tram and the lifts: from each stop to each one after it, waiting for the ship that calls next,
+  // or half the period.
   for (const line of LINES) {
     if (line.side && line.side !== ask.side) continue
     const vessel = travel.vessels?.find((v) => v.path === line.path)
@@ -106,8 +112,8 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
     line.stops.forEach((s, i) =>
       line.stops.forEach((o, j) => {
         if (i === j || flat(s.at, o.at) + Math.abs(s.at[3] - o.at[3]) < 1) return
-        const wait = line.period / 2000, ride = ((((o.arrive - s.depart) % line.period) + line.period) % line.period) / 1000
-        edges[stops[i]!]!.push({ to: stops[j]!, mode: line.kind === 'ship' ? 'boat' : line.kind, seconds: wait + ride, wait, ...(way && { way }) })
+        const timed = ask.clock && nextCall(line.path, i, ask.clock.at) !== null, wait = timed ? 0 : line.period / 2000, ride = ((((o.arrive - s.depart) % line.period) + line.period) % line.period) / 1000
+        edges[stops[i]!]!.push({ to: stops[j]!, mode: line.kind === 'ship' ? 'boat' : line.kind, seconds: wait + ride, wait, ...(way && { way }), ...(timed && { calls: [line.path, i] as [number, number] }) })
       }),
     )
   }
@@ -155,6 +161,11 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
       }
       for (const e of edges[here]!) {
         if (e.mode === 'teleport' && !withHearth) continue
+        if (e.calls) {
+          const wait = nextCall(...e.calls, ask.clock!.at + t, ask.clock!.rides)!.leaves
+          reach(e.to, BASE, { ...e, wait }, wait + e.seconds)
+          continue
+        }
         reach(e.to, e.mode === 'flight' ? FLOWN : BASE, e, e.seconds + (e.mode === 'flight' && state !== FLOWN ? BOARDING : 0))
       }
       if (state === WALKED) continue
@@ -195,27 +206,11 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
   return legs
 }
 
-/**
- * What the row of a leg says. A walk names where it leads when the game names that place (a flight master, a harbour,
- * the place chosen); before a lift, the tram or a portal it is only a walk, their names being Shortest Path's English.
- */
+/** What the row of a leg says: of a lift whether it goes up, which only the planner knows; of the others legWords. */
 export function legText(legs: PlanLeg[], i: number): string {
-  const leg = legs[i]!, next = legs[i + 1], wait = span(Math.round(leg.wait ?? 0)), place = leg.name
-  switch (leg.mode) {
-    case 'walk':
-      return !next || ['flight', 'boat', 'zeppelin'].includes(next.mode) ? t('app.journey.walk', { place }) : t('app.journey.walkOn')
-    case 'flight':
-    case 'boat':
-    case 'zeppelin':
-    case 'teleport':
-      return t(leg.mode === 'teleport' ? 'app.journey.hearth' : `app.journey.${leg.mode}`, { place, wait })
-    case 'lift':
-      return t((leg.to[3] ?? 0) > (leg.from[3] ?? 0) ? 'app.journey.liftUp' : 'app.journey.liftDown', { wait })
-    case 'tram':
-      return t('app.journey.tram', { wait })
-    default:
-      return t(leg.mode === 'portal' ? 'app.journey.portal' : 'app.journey.passage')
-  }
+  const leg = legs[i]!
+  if (leg.mode !== 'lift') return legWords(leg.mode, legs[i + 1]?.mode, leg.name, leg.wait ?? 0)
+  return t((leg.to[3] ?? 0) > (leg.from[3] ?? 0) ? 'app.journey.liftUp' : 'app.journey.liftDown', { wait: span(Math.round(leg.wait ?? 0)) })
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -225,11 +220,12 @@ const whereFrom = (v: unknown): Where | null =>
 /** What the window asked for a journey, checked. */
 export function planAskFrom(asked: unknown): PlanAsk | null {
   if (typeof asked !== 'object' || !asked) return null
-  const { from, to, name, side, speed, flights, fast, hearth } = asked as Record<string, unknown>
+  const { from, to, name, side, speed, flights, fast, hearth, clock } = asked as Record<string, unknown>
   const a = whereFrom(from), b = whereFrom(to)
   if (!a || !b || (side !== 'A' && side !== 'H') || !isNumber(speed) || speed <= 0 || speed > 100) return null
   const h = typeof hearth === 'object' && hearth ? (hearth as Record<string, unknown>) : null
   const home = h && whereFrom(h.at)
+  const c = typeof clock === 'object' && clock ? (clock as Record<string, unknown>) : null
   return {
     from: a,
     to: b,
@@ -239,6 +235,7 @@ export function planAskFrom(asked: unknown): PlanAsk | null {
     ...(Array.isArray(flights) && { flights: flights.filter((n): n is number => Number.isInteger(n)).slice(0, 500) }),
     ...(fast === true && { fast }),
     ...(home && isNumber(h.ready) && { hearth: { at: home, name: typeof h.name === 'string' ? h.name.slice(0, 80) : '', ready: Math.max(0, h.ready) } }),
+    ...(c && isNumber(c.at) && { clock: { at: c.at, rides: ridesFrom(c.rides) } }),
   }
 }
 

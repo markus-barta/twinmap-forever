@@ -183,6 +183,22 @@ test('an hour of the game far off the one counted is taken only when it is told 
   expect(odd).toHaveLength(4)
 })
 
+test("the second of the server says how far ahead its clock is: the most of the readings, until this PC's clock is set anew", () => {
+  const { state, feed } = createGame()
+  let id = 0
+  const tell = (data: object, now: number): void => feed({ kind: 'block', id: ++id, section: 'time', version: id, part: 1, total: 1, text: JSON.stringify(data) } as Reading, now)
+  tell({ m: 600 }, 0)
+  expect(state.ahead).toBeUndefined() // an addon before 1.16
+  tell({ m: 600, s: 100 }, 1_000)
+  expect(state.ahead).toBe(99_500)
+  tell({ m: 600, s: 115 }, 15_200)
+  expect(state.ahead).toBe(100_300)
+  tell({ m: 600, s: 130 }, 31_400) // told late
+  expect(state.ahead).toBe(100_300)
+  tell({ m: 601, s: 145 }, 105_000) // this PC's clock went on by a minute
+  expect(state.ahead).toBe(40_500)
+})
+
 test('a row that is not a strip is nothing at all', () => {
   expect(decodeRow(new Uint8Array(1920 * 4))).toEqual({ kind: 'none' })
   expect(decodeRow(new Uint8Array(1920 * 4).fill(255))).toEqual({ kind: 'none' })

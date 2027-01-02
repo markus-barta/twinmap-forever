@@ -1,6 +1,7 @@
 // What the main process tells the window about its link with the game, a few times a second.
 import type { GameState } from './game'
 import { t } from './i18n'
+import type { Rides } from './timetable'
 
 export interface LinkSnapshot {
   /** Present only on macOS while Screen Recording permission is missing. */
@@ -22,6 +23,8 @@ export interface LinkSnapshot {
   filtered?: true
   /** The player pressed Pause: the strip is not read, and the addon was asked to stop drawing it. */
   paused?: boolean
+  /** What the character's own rides said of the ships (timetable.ts). */
+  rides?: Rides
   /** When the pause was last taken back (ms since 1970): the addon takes a few seconds to draw again. */
   resumedAt?: number
 }
@@ -39,7 +42,7 @@ export function keptSections(before: LinkSnapshot | null, next: LinkSnapshot): L
 }
 
 /** The sections the window reads (App.svelte, and linkStatus): the only ones sent to it and to the phones. Main keeps the rest (sheet, questie, quests, objectives, model). */
-export const WINDOW_SECTIONS = ['addonroute', 'bg', 'char', 'dead', 'follow', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'kills', 'marks', 'pos', 'route', 'time', 'waypoint']
+export const WINDOW_SECTIONS = ['addonroute', 'bg', 'char', 'dead', 'follow', 'friends', 'group', 'guide', 'guidelive', 'guides', 'inbox', 'journey', 'journeyway', 'kills', 'marks', 'mates', 'pos', 'route', 'time', 'waypoint']
 
 /** The snapshot as the window and the phones get it: only the sections they read, and nothing of other addons, whose panels
  * go checked and on their own (main/ext.ts); when each section came stays whole, for linkStatus. */

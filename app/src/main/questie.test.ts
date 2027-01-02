@@ -651,9 +651,9 @@ test('a library book lies where the object it is taken from stands; what else th
 })
 
 // The player's QuestieDB. The addon asks the game about the quests of the books (Sheet.lua): the same ones.
-test.skipIf(!real)('the 38 library books are in QuestieDB, and the addon knows the quest of each', () => {
+test.skipIf(!real)('the 39 library books are in QuestieDB, and the addon knows the quest of each', () => {
   const books = libraryBooks(openQuestie(real!)!), quests = [...new Set(books.map((p) => p.book!.quest))].sort((a, b) => a - b)
-  expect(quests).toHaveLength(38)
+  expect(quests).toHaveLength(39)
   const lua = readFileSync(join(__dirname, '../../../addon/TwinmapForever/Sheet.lua'), 'utf8')
   expect(/local LIBRARY = \{([^}]*)\}/.exec(lua)![1]!.split(',').map(Number)).toEqual(quests)
 }, 120_000)

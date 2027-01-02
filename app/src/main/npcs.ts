@@ -323,7 +323,7 @@ export function makeRider(mount: Somebody, rider: Somebody, t: Looks, read: (id:
 }
 
 // Somebody's pieces, its moves with its size in them, and where another sits on it.
-function assembled(who: Somebody, held: Held, t: Looks, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left: ((why: string) => void) | undefined, moves: number[]): { pieces: MadePiece[]; moves: MadeMove[]; saddle: { bone: number; at: M } | null } | null {
+export function assembled(who: Somebody, held: Held, t: Looks, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left: ((why: string) => void) | undefined, moves: number[]): { pieces: MadePiece[]; moves: MadeMove[]; saddle: { bone: number; at: M } | null } | null {
   const { people, sex, size, opacity, person } = who, f = read(who.file)
   if (!f) return null
   const whole: M = [size, 0, 0, 0, size, 0, 0, 0, size, 0, 0, 0], pictures = { ...who.pictures }, parts = new Map(BARE), worn = new Map<number, Row>(), face = new Map<number, M>()

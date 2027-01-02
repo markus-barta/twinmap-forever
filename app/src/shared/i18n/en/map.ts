@@ -241,6 +241,10 @@ export default {
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.
     shipTo: 'Ship to {place}',
     zeppelinTo: 'Zeppelin to {place}',
+    // Under it, when the ship or zeppelin is at that dock next, counting down. {arrives}, {leaves}: a time in minutes and seconds, "2:12", with ~ before it while it is an estimate.
+    callArrives: 'Arrives in {arrives}, leaves in {leaves}',
+    // The same while it is at the dock already.
+    callDocked: 'At the dock, leaves in {leaves}',
     // On the entrance inside the map of a dungeon of several wings. {name}: the wing.
     entranceOf: 'Entrance: {name}',
     // The name of a boss under its skull, on the map of a dungeon, when it is not there in every run. {name}: the boss.

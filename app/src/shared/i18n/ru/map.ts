@@ -155,6 +155,8 @@ export default {
     bookHeld: 'Уже в сумках или в банке',
     shipTo: 'Корабль: {place}',
     zeppelinTo: 'Дирижабль: {place}',
+    callArrives: 'Прибытие через {arrives}, отправление через {leaves}',
+    callDocked: 'У причала, отправление через {leaves}',
     entranceOf: 'Вход: {name}',
     // Rare as the game's map legend says it for creatures (glossary): neuter, so it does not agree with the boss's name.
     rareBoss: '{name} (редкое)',

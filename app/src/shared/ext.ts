@@ -490,9 +490,11 @@ export function panelsIn(workspaces: { spaces: { layout: unknown }[] } | undefin
   const all = (workspaces?.spaces ?? []).flatMap(({ layout }) => (table(layout) && table(layout.panels) ? Object.keys(layout.panels) : []))
   return [...new Set(all.flatMap((p) => extOf(p) ?? []))]
 }
+/** Whether a workspace has one of Twinmap's own panels, by its id. */
+export const hasPanel = (workspaces: { spaces: { layout: unknown }[] } | undefined, id: string): boolean =>
+  (workspaces?.spaces ?? []).some(({ layout }) => table(layout) && table(layout.panels) && Object.hasOwn(layout.panels, id))
 /** Whether a workspace has the panel Feeds. */
-export const hasFeeds = (workspaces: { spaces: { layout: unknown }[] } | undefined): boolean =>
-  (workspaces?.spaces ?? []).some(({ layout }) => table(layout) && table(layout.panels) && Object.hasOwn(layout.panels, 'feeds'))
+export const hasFeeds = (workspaces: { spaces: { layout: unknown }[] } | undefined): boolean => hasPanel(workspaces, 'feeds')
 
 /** What the app keeps of the other addons between runs: those the player turned off, the feeds chosen, in their order, and the names of what they offered. */
 export interface ExtKept {

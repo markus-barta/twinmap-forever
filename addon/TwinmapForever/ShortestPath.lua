@@ -18,6 +18,7 @@ local function Str(v)
   while stop > 0 and stop < #v and v:byte(stop + 1) >= 0x80 and v:byte(stop + 1) < 0xC0 do stop = stop - 1 end
   return v:sub(1, stop)
 end
+ns.Words = Str -- PathLab.lua tells the same journey
 
 -- What the app is told: the journey, { loading = true } while its plan is searched, or that there
 -- is none. Told from the first journey on, also when there is none: the app must hear it end.

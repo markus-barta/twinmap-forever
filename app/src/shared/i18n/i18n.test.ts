@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import en from './en'
-import { around, clock, day, langFor, LANGS, langTag, num, offered, planned, pseudo, PSEUDO, setLang, t, type Key, type Table } from '.'
+import { around, clock, day, distance, langFor, LANGS, langTag, metricOffered, num, offered, planned, pseudo, PSEUDO, setLang, t, type Key, type Table } from '.'
 
 afterEach(() => setLang('enUS'))
 
@@ -25,6 +25,7 @@ test('a language the app speaks is spoken when chosen, else when the game is in 
   expect(langFor(undefined, 'frFR')).toBe('frFR')
   expect(langFor('frFR', 'enUS')).toBe('frFR')
   expect(langFor('enUS', 'koKR')).toBe('enUS')
+  expect(langFor(undefined, 'ptBR')).toBe('ptBR')
 })
 
 test('French writes numbers, hours and days as France does', () => {
@@ -48,6 +49,17 @@ test('Spanish writes numbers as each game does: Spain with a decimal comma, Lati
   expect(num(1234567)).toBe('1,234,567')
   expect(num(2.5)).toBe('2.5')
   expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
+})
+
+test('Brazilian Portuguese writes numbers, hours and days as the Brazilian game does, and zero as one', () => {
+  setLang('ptBR')
+  expect(t('common.close')).toBe('Fechar')
+  expect(num(1234567)).toBe('1.234.567')
+  expect(num(2.5)).toBe('2,5')
+  const at = Date.UTC(2026, 10, 23, 14, 5)
+  expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
+  expect(day(at, { day: 'numeric', month: 'short', timeZone: 'UTC' })).toBe('23 de nov.')
+  expect([0, 1, 2, 21].map((count) => t('app.top.sendsLeft', { count }))).toEqual(['Resta 0 envio', 'Resta 1 envio', 'Restam 2 envios', 'Restam 21 envios'])
 })
 
 test('German writes numbers, hours and days as the German game does', () => {
@@ -93,6 +105,24 @@ test('Chinese writes numbers, hours and days as the Chinese game does, with one 
   expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
   expect(day(at, { day: 'numeric', month: 'short', timeZone: 'UTC' })).toBe('11月23日')
   expect([1, 2, 5, 21].map((count) => t('app.top.sendsLeft', { count }))).toEqual(['还可发送1次', '还可发送2次', '还可发送5次', '还可发送21次'])
+})
+
+test('Traditional Chinese writes numbers, hours and days as the game of Taiwan does, in its own words and not those of zhCN', () => {
+  setLang('zhTW')
+  expect(langTag()).toBe('zh-TW')
+  expect(t('common.close')).toBe('關閉')
+  expect(num(1234567)).toBe('1,234,567')
+  expect(num(2.5)).toBe('2.5')
+  const at = Date.UTC(2026, 10, 23, 14, 5)
+  expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
+  expect(day(at, { day: 'numeric', month: 'short', timeZone: 'UTC' })).toBe('11月23日')
+  expect([1, 2, 5, 21].map((count) => t('app.top.sendsLeft', { count }))).toEqual(['還可傳送1次', '還可傳送2次', '還可傳送5次', '還可傳送21次'])
+  // The game of Taiwan counts in yards (碼), so metres may be chosen, as in zhCN.
+  expect(metricOffered()).toBe(true)
+  expect(distance(20)).toBe('20碼')
+  // Words of the mainland, in the characters of Taiwan: what a text converted from zhCN would leave behind.
+  const mainland = /服務器|軟件|鼠標|屏幕|窗口|默認|信息|文件夾|網絡|視頻|鏈接|登錄|賬號|拍賣行|地下城|微縮地圖|質量|打印|數據|設置|保存|刷新/
+  for (const [key, text] of texts(LANGS.zhTW!.table)) expect(text, key).not.toMatch(mainland)
 })
 
 test('English writes numbers, hours and days as the app always has', () => {
@@ -224,9 +254,9 @@ test('the keys are typed', () => {
 })
 
 test('every language planned is listed, in its own words, and every one of them is out (M17-F15)', () => {
-  expect(planned().map((l) => l.code)).toEqual(['enUS', 'frFR', 'deDE', 'esES', 'esMX', 'ruRU', 'koKR', 'zhCN'])
+  expect(planned().map((l) => l.code)).toEqual(['enUS', 'frFR', 'deDE', 'esES', 'esMX', 'ptBR', 'ruRU', 'koKR', 'zhCN', 'zhTW'])
   expect(planned().every((l) => l.ready)).toBe(true)
   expect(planned().find((l) => l.code === 'deDE')!.name).toBe('Deutsch')
-  for (const code of ['frFR', 'deDE', 'esES', 'esMX', 'ruRU', 'koKR', 'zhCN']) expect(offered(code), code).toBe(true)
-  expect(offered('ptBR'), 'not planned').toBe(false)
+  for (const code of ['frFR', 'deDE', 'esES', 'esMX', 'ptBR', 'ruRU', 'koKR', 'zhCN', 'zhTW']) expect(offered(code), code).toBe(true)
+  expect(offered('itIT'), 'not planned').toBe(false)
 })

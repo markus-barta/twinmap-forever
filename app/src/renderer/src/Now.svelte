@@ -51,7 +51,7 @@
     inbox,
     route,
     inGame,
-    journey, // the journey Shortest Path guides in the game, whoever started it
+    journey, // the journey Shortest Path or PathLab guides in the game, whoever started it
     back, // dead: where to walk to live again, the corpse or the door of the dungeon it lies in
     met, // alerts on auction prices that were met (M18-F10), until they are removed
     onalerts, // a met alert was clicked: the Alerts of the auction house
@@ -323,7 +323,7 @@
   {#if !route.stops.length}<p class="block-empty"><b>{t('map.nextStop.title')}</b> {t('map.nextStop.none')}</p>{/if}
   <NextStop {route} band={bandOf(route, me, live, stop && toStop.yards(stop.at), pos)} sending={sendState(live, inbox, news !== null, 'stop')} {inGame} onsend={sendRoute} {onskip} {onarrive} {onclear} {onend} {onremove} {onmove} onpick={onstop} />
   {#if journey}
-    <!-- What Shortest Path guides in the game now: its goal and the legs still ahead, as its tracker words them. -->
+    <!-- What Shortest Path or PathLab guides in the game now: its goal and the legs still ahead. -->
     <Band id="game" text={t('app.now.inGame')} count={journey.loading ? undefined : span(journey.left)} />
     {#if !folded.game}<div class="rows placeless legs" role="status">
       {#if journey.loading}
@@ -334,7 +334,7 @@
           <div class="row"><span>{leg.text}</span><span class="num">{span(leg.seconds)}</span></div>
         {/each}
         <!-- Where the legs start and end comes from Shortest Path 1.39 and later, through an addon that tells it: without them a flight or a boat has no line. -->
-        {#if journey.legs.some((leg) => leg.mode !== 'walk') && !journey.legs.some((leg) => leg.ends || leg.way)}
+        {#if journey.line === undefined && journey.legs.some((leg) => leg.mode !== 'walk') && !journey.legs.some((leg) => leg.ends || leg.way)}
           <div class="row hint"><span>{t('app.now.updateHint')}</span></div>
         {/if}
       {/if}

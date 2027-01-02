@@ -1,4 +1,4 @@
-// The library books of WoW: Forever: 38 books lying about the world, each brought once to a librarian for a quest of its
+// The library books of WoW: Forever: 39 books lying about the world, each brought once to a librarian for a quest of its
 // own. Where they lie is in the player's QuestieDB (libraryBooks in main/questie.ts); what became of each is in the
 // character's sheet: the bags and the bank, and the quests done (Sheet.lua, the piece "library").
 

@@ -183,6 +183,64 @@ export default {
     nobody: 'None of your addons has a feed now.',
   },
 
+  // The dungeon log (Runs.svelte): a panel with the runs in dungeons and raids. The names of dungeons and bosses are the game's.
+  runs: {
+    // Its title: on its tab, in Add panel, on its band. Short.
+    title: 'Dungeon log',
+    // Beside the name of the dungeon the character is in: the hour it went in. {time}: 21:14.
+    since: 'since {time}',
+    // In its place once the character is out but may still go back in: the hour it left.
+    out: 'out since {time}',
+    // Over four numbers of the run under way, side by side: very short. time: how long it has been; looted: money, in coins.
+    time: 'Time',
+    bosses: 'Bosses',
+    deaths: 'Deaths',
+    looted: 'Looted',
+    // Under the name of a run that is over, in a row: "18:26 · 5 bosses · 1 death". Bosses killed, deaths of the character.
+    bossCount: { one: '{count} boss', other: '{count} bosses' },
+    deathCount: { one: '{count} death', other: '{count} deaths' },
+    // Right of the name of the dungeon the character is in, on its band: how many of its bosses are killed. Short.
+    progress: '{killed} of {all}',
+    // Right of the name of a boss of that dungeon, small: it was killed in this run; or how many items it drops.
+    killed: 'Killed',
+    items: { one: '{count} item', other: '{count} items' },
+    // With no run yet: a heading and a line under it.
+    none: 'No run yet',
+    noneLine: 'Go into a dungeon or a raid: each run is written here, with its time, its bosses, your deaths and the gold looted.',
+  },
+
+  // The panel of the group (Group.svelte): the companions of a party or a raid. Names, zones and dungeons are the game's.
+  group: {
+    // Its title, on its tab, in Add panel, on its band; in a raid the band says the other. Short.
+    title: 'Group',
+    raid: 'Raid',
+    // Over the companions of one of the eight groups of a raid. {n}: 1 to 8.
+    sub: 'Group {n}',
+    // Beside a companion: dead, a ghost on the way to the body, not connected. One word, short.
+    dead: 'Dead',
+    ghost: 'Ghost',
+    offline: 'Offline',
+    // On hover over a companion: a click does it.
+    show: 'Show {name} on the map',
+    // With no companion: a heading, and a line under it with the game connected, or without it.
+    none: 'You are on your own',
+    noneLine: 'In a party or a raid your companions show here.',
+    noGame: 'Your companions show here once the game is connected.',
+  },
+
+  // The panel of the friends (Friends.svelte): those online in Forever now. Names of characters and zones are the game's.
+  friends: {
+    // Its title, on its tab, in Add panel, on its band. Short.
+    title: 'Friends',
+    // Beside a friend, as the game marks them (AFK, DND). One word, short.
+    away: 'Away',
+    busy: 'Busy',
+    // With none online: a heading and a line under it. asking: before the game has told, or with the game not connected.
+    none: 'No friend is online',
+    noneLine: 'Friends of the game and of Battle.net show here while they play Forever.',
+    asking: 'Your friends show here once the game is connected and out of a fight.',
+  },
+
   // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
   ext: {
     // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.

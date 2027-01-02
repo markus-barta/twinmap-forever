@@ -127,3 +127,40 @@ test('with the strip paused the group still hears where the character is', () =>
   assert.deepEqual(sent(addon).slice(1), ['TwinmapF|1 1429 45.00 65.71|PARTY']);
   assert.equal(addon.plain().length, drawn, 'the strip drew while paused');
 });
+
+// The section of what changes seldom, as last sent.
+const mates = (addon) => {
+  const last = addon.plain().map(decodeStrip).filter((b) => b.section === 'mates').at(-1);
+  return last && JSON.parse(last.text);
+};
+
+test('level and state of a companion go apart, in a fight too, and a companion that feigns death is alive', () => {
+  const addon = enterWorld();
+  addon.run(10);
+  assert.equal(mates(addon), undefined, 'alone, nothing');
+  addon.lua('GAME.party = { party1 = { name = "Anna", class = "MAGE", level = 27 }, party2 = { name = "Bruno", class = "HUNTER", level = 28, dead = true, feign = true } }');
+  addon.run(3);
+  assert.deepEqual(mates(addon), { Anna: { v: 27 }, Bruno: { v: 28 } });
+  addon.lua('GAME.combat = true; GAME.party.party1.dead = true; GAME.party.party2.offline = true');
+  addon.run(3);
+  assert.deepEqual(mates(addon), { Anna: { v: 27, s: 'D' }, Bruno: { v: 28, s: 'O' } });
+  addon.lua('GAME.party.party1.ghost = true');
+  addon.run(3);
+  assert.equal(mates(addon).Anna.s, 'G');
+});
+
+test('a raid of forty: each in its group, whole within two seconds of a change', () => {
+  const addon = enterWorld('GAME.raid, GAME.party = true, {}; for i = 2, 40 do GAME.party["raid" .. i] = { name = "Mate" .. i, second = "Longname", class = "WARLOCK", level = 60, sub = math.ceil(i / 5), map = 1434, x = i / 50, y = 0.5 } end');
+  addon.run(12);
+  const whole = () => {
+    const parts = addon.plain().map(decodeStrip).filter((b) => b.section === 'mates'), last = parts.at(-1), now = parts.filter((b) => b.version === last.version);
+    const texts = Array.from({ length: last.total }, (_, i) => now.find((b) => b.part === i + 1)?.text);
+    return texts.every((t) => t !== undefined) ? JSON.parse(texts.join('')) : null;
+  };
+  assert.equal(Object.keys(whole()).length, 39);
+  assert.deepEqual([whole()['Mate2 Longname'], whole()['Mate40 Longname']], [{ v: 60, g: 1 }, { v: 60, g: 8 }]);
+  addon.lua('GAME.party.raid7 = nil');
+  addon.run(2);
+  assert.equal(whole()?.['Mate7 Longname'], undefined);
+  assert.equal(Object.keys(whole() ?? {}).length, 38);
+});

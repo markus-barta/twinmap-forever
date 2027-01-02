@@ -116,6 +116,45 @@ export default {
     nobody: 'Keines Eurer Addons liefert gerade Live-Daten.',
   },
 
+  runs: {
+    title: 'Dungeon-Protokoll',
+    since: 'seit {time}',
+    out: 'draußen seit {time}',
+    time: 'Dauer',
+    bosses: 'Bosse',
+    deaths: 'Tode',
+    looted: 'Beute',
+    bossCount: { one: '{count} Boss', other: '{count} Bosse' },
+    deathCount: { one: '{count} Tod', other: '{count} Tode' },
+    progress: '{killed} von {all}',
+    killed: 'Getötet',
+    items: { one: '{count} Gegenstand', other: '{count} Gegenstände' },
+    none: 'Noch kein Durchgang',
+    noneLine: 'Betretet einen Dungeon oder Schlachtzug: Jeder Durchgang wird hier festgehalten, mit Dauer, Bossen, Euren Toden und dem erbeuteten Gold.',
+  },
+
+  group: {
+    title: 'Gruppe',
+    raid: 'Schlachtzug',
+    sub: 'Gruppe {n}',
+    dead: 'Tot',
+    ghost: 'Geist',
+    offline: 'Offline',
+    show: '{name} auf der Karte zeigen',
+    none: 'Ihr seid allein unterwegs',
+    noneLine: 'In einer Gruppe oder einem Schlachtzug erscheinen hier Eure Begleiter.',
+    noGame: 'Eure Begleiter erscheinen hier, sobald das Spiel verbunden ist.',
+  },
+
+  friends: {
+    title: 'Freunde',
+    away: 'Abwesend',
+    busy: 'Beschäftigt',
+    none: 'Kein Freund online',
+    noneLine: 'Freunde aus dem Spiel und von Battle.net erscheinen hier, solange sie Forever spielen.',
+    asking: 'Eure Freunde erscheinen hier, sobald das Spiel verbunden ist und Ihr nicht im Kampf seid.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'Aus Euren Addons',

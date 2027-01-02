@@ -8,6 +8,9 @@
 -- Section "group": { list = { { n = name, c = class, r = role, m = map, x = 0 to 100, y = 0 to 100 }, ... } },
 -- or for one inside, in place of m, x, y: i = the instance, wx, wy = yards of the world, l = the level from 0.
 -- The role is "T", "H" or "D" (tank, healer, damage), and missing where the group gave none.
+-- Section "mates", what of each changes seldom, for the app's panel of the group: { [name] = { v = level, g = the group of
+-- the raid, 1 to 8, s = "D" dead, "G" a ghost, "O" offline, missing alive } }. Apart from "group", which goes out twice a
+-- second as they move: a raid of forty would send all this again each time.
 local _, ns = ...
 
 local PREFIX = "TwinmapF" -- 16 letters at most
@@ -98,6 +101,16 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, _, sender)
   told[name] = { m = map, x = x, y = y, at = GetTime() }
 end)
 
+-- The companions there are now, by unit and name: calls each(unit, name, place in the raid or in the party).
+local function Companions(each)
+  local raid = Try(IsInRaid)
+  for i = 1, raid and 40 or 4 do
+    local unit = (raid and "raid" or "party") .. i
+    local name = Try(UnitExists, unit) and not Try(UnitIsUnit, unit, "player") and NameOf(unit)
+    if name then each(unit, name, i, raid) end
+  end
+end
+
 local function BuildGroup()
   local now = GetTime()
   local list = {}
@@ -106,25 +119,38 @@ local function BuildGroup()
   if not grouped and not had then return end
   had = grouped and true or false
   if grouped then
-    local raid = Try(IsInRaid)
-    for i = 1, raid and 40 or 4 do
-      local unit = (raid and "raid" or "party") .. i
-      local name = Try(UnitExists, unit) and not Try(UnitIsUnit, unit, "player") and NameOf(unit)
-      if name then
-        local entry = { n = name, c = Str(select(2, Try(UnitClass, unit))), r = ROLES[Str(Try(UnitGroupRolesAssigned, unit)) or ""] }
-        local heard = told[name]
-        if heard and now - heard.at <= FRESH then
-          entry.m, entry.x, entry.y, entry.i, entry.wx, entry.wy, entry.l = heard.m, heard.x, heard.y, heard.i, heard.wx, heard.wy, heard.l
-        else
-          entry.m, entry.x, entry.y = PlaceOf(unit)
-        end
-        list[#list + 1] = entry
+    Companions(function(unit, name)
+      local entry = { n = name, c = Str(select(2, Try(UnitClass, unit))), r = ROLES[Str(Try(UnitGroupRolesAssigned, unit)) or ""] }
+      local heard = told[name]
+      if heard and now - heard.at <= FRESH then
+        entry.m, entry.x, entry.y, entry.i, entry.wx, entry.wy, entry.l = heard.m, heard.x, heard.y, heard.i, heard.wx, heard.wy, heard.l
+      else
+        entry.m, entry.x, entry.y = PlaceOf(unit)
       end
-    end
+      list[#list + 1] = entry
+    end)
   end
   table.sort(list, function(a, b) return a.n < b.n end)
   return { list = list }
 end
+
+-- All of it is told of a companion in a fight and in a dungeon too, by the game's own documentation.
+local function State(unit)
+  if Try(UnitIsConnected, unit) == false then return "O" end
+  if Try(UnitIsGhost, unit) == true then return "G" end
+  if Try(UnitIsDead, unit) == true and Try(UnitIsFeignDeath, unit) ~= true then return "D" end
+end
+
+local function BuildMates()
+  if not Try(IsInGroup) then return end
+  local out = {}
+  Companions(function(unit, name, i, raid)
+    local level = Num(Try(UnitLevel, unit))
+    out[name] = { v = level and level > 0 and level or nil, g = raid and Num((select(3, Try(GetRaidRosterInfo, i)))) or nil, s = State(unit) }
+  end)
+  return out
+end
+ns.sections[#ns.sections + 1] = { name = "mates", period = 1, build = BuildMates, combat = true }
 
 -- Twice a second, in a fight too: a companion near by moves as fast as the character does.
 ns.sections[#ns.sections + 1] = { name = "group", period = 0.5, build = BuildGroup, combat = true }

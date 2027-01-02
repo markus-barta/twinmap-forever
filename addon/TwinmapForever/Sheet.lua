@@ -39,6 +39,7 @@
 --           what each trainer seen teaches, all of it, learned or not: copper, level and skill it asks
 --   flights { node, ... } the flight points the character knows, by the game's number (TaxiNodes): those a flight
 --           master's map showed it has, kept from one opening to the next
+--   run, runs   the run in a dungeon or a raid under way, and those that are over (Runs.lua)
 --   travel  { bind, stone, fast } bind: where the hearthstone is bound, as GetBindLocation names it; stone: missing with
 --           no hearthstone in the bags, else the second of the server (GetServerTime) it is ready at, 0 when ready;
 --           fast: true when the character has the ability of the faster flights
@@ -675,12 +676,12 @@ local function Explored(now)
   return exploredOut
 end
 
--- The library books of Forever (38 lie about the world, each brought once to a librarian), by the quest of each: those
+-- The library books of Forever (39 lie about the world, each brought once to a librarian), by the quest of each: those
 -- done, asked of the game when a quest is handed in and every LIBRARY_AGAIN seconds. One handed in stays so: at login the
 -- game may tell its quests late, and what was read before is kept.
 local LIBRARY_AGAIN = 60
 local LIBRARY = { 78124, 78127, 78142, 78143, 78145, 78146, 78147, 78148, 78149, 79091, 79092, 79093, 79094, 79095, 79096, 79097, 79535, 79947, 79948,
-  79949, 79950, 79951, 79952, 81947, 81949, 81952, 81953, 81954, 81955, 81956, 84395, 84396, 84397, 84398, 84399, 84400, 84401, 84402 }
+  79949, 79950, 79951, 79952, 79953, 81947, 81949, 81952, 81953, 81954, 81955, 81956, 84395, 84396, 84397, 84398, 84399, 84400, 84401, 84402 }
 local libraryOut, libraryAt = nil, 0
 
 local function Library(s, now)
@@ -745,6 +746,7 @@ local function Read(s)
   pieces.explored = Explored(now)
   pieces.library = Library(s, now)
   pieces.auctions = Auctions(s)
+  pieces.run, pieces.runs = ns.Runs()
   return pieces
 end
 
@@ -759,6 +761,7 @@ local function Saved()
   end
   return s
 end
+ns.SavedSheet = Saved -- Runs.lua keeps its log there
 
 -- A piece that changed takes the next revision.
 local function Update(s)

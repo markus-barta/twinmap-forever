@@ -15,6 +15,11 @@ export interface Companion {
   inst?: number
   wx?: number
   wy?: number
+  level?: number
+  /** Which group of the raid they are in, 1 to 8; missing in a party. */
+  sub?: number
+  /** Missing alive. */
+  state?: 'dead' | 'ghost' | 'offline'
 }
 
 /** What a companion does in the group, where the group gave roles: tank, healer, damage. */
@@ -62,4 +67,26 @@ export function groupFrom(section: unknown, age = 0): Companion[] {
     const role = e.r === 'T' || e.r === 'H' || e.r === 'D' ? e.r : undefined
     return [{ name: e.n, ...(typeof e.c === 'string' ? { cls: e.c } : {}), ...(role ? { role } : {}), ...(placed ? { map, x, y } : {}), ...(inside ? { inst, wx, wy } : {}) }]
   })
+}
+
+const STATES: Record<string, Companion['state']> = { D: 'dead', G: 'ghost', O: 'offline' }
+/** The companions with what the section "mates" tells of them, by their names: level, group of the raid, dead or offline. */
+export function withMates(group: Companion[], section: unknown): Companion[] {
+  const mates = typeof section === 'object' && section && !Array.isArray(section) ? (section as Record<string, unknown>) : {}
+  const whole = (v: unknown, most: number): number | undefined => (Number.isInteger(v) && (v as number) > 0 && (v as number) <= most ? (v as number) : undefined)
+  return group.map((c) => {
+    const { v, g, s } = ((Object.hasOwn(mates, c.name) && mates[c.name]) || {}) as { v?: unknown; g?: unknown; s?: unknown }
+    const level = whole(v, 999), sub = whole(g, 8), state = typeof s === 'string' ? STATES[s] : undefined
+    return { ...c, ...(level && { level }), ...(sub && { sub }), ...(state && { state }) }
+  })
+}
+
+const ORDER = { T: 0, H: 1, D: 2 }
+/** The companions as the panel lists them: tanks, healers, then the others, each by name; in a raid by its groups. */
+export function listed(group: Companion[]): { sub: number | null; mates: Companion[] }[] {
+  // Each name once: the game's are one of a kind, and a list with two of the same would stop the panel.
+  const sorted = [...new Map(group.map((c) => [c.name, c])).values()].sort((a, b) => (a.role ? ORDER[a.role] : 3) - (b.role ? ORDER[b.role] : 3) || a.name.localeCompare(b.name))
+  if (!sorted.some((c) => c.sub)) return sorted.length ? [{ sub: null, mates: sorted }] : []
+  // One whose group is not known yet comes last.
+  return [...new Set(sorted.map((c) => c.sub ?? 9))].sort((a, b) => a - b).map((sub) => ({ sub: sub === 9 ? null : sub, mates: sorted.filter((c) => (c.sub ?? 9) === sub) }))
 }

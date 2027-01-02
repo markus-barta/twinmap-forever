@@ -115,6 +115,45 @@ export default {
     nobody: 'Aucun de vos addons n’a de flux pour le moment.',
   },
 
+  runs: {
+    title: 'Journal des donjons',
+    since: 'depuis {time}',
+    out: 'dehors depuis {time}',
+    time: 'Durée',
+    bosses: 'Boss',
+    deaths: 'Morts',
+    looted: 'Butin',
+    bossCount: { one: '{count} boss', many: '{count} de boss', other: '{count} boss' },
+    deathCount: { one: '{count} mort', many: '{count} de morts', other: '{count} morts' },
+    progress: '{killed} sur {all}',
+    killed: 'Vaincu',
+    items: { one: '{count} objet', many: '{count} d’objets', other: '{count} objets' },
+    none: 'Aucun passage pour l’instant',
+    noneLine: 'Entrez dans un donjon ou un raid : chaque passage s’inscrit ici, avec sa durée, ses boss, vos morts et l’or ramassé.',
+  },
+
+  group: {
+    title: 'Groupe',
+    raid: 'Raid',
+    sub: 'Groupe {n}',
+    dead: 'Mort',
+    ghost: 'Fantôme',
+    offline: 'Hors ligne',
+    show: 'Montrer {name} sur la carte',
+    none: 'Vous jouez en solo',
+    noneLine: 'Dans un groupe ou un raid, vos compagnons s’affichent ici.',
+    noGame: 'Vos compagnons s’affichent ici dès que le jeu est connecté.',
+  },
+
+  friends: {
+    title: 'Amis',
+    away: 'Absent',
+    busy: 'Occupé',
+    none: 'Aucun ami en ligne',
+    noneLine: 'Vos amis du jeu et de Battle.net s’affichent ici quand ils jouent à Forever.',
+    asking: 'Vos amis s’affichent ici dès que le jeu est connecté et que vous êtes hors combat.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De vos addons',

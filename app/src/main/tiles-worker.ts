@@ -42,6 +42,7 @@ import { ICONS_MADE, writeIcons } from './icons'
 import { dungeonMaker } from './dungeons'
 import { groundMaker } from './ground'
 import { characterMaker, playerTables, type Players } from './characters'
+import { faceMaker } from './faces'
 import { lookTables, npcMaker, type Looks } from './npcs'
 import { gamePictures, itemIcons } from './item-icons'
 import { convertParchment, parchmentFolder, parchmentSea } from './parchment'
@@ -157,7 +158,7 @@ try {
   let looks: Looks | undefined, players: Players | undefined
   const tableOf = (file: number): Table | null => { const b = open().read(file, true); return b && table(b) }, looksNow = (): Looks => (looks ??= lookTables(tableOf))
   const dungeonWorld = (map: number): number | null => dungeonWorldFile((maps ??= table(open().read(MAP_FILE, true)!)), map)
-  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table), npc: npcMaker(open, folder, looksNow) }
+  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table), npc: npcMaker(open, folder, looksNow), face: faceMaker(open, folder, looksNow) }
   const character = characterMaker(open, folder, looksNow, () => (players ??= playerTables(tableOf)))
   parentPort?.on('message', (asked: { kind?: unknown; id?: unknown }) => {
     // the player's character, by the path that tells it (characters.ts)
@@ -166,7 +167,7 @@ try {
       parentPort?.postMessage({ asked: `character/${asked.id}`, made: !!who && character(who) })
       rest()
     }
-    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon' || asked.kind === 'npc') && typeof asked.id === 'number') {
+    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon' || asked.kind === 'npc' || asked.kind === 'face') && typeof asked.id === 'number') {
       parentPort?.postMessage({ asked: `${asked.kind}/${asked.id}`, made: makers[asked.kind](asked.id) })
       rest()
     }

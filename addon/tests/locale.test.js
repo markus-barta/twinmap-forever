@@ -8,7 +8,7 @@ const { loadAddon } = require('./client');
 
 const DIR = path.join(__dirname, '..', 'TwinmapForever');
 // The languages of the app (design notes, l10n.md), and enGB, which the game reports for English in Europe.
-const LOCALES = ['enUS', 'enGB', 'frFR', 'deDE', 'esMX', 'esES', 'ruRU', 'koKR', 'zhCN'];
+const LOCALES = ['enUS', 'enGB', 'frFR', 'deDE', 'esMX', 'esES', 'ptBR', 'ruRU', 'koKR', 'zhCN', 'zhTW'];
 // Every language table, as "code\tkey\ttext" lines.
 const TABLES = `local ns = ...; local out = {}
   for code, t in pairs(ns.texts) do for key, text in pairs(t) do out[#out + 1] = code .. "\\t" .. key .. "\\t" .. text:gsub("\\n", " ") end end

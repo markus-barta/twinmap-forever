@@ -2,7 +2,7 @@
 ## Title: Twinmap Forever
 ## Notes: Live map on your second screen. Reads and draws, never plays for you.
 ## Author: Twinmap contributors
-## Version: 1.16.0
+## Version: 1.17.0
 ## X-Website: https://twinmap.app
 ## IconTexture: Interface\AddOns\TwinmapForever\Icon
 ## X-License: GPL-3.0-only
@@ -14,10 +14,12 @@ Locale.lua
 Locale_frFR.lua
 Locale_esES.lua
 Locale_esMX.lua
+Locale_ptBR.lua
 Locale_deDE.lua
 Locale_ruRU.lua
 Locale_koKR.lua
 Locale_zhCN.lua
+Locale_zhTW.lua
 TwinmapForever.lua
 Moves.lua
 Strip.lua
@@ -30,8 +32,10 @@ Questie.lua
 Quests.lua
 QuestAreas.lua
 Group.lua
+Friends.lua
 Bosses.lua
 Death.lua
+Runs.lua
 Battleground.lua
 Inbox.lua
 Log.lua
@@ -61,4 +65,5 @@ GuidePathfinder.lua
 GuideWoWPro.lua
 GuideZygor.lua
 ShortestPath.lua
+PathLab.lua
 Options.lua

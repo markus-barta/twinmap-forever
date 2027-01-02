@@ -153,6 +153,8 @@ export default {
     bookHeld: 'Ya está en las bolsas o en el banco',
     shipTo: 'Barco: {place}',
     zeppelinTo: 'Zepelín: {place}',
+    callArrives: 'Llega en {arrives}, sale en {leaves}',
+    callDocked: 'En el muelle, sale en {leaves}',
     entranceOf: 'Entrada: {name}',
     // Rare as the game's map legend says it for creatures in esES.
     rareBoss: '{name} (poco común)',

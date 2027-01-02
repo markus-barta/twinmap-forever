@@ -4,7 +4,7 @@
   import { showLook, showWho } from './themes'
   import { experience, keptSections, linkStatus, type LinkSnapshot } from '../../shared/link'
   import { minutesFrom } from '../../shared/light'
-  import { groupFrom } from '../../shared/group'
+  import { groupFrom, withMates } from '../../shared/group'
   import { deathFrom, type Place as DeathPlace } from '../../shared/death'
   import type { KeptLooks } from '../../shared/player-look'
   import { feedbackDetails } from '../../shared/feedback'
@@ -19,7 +19,7 @@
   import { kept } from './kept.svelte'
   import { demo, inApp, TILES } from './web'
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
-  import { journeyFrom, type Journey } from '../../shared/journey'
+  import { guidesIn, journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
   import SpaceSketch from './SpaceSketch.svelte'
   import Stops from './Stops.svelte'
@@ -40,6 +40,9 @@
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
   import { drop, gone, opened, screen } from './motion'
+  import Friends from './Friends.svelte'
+  import Group from './Group.svelte'
+  import Runs from './Runs.svelte'
   import Settings from './Settings.svelte'
   import Picker from './Picker.svelte'
   import Items from './Items.svelte'
@@ -296,8 +299,6 @@
     if (left.stops.length) setRoute(left)
     else clear()
   }
-  // The journey Shortest Path guides in the game.
-  const journey = $derived(live ? journeyFrom(link?.state.sections.journey) : null)
   // The guide the player follows in another addon (M14), whole, with the step it is on; and its places for the map.
   const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
   const guidePlaces = $derived(guideMarks(guide))
@@ -322,9 +323,13 @@
   // guide's target with no steps. A guide read with a target of its own wins, also when it sends that target to TomTom.
   const waypoint = $derived(live ? waypointFrom(link?.state.sections.waypoint) : null)
   const guideTarget = $derived((guide?.kind === 'guide' || guide?.kind === 'private') && guide.target ? { ...guide.target, source: guide.source } : waypoint && { ...waypoint, source: waypoint.source ?? '', ...(!waypoint.source && { label: t('app.guide.mapPin') }) })
-  // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
-  // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
-  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)
+  // Shortest Path is in the game, or PathLab: its API answers, and the addon tells its journey, or that there is none, at least
+  // every 30 seconds (Strip.lua, REFRESH). Without them, or where PathLab has no way (guidesIn), the map plans the journey
+  // itself (M24-F5): planned, told in Now.
+  const toldJourney = $derived(link?.state.sections.journey), toldWay = $derived(link?.state.sections.journeyway)
+  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000 && guidesIn(toldJourney))
+  // The journey it guides. Read again only when one of its sections comes, not at every snapshot: PathLab's line is long.
+  const journey = $derived(shortestPath ? journeyFrom(toldJourney, toldWay) : null)
   let planned = $state.raw<Journey | null>(null)
   // The companions of the group, where the game tells: gone with the strip, and with a group no longer told of.
   const group = $derived(live ? groupFrom(link?.state.sections.group, now - (link?.state.updatedAt.group ?? 0)) : [])
@@ -746,7 +751,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {log} {gameAreas} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} serverAhead={link?.state.ahead} rides={link?.rides} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {log} {gameAreas} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -817,6 +822,11 @@
       {#if !keptShopping.value[shown?.key ?? '']?.length}<p class="block-empty"><b>{t('items.shopping.title')}</b> {t('items.shopping.empty')}</p>{/if}
       </Stops>
     </div></div>
+    <!-- The dungeon the character is in, over everything of Now, a block taken out as the others are (Now.svelte). -->
+    <div class="block-home"><div class="block surface" use:section={'runs'}>
+      {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('runs')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'runs')} onclick={() => addPanel('runs')}><Glyph name="layout" size={14} /></button>{/if}
+      <Stops id="runs"><Runs {sheets} {shown} {now} {pos} kills={live ? link?.state.sections.kills : undefined} {listed} onlist={shown ? wantIt : undefined} /></Stops>
+    </div></div>
     <Now
       {pos}
       quests={listQuests}
@@ -883,6 +893,8 @@
   {#each frame.ext.all as panel (panel)}
     <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
   {/each}
+  <div class="sec" use:section={'group'}><Stops id="group"><Group group={withMates(group, link?.state.sections.mates)} {pos} {live} ready={mapReady} onpick={(to) => (reach('map'), mapView?.goTo(to))} /></Stops></div>
+  <div class="sec" use:section={'friends'}><Stops id="friends"><Friends section={live ? link?.state.sections.friends : undefined} {live} /></Stops></div>
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {china} shares={setup?.shareAuction} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>

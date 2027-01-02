@@ -3,6 +3,7 @@ import { unitsOfWorld } from './geo'
 import { journeyOf, legText, plan, planAskFrom, type PlanAsk, type Walk, type Where } from './plan'
 import { legsOn } from './journey'
 import type { Travel } from './services'
+import { nextCall } from './timetable'
 import { LINES } from './transit'
 
 // Places of the reference trips of M24-F1 (design/route-planner.md, section 5), in yards of the world.
@@ -132,4 +133,21 @@ test('what the window asks for a journey is checked', () => {
   expect(planAskFrom({ ...asked, side: 'X' })).toBeNull()
   expect(planAskFrom({ ...asked, from: [0, 'a', 2] })).toBeNull()
   expect(planAskFrom({ ...asked, speed: 0 })).toBeNull()
+})
+
+test('with the clock of the server the ship is waited for as long as it takes, and a ride on it moves that', () => {
+  const at = 1795629502, half = plan(ask(MENETHIL, THERAMORE), travel, walk)!
+  for (const later of [0, 100, 200, 300]) {
+    const legs = plan(ask(MENETHIL, THERAMORE, { clock: { at: at + later, rides: {} } }), travel, walk)!
+    expect(modes(legs)).toBe('walk boat walk')
+    expect(legs[1]!.wait).toBeCloseTo(nextCall(292, 0, at + later + legs[0]!.seconds)!.leaves, 3)
+    // The ride itself is as long as ever.
+    expect(legs[1]!.seconds - legs[1]!.wait!).toBeCloseTo(half[1]!.seconds - half[1]!.wait!, 3)
+  }
+  const one = plan(ask(MENETHIL, THERAMORE, { clock: { at, rides: {} } }), travel, walk)![1]!.wait!
+  const other = plan(ask(MENETHIL, THERAMORE, { clock: { at, rides: { 292: { off: -3, at } } } }), travel, walk)![1]!.wait!
+  expect((one - other + 329.31492) % 329.31492).toBeCloseTo(3, 3)
+  // Asked by the window, it is checked.
+  expect(planAskFrom({ ...ask(MENETHIL, THERAMORE), clock: { at, rides: { 292: { off: 1, at }, 5: {} } } })!.clock).toEqual({ at, rides: { 292: { off: 1, at } } })
+  expect(planAskFrom({ ...ask(MENETHIL, THERAMORE), clock: { at: 'now' } })!.clock).toBeUndefined()
 })

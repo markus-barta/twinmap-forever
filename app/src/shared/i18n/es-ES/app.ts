@@ -117,6 +117,45 @@ export default {
     nobody: 'Ahora ninguno de tus addons tiene datos en directo.',
   },
 
+  runs: {
+    title: 'Registro de mazmorras',
+    since: 'desde las {time}',
+    out: 'fuera desde las {time}',
+    time: 'Tiempo',
+    bosses: 'Jefes',
+    deaths: 'Muertes',
+    looted: 'Botín',
+    bossCount: { one: '{count} jefe', many: '{count} de jefes', other: '{count} jefes' },
+    deathCount: { one: '{count} muerte', many: '{count} de muertes', other: '{count} muertes' },
+    progress: '{killed} de {all}',
+    killed: 'Derrotado',
+    items: { one: '{count} objeto', many: '{count} de objetos', other: '{count} objetos' },
+    none: 'Aún no hay nada',
+    noneLine: 'Entra en una mazmorra o una banda: cada visita se anota aquí, con su duración, sus jefes, tus muertes y el oro conseguido.',
+  },
+
+  group: {
+    title: 'Grupo',
+    raid: 'Banda',
+    sub: 'Grupo {n}',
+    dead: 'Muerto',
+    ghost: 'Fantasma',
+    offline: 'Desconectado',
+    show: 'Mostrar a {name} en el mapa',
+    none: 'Vas por tu cuenta',
+    noneLine: 'En un grupo o una banda, tus compañeros aparecen aquí.',
+    noGame: 'Tus compañeros aparecen aquí en cuanto el juego esté conectado.',
+  },
+
+  friends: {
+    title: 'Amigos',
+    away: 'Ausente',
+    busy: 'Ocupado',
+    none: 'Ningún amigo conectado',
+    noneLine: 'Los amigos del juego y de Battle.net aparecen aquí mientras juegan a Forever.',
+    asking: 'Tus amigos aparecen aquí en cuanto el juego esté conectado y no estés en combate.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De tus addons',

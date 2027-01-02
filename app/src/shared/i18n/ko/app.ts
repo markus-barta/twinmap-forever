@@ -121,6 +121,45 @@ export default {
     nobody: '지금은 실시간 정보를 제공하는 애드온이 없습니다.',
   },
 
+  runs: {
+    title: '던전 기록',
+    since: '{time}부터',
+    out: '{time}부터 밖에 있음',
+    time: '시간',
+    bosses: '우두머리',
+    deaths: '죽음',
+    looted: '획득',
+    bossCount: { other: '우두머리 {count}' },
+    deathCount: { other: '죽음 {count}회' },
+    progress: '{killed} / {all}',
+    killed: '처치함',
+    items: { other: '아이템 {count}개' },
+    none: '아직 기록이 없습니다',
+    noneLine: '던전이나 공격대에 들어가면 진행 시간, 처치한 우두머리, 죽은 횟수, 획득한 골드가 여기에 기록됩니다.',
+  },
+
+  group: {
+    title: '파티',
+    raid: '공격대',
+    sub: '{n}파티',
+    dead: '죽음',
+    ghost: '유령',
+    offline: '오프라인',
+    show: '지도에서 {name} 보기',
+    none: '혼자 플레이 중입니다',
+    noneLine: '파티나 공격대에 들어가면 동료가 여기에 표시됩니다.',
+    noGame: '게임이 연결되면 동료가 여기에 표시됩니다.',
+  },
+
+  friends: {
+    title: '친구',
+    away: '자리 비움',
+    busy: '다른 용무 중',
+    none: '접속 중인 친구가 없습니다',
+    noneLine: '게임 친구와 Battle.net 친구가 Forever를 플레이하는 동안 여기에 표시됩니다.',
+    asking: '게임이 연결되고 전투 중이 아니면 친구가 여기에 표시됩니다.',
+  },
+
   ext: {
     tab: '애드온',
     fromAddons: '내 애드온',

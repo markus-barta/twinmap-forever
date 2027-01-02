@@ -56,12 +56,14 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
+import { faceAsked } from './faces'
 import { npcAsked } from './npcs'
+import { startShips } from './ships'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { LINGER, startExt } from './ext'
-import { hasFeeds, panelsIn } from '../shared/ext'
+import { hasFeeds, hasPanel, panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
@@ -110,7 +112,7 @@ function findGameFolder(picked: string | undefined): string | null {
 // The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
-type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'character'
+type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'face' | 'character'
 function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number | string) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
   if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), damaged: () => 0, stop: () => {} }
@@ -633,8 +635,8 @@ function createWindow(): void {
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
     // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43),
     // and the names of the auction house's categories, asked for once with them.
-    const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
+    const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path), face = faceAsked(path)
+    if (item || face !== null || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null
@@ -645,13 +647,15 @@ function createWindow(): void {
     // So are the NPCs (npcs.ts).
     const npc = npcAsked(path)
     if (npc !== null && file && !bytes) bytes = (await tiles.item('npc', npc)) ? await readFile(file).catch(() => null) : null
+    // And the portraits of the bosses (faces.ts).
+    if (face !== null && file && !bytes) bytes = (await tiles.item('face', face)) ? await readFile(file).catch(() => null) : null
     // And the player's character, by how it looks and what it wears (characters.ts): one not to be read is no model at all.
     if (file && !bytes && characterAsked(path)) bytes = (await tiles.item('character', path)) ? await readFile(file).catch(() => null) : null
     // So are the buildings and objects of a dungeon, the first time it is opened in 3D (dungeons.ts); and its lists are
     // always asked of the one making, which knows those made before in a way since changed and makes them again
     const dungeon = dungeonAsked(path)
     if (dungeon !== null && file && (!bytes || path.endsWith('.json'))) bytes = (await tiles.item('dungeon', dungeon)) ? await readFile(file).catch(() => null) : bytes // a game not to be read keeps what it had
-    if (item && !bytes) return { status: 404 }
+    if ((item || face !== null) && !bytes) return { status: 404 }
     // Where the game has no picture there is no file. That is the sea, not a fault: an empty picture for
     // a tile and an empty answer for a block, so the page logs no error for it.
     if (!bytes) return file?.endsWith('.png') ? { status: 200, type: 'image/gif', bytes: BLANK } : { status: file ? 204 : 404 }
@@ -902,6 +906,20 @@ function createWindow(): void {
     }
   })
   let setup = lookSetup()
+  // The addon reads the friends and sends them only while a workspace has their panel (M38-F4, the part "friends"): told when
+  // that changes, and at every start (readyChannel).
+  const wantsFriends = (): boolean => hasPanel(settings.workspaces, 'friends')
+  let friendsTold = wantsFriends()
+  const tellFriends = (): void => {
+    if (wantsFriends() === friendsTold) return
+    friendsTold = wantsFriends()
+    if (!gameFolder || !channel) return
+    try {
+      send(addonsFolder(gameFolder), { friends: friendsTold }, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there: it is told at the next start
+    }
+  }
   let extOpen = panelsIn(settings.workspaces), feedsOpen = hasFeeds(settings.workspaces) // the panels of other addons in the workspaces, and that of their feeds
   // The way back to the game: once the addon is there, the bank of font names and the slots go next
   // to it, by themselves and once. Where that fails (a folder that cannot be written) the map works all the same.
@@ -1259,7 +1277,7 @@ function createWindow(): void {
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
       .then((made) => made && record.say('font names: made, or linked again'))
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), questareas: false, ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), friends: wantsFriends(), far: flightMasters(), alive: aliveNow(), questareas: false, ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true), (areasAsked = false), tellAreas()))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
@@ -1424,6 +1442,7 @@ function createWindow(): void {
     extOpen = panelsIn(spaces)
     feedsOpen = hasFeeds(spaces)
     writeSettings(settingsFile, settings)
+    tellFriends()
   })
   ipcMain.handle('news-seen', () => {
     settings.seenVersion = app.getVersion()
@@ -1567,6 +1586,7 @@ function createWindow(): void {
     sentKey = ''
   })
   // What main reads of the sections, each when it is another object (game.ts keeps a section sent again the same).
+  const ships = startShips(join(app.getPath('userData'), 'ships.json'), (line) => record.note('ship', line))
   let inboxSeen: unknown, heardLast = '', killsSeen: unknown, sheetSeen: unknown, questsSeen: unknown[] = []
   const show = setInterval(() => {
     const snapshot = link.snapshot(), sections = snapshot.state.sections, now = Date.now()
@@ -1597,6 +1617,8 @@ function createWindow(): void {
       takeRest(char as { name: string })
     }
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
+    const made = tiles.status()
+    if (snapshot.state.ahead !== undefined && made.state === 'ready') ships.look(sections.pos, (now + snapshot.state.ahead) / 1000, made.folder)
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
     tellAreas()
@@ -1612,7 +1634,7 @@ function createWindow(): void {
     const key = linkKey(snapshot), shown = (taken && key !== sentKey) || now - sentAt > HEARTBEAT
     const toLan = !!lan && now - lanAt >= 100 && (key !== lanKey || now - lanAt > HEARTBEAT)
     if (!shown && !toLan) return
-    const told = forWindow(snapshot)
+    const told = { ...forWindow(snapshot), rides: ships.rides() }
     if (shown) {
       taken = false
       sentAt = now

@@ -113,6 +113,8 @@ export interface GameState {
   ext?: Record<string, ExtPanel>
   /** When the game's interface last started over (a login, a /reload), or was first heard. */
   since?: number
+  /** Milliseconds the server's clock is ahead of this PC's (behind when negative). Missing until the addon tells its second. */
+  ahead?: number
   /** Set while the addon speaks a protocol this app does not. */
   protocol: ProtocolMismatch | null
   /** Blocks read, blocks that went by unseen, and strips seen but unreadable. */
@@ -136,6 +138,8 @@ export function protocolMismatch(addon: number, automaticUpdates = true): Protoc
 
 /** Minutes the hour of the game may be off the one counted on from the last before it has to be told twice. */
 const HOUR_OFF = 10
+/** Milliseconds the server's clock may seem slower than it was told before, for the way of the strip, before this PC's clock was set anew. */
+const AHEAD_LESS = 3000
 /** Milliseconds between the two: the addon looks at the hour every 15 seconds. */
 const HOUR_AGAIN = 5000
 
@@ -224,7 +228,12 @@ export function createGame(automaticUpdates = true, oddHour: (told: number, coun
         state.ext = withMessage(state.ext ?? {}, data, now, reading.section)
         return
       }
-      if (reading.section === 'time' && !hourTaken(data, now)) return
+      if (reading.section === 'time') {
+        // A second told in whole ones, so half of one more on the average, and at times late: the most of them is the nearest.
+        const s = (data as { s?: unknown }).s, ahead = typeof s === 'number' ? s * 1000 + 500 - now : null
+        if (ahead !== null && (state.ahead === undefined || ahead > state.ahead || state.ahead - ahead > AHEAD_LESS)) state.ahead = ahead
+        if (!hourTaken(data, now)) return
+      }
       state.sections[reading.section] = data
       state.updatedAt[reading.section] = now
       texts.set(reading.section, json)

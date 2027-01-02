@@ -154,6 +154,8 @@ export default {
     bookHeld: 'Déjà dans les sacs ou à la banque',
     shipTo: 'Bateau : {place}',
     zeppelinTo: 'Zeppelin : {place}',
+    callArrives: 'Arrivée dans {arrives}, départ dans {leaves}',
+    callDocked: 'À quai, départ dans {leaves}',
     entranceOf: 'Entrée : {name}',
     rareBoss: '{name} (rare)',
     // A flag of a battleground on its map (M34-F4), shown under the pointer.

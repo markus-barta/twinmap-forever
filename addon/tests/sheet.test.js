@@ -52,6 +52,8 @@ test('the whole sheet goes out at first, with who, money, bags with the reagent 
     recipes: { known: [], seen: [], listed: [], cats: [] },
     trainers: [],
     flights: [],
+    run: [],
+    runs: [],
     travel: { stone: 0 },
     tips: [],
   });
@@ -140,14 +142,14 @@ test('an app that holds another sheet gets this one whole; an app ahead of it ge
   appHolds(addon, 'deadbeef', 50);
   addon.lua('GAME.money = 1');
   addon.run(4);
-  assert.deepEqual(Object.keys(sheets(addon).at(-1).p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
+  assert.deepEqual(Object.keys(sheets(addon).at(-1).p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'run', 'runs', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
 
   appHolds(addon, first.code, 50);
   addon.run(4);
   const again = sheets(addon).at(-1);
   assert.equal(again.code, first.code);
   assert.ok(again.rev > 50, `revision ${again.rev}`);
-  assert.deepEqual(Object.keys(again.p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
+  assert.deepEqual(Object.keys(again.p).sort(), ['bags', 'book', 'flights', 'gear', 'money', 'recipes', 'run', 'runs', 'skills', 'spells', 'tips', 'trainers', 'travel', 'who']);
 });
 
 test('in a fight the sheet waits', () => {

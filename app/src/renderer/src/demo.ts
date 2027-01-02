@@ -69,11 +69,12 @@ const read = <T>(key: string): T | null => {
 }
 
 // The browser's language, as the game names it, when Twinmap speaks it; the visitor's own choice first.
-const BROWSER: Record<string, string> = { fr: 'frFR', de: 'deDE', es: 'esES', 'es-mx': 'esMX', 'es-419': 'esMX', ru: 'ruRU', ko: 'koKR', zh: 'zhCN' }
+const BROWSER: Record<string, string> = { fr: 'frFR', de: 'deDE', es: 'esES', 'es-mx': 'esMX', 'es-419': 'esMX', pt: 'ptBR', ru: 'ruRU', ko: 'koKR', zh: 'zhCN', 'zh-tw': 'zhTW', 'zh-hk': 'zhTW', 'zh-mo': 'zhTW', 'zh-hant': 'zhTW' }
 const browserLang = (): string | null => {
   for (const tag of navigator.languages ?? [navigator.language]) {
     const low = tag.toLowerCase()
-    const code = BROWSER[low] ?? BROWSER[low.split('-')[0]!]
+    // A tag may say its script too (zh-Hant-TW): its first two parts, then the language alone.
+    const code = BROWSER[low] ?? BROWSER[low.split('-').slice(0, 2).join('-')] ?? BROWSER[low.split('-')[0]!]
     if (code) return code
   }
   return null

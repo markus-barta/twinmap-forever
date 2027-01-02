@@ -154,6 +154,8 @@ export default {
     bookHeld: 'Bereits in den Taschen oder auf der Bank',
     shipTo: 'Schiff: {place}',
     zeppelinTo: 'Zeppelin: {place}',
+    callArrives: 'Ankunft in {arrives}, Abfahrt in {leaves}',
+    callDocked: 'Am Dock, Abfahrt in {leaves}',
     entranceOf: 'Eingang: {name}',
     // Rare as the game's map legend says it for creatures (glossary).
     rareBoss: '{name} (selten)',

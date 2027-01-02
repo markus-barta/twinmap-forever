@@ -11,6 +11,8 @@ const SWORD = `<path d="M17 5 16.200 8.600 10 14.800 8.200 13Z"/><path d="M6.400
 const SKULL = `<path d="M11 4.3c-3.5 0-5.9 2.3-5.9 5.4 0 1.8.8 3.1 2 4v2.300c0 .6.5 1 1 1h5.800c.5 0 1-.4 1-1v-2.300c1.200-.9 2-2.200 2-4 0-3.100-2.400-5.400-5.900-5.400Z" fill="${C.text}" stroke="${C.edge}" stroke-width="1.1" stroke-linejoin="round"/><circle cx="8.700" cy="10.100" r="1.600"/><circle cx="13.300" cy="10.100" r="1.600"/><path d="M11 12.100l-.9 1.700h1.800Z"/><path d="M9.700 15.300v1.700M11 15.300v1.700M12.300 15.300v1.700" fill="none" stroke="${C.edge}" stroke-width=".9"/>`
 const task = `<circle cx="9" cy="9" r="8.25" fill="${C.objective}" ${EDGE}/>` // the disc of an objective
 const inTask = (drawn: string): string => `${task}<g transform="scale(1.125)">${drawn}</g>` // its sign is drawn on a square of 16
+/** The skull of a boss by itself, for one without a portrait. */
+export const skull = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 2 16 18" height="20" aria-hidden="true">${SKULL}</svg>`
 // The character's arrow, in a colour of the player's choosing (Settings > Appearance).
 const arrowIn = (colour: string): string => `<path d="M14 1.2 23.3 24.5 14 18.7 4.7 24.5Z" fill="${colour}" ${EDGE} stroke-width="1.9"/>`
 // An open book, on a square of 24.

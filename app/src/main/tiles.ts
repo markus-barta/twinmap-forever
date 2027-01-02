@@ -23,6 +23,7 @@ import { BLOCK_PIXELS, BLOCKS, minimapTiles } from '../shared/world'
 import { crop, double, halve, join } from '../shared/pixels'
 import { groundAsked, groundBlock, groundList, groundPile, groundPlace } from './ground'
 import { bodyFile, characterFile } from './characters'
+import { faceAsked, faceFile } from './faces'
 import { npcAsked, npcFile } from './npcs'
 import { encodePng } from './png'
 
@@ -112,6 +113,9 @@ export function servedFile(base: string, path: string): string | null {
   // An NPC of the 3D view, by its number (npcs.ts).
   const npc = npcAsked(path)
   if (npc !== null) return npcFile(base, npc)
+  // The portrait of a boss, by its look (faces.ts).
+  const face = faceAsked(path)
+  if (face !== null) return faceFile(base, face)
   // The player's character, by how it looks and what it wears (characters.ts).
   const character = characterAsked(path)
   if (character) return characterFile(base, character)

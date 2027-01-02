@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { COMPANION_COLOURS, coloursFor, GROUP_STALE, groupFrom } from './group'
+import { COMPANION_COLOURS, coloursFor, GROUP_STALE, groupFrom, listed, withMates } from './group'
 
 test('the companions are read from the section, with or without a place', () => {
   const section = { list: [{ n: 'Staliot Falsaperla', c: 'MAGE', m: 1434, x: 48.47, y: 9.57 }, { n: 'Inside', c: 'PRIEST', r: 'H' }, { n: 'Half', m: 1434, x: 3, r: 'X' }] }
@@ -43,4 +43,21 @@ test('a companion inside a dungeon has the instance and the yards their Twinmap 
     { name: 'Anna', cls: 'MAGE', inst: 34, wx: 120, wy: -45.5 },
     { name: 'Bruno' },
   ])
+})
+
+test('level, state and group of the raid come apart, by name; what is odd is left out', () => {
+  const told = { Anna: { v: 27, s: 'D' }, Bruno: { v: 0, g: 9, s: 'X' }, Carla: [], Dino: { g: 8, s: 'O' }, toString: 3 }
+  expect(withMates([{ name: 'Anna' }, { name: 'Bruno' }, { name: 'Carla' }, { name: 'Dino' }, { name: 'Elsa' }, { name: 'constructor' }], told)).toEqual([
+    { name: 'Anna', level: 27, state: 'dead' }, { name: 'Bruno' }, { name: 'Carla' }, { name: 'Dino', sub: 8, state: 'offline' }, { name: 'Elsa' }, { name: 'constructor' },
+  ])
+  for (const odd of [undefined, null, 'x', []]) expect(withMates([{ name: 'Anna' }], odd)).toEqual([{ name: 'Anna' }])
+})
+
+test('the panel has tanks, healers and the others by name; a raid by its groups, one with none yet last', () => {
+  expect(listed([])).toEqual([])
+  expect(listed([{ name: 'A' }, { name: 'A', level: 3 }])).toEqual([{ sub: null, mates: [{ name: 'A', level: 3 }] }])
+  const party = listed([{ name: 'Zoe', role: 'D' }, { name: 'Bea' }, { name: 'Ada', role: 'D' }, { name: 'Ugo', role: 'H' }, { name: 'Tom', role: 'T' }])
+  expect(party.map((g) => [g.sub, g.mates.map((c) => c.name).join()])).toEqual([[null, 'Tom,Ugo,Ada,Zoe,Bea']])
+  const raid = listed([{ name: 'A', sub: 3 }, { name: 'B' }, { name: 'C', sub: 1 }, { name: 'D', sub: 3, role: 'T' }])
+  expect(raid.map((g) => [g.sub, g.mates.map((c) => c.name).join()])).toEqual([[1, 'C'], [3, 'D,A'], [null, 'B']])
 })

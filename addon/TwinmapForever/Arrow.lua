@@ -6,7 +6,7 @@
 -- point is on another continent) the arrow says so and points nowhere.
 -- The arrow is dragged where the player wants it; a right click on it stops following. The strip
 -- tells the app which point is followed by itself, and the app can ask to let it go.
--- Without Shortest Path, on the journey the app planned (Trip.lua), the arrow points to its next turn instead: the
+-- Without Shortest Path or PathLab, on the journey the app planned (Trip.lua), the arrow points to its next turn instead: the
 -- name stays the point's, and how far is to the turn and then along the rest of that walk.
 -- How far and which way from the character's place in the world, and how many yards the minimap
 -- shows, adapted from MapUtils, Copyright (c) 2026 D4KiR, GPL-3.0: see THIRD-PARTY-LICENSES.
@@ -189,8 +189,8 @@ local function Point()
     Shown(false)
     return ns.Forget()
   end
-  -- Shortest Path guides to this very point, with its own arrow and line: ours stays out of the way.
-  if ns.Guiding and ns.Guiding() then return Shown(false) end
+  -- Shortest Path or PathLab guides to this very point, with its own arrow and line: ours stays out of the way.
+  if ns.Guiding() or ns.PathLabGuides() then return Shown(false) end
   -- On the journey the app planned: to its next turn, hidden on a flight.
   local shown = yards
   local way, rest
